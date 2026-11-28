@@ -144,6 +144,45 @@ local function hasTargets()
  end
  return false
 end
+-- Watchlist sightings share the existing scanner and toast preferences, but
+-- have independent suppression state so they cannot consume bounty cooldowns.
+local watchSeen,watchOwner={},nil
+local function hasWatched()
+ local P=K.PersonalPvP
+ if not P or not P.HasWatched then return false end
+ local ok,result=pcall(P.HasWatched)
+ return ok and result==true
+end
+local function watchSighting(name,realm)
+ local P=K.PersonalPvP
+ if not P or not P.IsWatched or not alertsAllowed() then return end
+ local owner=safe(UnitGUID,'player')
+ if type(owner)~='string' or owner=='' then return end
+ if owner~=watchOwner then watchSeen={};watchOwner=owner end
+ -- Exact matches only: never guess a surname from a partial character name.
+ local full=name
+ if realm and not name:find('-',1,true) then full=name..'-'..realm end
+ local watched=P.IsWatched(full)
+ local ownRealm=realmKey(safe(GetRealmName))
+ local observedRealm=realmKey(realm) or realmKey(name:match('^[^%-]+%-(.+)$'))
+ if not watched and (not observedRealm or (ownRealm and observedRealm==ownRealm)) then watched=P.IsWatched(name) end
+ if not watched then return end
+ local key=full:lower();local now=time();local rec=watchSeen[key]
+ if rec then
+  local continuous=now-rec.lastSeen<=VISIBLE_GRACE
+  rec.lastSeen=now
+  if continuous or now-rec.alerted<COOLDOWN then return end
+ else
+  local n=0
+  for k,r in pairs(watchSeen) do
+   if now-r.lastSeen>COOLDOWN then watchSeen[k]=nil else n=n+1 end
+  end
+  if n>=SEEN_LIMIT then return end
+ end
+ if toast:Present({kicker='Watched enemy spotted',title=full,detail='Personal watchlist',meta=text(safe(GetRealZoneText)) or 'Current zone unknown',tone='warn'},true) then
+  watchSeen[key]={alerted=now,lastSeen=now}
+ end
+end
 local function check(unit,manual)
  if not KWCDB or not KWCDB.settings or KWCDB.settings.bountyAlerts==false then return end
  if type(unit)~='string' or isSecret(unit) then return end
@@ -181,6 +220,9 @@ local function check(unit,manual)
    return
   end
  end
+ -- Bounty matches always take precedence. Manual/friendly previews do not
+ -- generate watchlist alerts. Optional personal code cannot break the scanner.
+ if enemy and not manual then pcall(watchSighting,name,realm) end
 end
 A.Matches=bountyMatches
 K.On('PLAYER_TARGET_CHANGED',function() check('target') end)
@@ -265,7 +307,7 @@ poll:SetScript('OnUpdate',function(_,dt)
  pollElapsed=0
  -- Skip the scan when alerts are off, muted here, or no active bounty names a target.
  if not KWCDB or not KWCDB.settings or KWCDB.settings.bountyAlerts==false then return end
- if mutedHere() or not hasTargets() then return end
+ if mutedHere() or (not hasTargets() and not hasWatched()) then return end
  check('target');check('mouseover')
  if C_NamePlate and C_NamePlate.GetNamePlates then
   local ok,plates=pcall(C_NamePlate.GetNamePlates)

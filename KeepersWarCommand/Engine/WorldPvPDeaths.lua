@@ -1,6 +1,16 @@
 -- World PvP death broadcasts. Victim's addon reports their own death only.
 local K=KWC
 local A={};K.WorldPvPDeaths=A
+-- Personal intelligence is optional; its failures must never block guild reporting.
+local personalFailures=0
+local function recordPersonal(kind,count,victim)
+ local ok=pcall(function()
+  local personal=K.PersonalPvP
+  if personal then personal.Record(kind,count,victim) end
+ end)
+ if not ok then personalFailures=personalFailures+1 end
+end
+function A.PersonalRecordFailures() return personalFailures end
 -- Automatic alerts follow the central instance policy (InstanceAlerts.lua).
 -- A missing policy suppresses rather than allows.
 local function alertsAllowed(token) local P=K.InstanceAlerts;return P~=nil and P.Allowed(token) end
@@ -310,12 +320,12 @@ K.On('PLAYER_ALIVE',resetDeath)
 K.On('PLAYER_UNGHOST',resetDeath)
 K.On('PLAYER_DEAD',function()
  lastDetectedAt=time()
- if reportedCurrentDeath or pendingDeath or not outdoors() or not settings() or settings().worldPvPDeathBroadcast==false then return end
+ if reportedCurrentDeath or pendingDeath or not alertsAllowed() or not settings() then return end
  local victim=cleanName(unitValue(UnitName,'player'))
  if not victim then return end
  -- A report needs a validated guild scope captured at the moment of death.
  local deathScope=guildScope()
- if deathScope==nil then return end
+ local broadcastAtDeath=deathScope~=nil and settings().worldPvPDeathBroadcast~=false
  pendingDeath=true
  -- Pending death record. outdoors() above confirmed the open world at the moment
  -- of death; that classification decides the guild report and is never
@@ -339,10 +349,9 @@ K.On('PLAYER_DEAD',function()
   -- Send-time checks: captured location, same guild scope, still in a guild,
   -- broadcasting still enabled. The current location is not consulted.
   local currentScope=guildScope()
-  if not openWorldDeath or not IsInGuild() or currentScope==nil or currentScope~=deathScope
-     or not settings() or settings().worldPvPDeathBroadcast==false then
-   pendingDeath=false;return
-  end
+  if not openWorldDeath then pendingDeath=false;return end
+  local canBroadcast=broadcastAtDeath and IsInGuild() and currentScope~=nil and currentScope==deathScope
+     and settings() and settings().worldPvPDeathBroadcast~=false
   attempt=attempt+1
   local ok,evidence=pcall(A.ReadDeathEvidence,deathAt)
   if ok and evidence then
@@ -353,9 +362,12 @@ K.On('PLAYER_DEAD',function()
    if evidence.name then
     report=(evidence.confidence=='confirmed' and 'Killed by: ' or 'Suspected: ')..evidence.name
    end
-   lastReportAt=time()
-   K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
-   display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken)
+   recordPersonal('deaths',1,evidence.confidence=='confirmed' and evidence.name or nil)
+   if canBroadcast then
+    lastReportAt=time()
+    K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
+    display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken)
+   end
   elseif ok and evidence==false then
    pendingDeath=false
    decision('Death recap identifies no attributable player death',alertToken)
@@ -466,6 +478,7 @@ end
 A.ResetPosition=placement.Reset
 function A.GetSettings() return settings() or {} end
 function A.Status()
+ K.Say('Personal PvP recording failures this session: '..personalFailures)
  local v=settings() or {}
  local b=A.GetBattleStatus()
  K.Say('Death alert: popup='..(v.worldPvPDeathAlerts==false and 'OFF' or 'ON')..' chat='..(v.worldPvPDeathChat==false and 'OFF' or 'ON')..' smart='..(v.worldPvPDeathSmart==false and 'OFF' or 'ON')..' combat-hide='..(v.worldPvPDeathSuppressInCombat and 'ON' or 'OFF'))

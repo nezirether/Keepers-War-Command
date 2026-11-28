@@ -13,6 +13,16 @@
 -- unknown rather than guessing.
 local K=KWC
 local A={};K.WorldPvPKills=A
+-- Personal intelligence is optional; its failures must never block guild reporting.
+local personalFailures=0
+local function recordPersonal(kind,count,victim)
+ local ok=pcall(function()
+  local personal=K.PersonalPvP
+  if personal then personal.Record(kind,count,victim) end
+ end)
+ if not ok then personalFailures=personalFailures+1 end
+end
+function A.PersonalRecordFailures() return personalFailures end
 local SETTINGS_KEY='pvpKill'
 local function alertsAllowed(token) local P=K.InstanceAlerts;return P~=nil and P.Allowed(token) end
 local function settings() return KWCDB and KWCDB.settings end
@@ -86,7 +96,6 @@ local function guildScope()
  return nil
 end
 local function outdoors()
- if not IsInGuild() then return false end
  return alertsAllowed()
 end
 local function zoneName()
@@ -239,15 +248,16 @@ local function check()
  if time()<settleUntil then decision('Kill count settled after login or zoning; not reported',token);return end
  if delta>10 then decision('Honorable kill count jumped by '..delta..'; treated as catch-up, not reported',token);return end
  if not wasOutdoors then decision('Kill outside the open world; not reported',token);return end
+ local names=takeHints(delta)
+ local victim=names[1]
+ local zone=zoneName()
+ recordPersonal('honor',delta,victim)
  local v=settings()
  if not v or v.pvpKillBroadcast==false then decision('Guild broadcast disabled in settings',token);return end
  local currentScope=guildScope()
  if not IsInGuild() or scope==nil or currentScope~=scope then decision('Guild scope changed; not reported',token);return end
  local killer=cleanName(K.CharacterDisplayName(accessible(UnitName and UnitName('player')),true))
  if not killer then return end
- local names=takeHints(delta)
- local victim=names[1]
- local zone=zoneName()
  local now=time()
  lastSendAt=now
  K.EventEvidence.Send('WORLDKILL',(victim or '-')..';'..delta..';'..zone)
@@ -372,6 +382,7 @@ K.On('PARTY_KILL',function(attacker,target)
   -- honorable kill: the honor path owns it, whatever it decided.
   if lastSignalAt>=now or lastSendAt>=now then kbStats.honorCovered=kbStats.honorCovered+1;return end
   if not wasOutdoors then decision('Killing blow outside the open world; not reported',token);return end
+  recordPersonal('noHonorBlows',1,victim)
   local v=settings()
   if not v or v.pvpKillBroadcast==false then return end
   if not IsInGuild() or scope==nil or guildScope()~=scope then return end
@@ -444,6 +455,7 @@ A.ResetPosition=placement.Reset
 function A.GetSettings() return settings() or {} end
 function A.SetDebug(value) local v=settings();if v then v.pvpKillDebug=not not value end end
 function A.Status()
+ K.Say('Personal PvP recording failures this session: '..personalFailures)
  local v=settings() or {}
  local b=A.GetBattleStatus()
  local session,lifetime=readCounts()

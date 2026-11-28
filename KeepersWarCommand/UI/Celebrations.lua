@@ -103,7 +103,12 @@ for level,ch in pairs(tiers) do
  ch.demo=function() C.Preview(value) end
 end
 local ticker=CreateFrame('Frame')
-ticker:SetScript('OnUpdate',function()
+local sinceTick=0
+ticker:SetScript('OnUpdate',function(_,elapsed)
+ -- Five checks a second are enough; this used to run on every rendered frame.
+ sinceTick=sinceTick+(elapsed or 0)
+ if sinceTick<0.2 then return end
+ sinceTick=0
  if C.ScanOperations then C.ScanOperations() end
  if not allowed() or C.Preferences().intensity=='Off' then
   C.queue={}

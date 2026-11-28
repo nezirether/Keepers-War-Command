@@ -12,7 +12,24 @@ function page.Build(self,host)
  -- Appearance
  local help=S.Card(c,'Help & Tutorial');help.fullWidth=true
  help.launch=S.Button(help.body,'Launch Tutorial','primary',function() K.Tutorial.Start() end,160,28)
- function help:LayoutBody(st) st:Actions({self.launch}) end
+ help.art=S.ThemedTexture(help.body,'heroTutorial',64,'ARTWORK');help.art:SetPoint('TOPLEFT',help.body,'TOPLEFT',0,0)
+ help.panorama=help.body:CreateTexture(nil,'BACKGROUND',nil,2);help.panorama:SetAllPoints(help.body)
+ help.panorama:SetTexture(Kit.MEDIA..'Modernization\\31_WinterPanoramas\\TutorialWelcome')
+ help.shade=help.body:CreateTexture(nil,'BACKGROUND',nil,3);help.shade:SetAllPoints(help.body);help.shade:SetColorTexture(0.05,0.04,0.05,0.6)
+ help.intro=S.Para(help.body,400,'muted',13)
+ help.intro:SetText('A short walkthrough of the War Room: calls, bounties, groups, raids and sharing.')
+ function help:LayoutBody(st)
+  local indent=st.width>=300 and 80 or 0
+  self.art:SetAlpha(indent>0 and 1 or 0)
+  local textWidth=math.max(1,st.width-indent)
+  self.intro:ClearAllPoints();self.intro:SetPoint('TOPLEFT',self.body,'TOPLEFT',indent,-(st.y+2));self.intro:SetWidth(textWidth)
+  local height=math.max(14,self.intro:GetStringHeight() or 14)
+  self.launch:ClearAllPoints();self.launch:SetPoint('TOPLEFT',self.body,'TOPLEFT',indent,-(st.y+height+12));self.launch:Show()
+  st.y=st.y+math.max(indent>0 and 68 or 0,height+12+self.launch:GetHeight())+4
+  local season=K.WinterVeil and K.WinterVeil.Active() or false
+  self.panorama:SetShown(season);self.shade:SetShown(season)
+  if season then K.WinterVeil.Cover(self.panorama,st.width,st.y,4,0.55) end
+ end
  local a=S.Card(c,'Window and minimap')
  a.scaleLabel=S.Text(a.body,'kicker','muted');a.scaleLabel:SetPoint('TOPLEFT',0,-60);a.scaleLabel:SetText('WINDOW SCALE')
  a.scale=S.Text(a.body,'body','text');a.scale:SetPoint('TOPLEFT',0,-82)
@@ -39,6 +56,45 @@ function page.Build(self,host)
  sh.services:SetPoint('TOPLEFT',0,-30)
  sh.note=S.Para(sh.body,380,'faint',12);sh.note:SetPoint('TOPLEFT',0,-64)
  sh.note:SetText('Shared data travels only on the guild addon channel and is scoped to this guild. Turning sharing off withdraws your values from guildmates\' boards.')
+ -- Tactical Map: location sharing is off until you switch it on yourself.
+ local T=K.TacticalMap
+ local m=S.Card(c,'Tactical Map');m.switches={}
+ local function option(key,label,tip)
+  local control=S.Switch(m.body,label,function() return T.Settings()[key] end,function(x)
+   if not T.Set(key,x) then K.Say('Tactical Map: waiting for your guild roster.') end
+   page:Update()
+  end,320,tip)
+  m.switches[#m.switches+1]=control;return control
+ end
+ option('share','Share my location with my guild','Sends your zone position to this guild only, in the open world only. Never saved. Agreed per guild.')
+ option('world','Show guildmates on the world map')
+ option('mini','Show nearby guildmates on the minimap')
+ option('names','Show character names')
+ option('classColor','Class-coloured markers')
+ option('deaths','Show my recorded death locations','Your own past deaths from the last 7 days, on the world map. Not enemy positions.')
+ local function stepper(key,label,step)
+  local row=CreateFrame('Frame',nil,m.body);row:SetHeight(28)
+  row.label=S.Text(row,'body','text');row.label:SetPoint('LEFT',0,0);row.label:SetText(label)
+  row.value=S.Text(row,'body','accentText');row.value:SetPoint('LEFT',120,0)
+  row.minus=S.Button(row,'-','secondary',function() T.Set(key,T.Settings()[key]-step);page:Update() end,34,26);row.minus:SetPoint('LEFT',176,0)
+  row.plus=S.Button(row,'+','secondary',function() T.Set(key,T.Settings()[key]+step);page:Update() end,34,26);row.plus:SetPoint('LEFT',row.minus,'RIGHT',6,0)
+  function row:Update() self.value:SetText(math.floor(T.Settings()[key]*100+0.5)..'%') end
+  return row
+ end
+ m.size=stepper('size','Marker size',0.1);m.opacity=stepper('opacity','Marker opacity',0.1)
+ m.status=S.Para(m.body,380,'muted',12)
+ function m:LayoutBody(st)
+  st:Place(self.status,nil,10)
+  for _,control in ipairs(self.switches) do st:Place(control,nil,2) end
+  st:Space(8);st:Place(self.size,28,4);st:Place(self.opacity,28,0)
+ end
+ function m:Update()
+  for _,control in ipairs(self.switches) do control:Update() end
+  self.size:Update();self.opacity:Update()
+  local info=T.Status()
+  self.status:SetText(info.state..'\n'..info.peers..' guildmate'..(info.peers==1 and '' or 's')..' visible'..
+   (info.lastSent and ('  -  last update sent '..info.lastSent..'s ago') or '')..'\n'..S.Code('faint')..'Shows guildmates sharing through War Command or a supported guild map add-on. Your own location is shared only if you switch sharing on, and only with War Command users.|r')
+ end
  -- Diagnostics
  local d=S.Card(c,'Diagnostics')
  d.text=S.Para(d.body,780,'text',12);d.text:SetPoint('TOPLEFT')
@@ -52,7 +108,7 @@ function page.Build(self,host)
  -- Integrations & credits
  local cr=S.Card(c,'Integrations and credits')
  cr.text=S.Para(cr.body,780,'muted',12);cr.text:SetPoint('TOPLEFT')
- self.cards={help,a,s,sh,cr,d,id,ac};self.a,self.s,self.sh,self.d,self.idc,self.ac,self.cr=a,s,sh,d,id,ac,cr
+ self.cards={help,a,s,sh,m,cr,d,id,ac};self.a,self.s,self.sh,self.d,self.idc,self.ac,self.cr,self.map=a,s,sh,d,id,ac,cr,m
  d.fullWidth,id.fullWidth,ac.fullWidth=true,true,true
  function a:LayoutBody(st)
   st:Place(self.scaleLabel,nil,6)
@@ -73,7 +129,7 @@ function page.Build(self,host)
  function ac:LayoutBody(st)
   self.req.keepWidth=true;st:Place(self.req,28,10);layoutText(self,st)
  end
- P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
+ P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
  host:SetScript('OnSizeChanged',function() self:Layout() end)
  self:Layout()
 end
@@ -85,7 +141,7 @@ end
 function page.OnShow(self,arg) end
 function page.Update(self)
  if not self.content then return end
- self.a.minimap:Update();self.a.winter:Update()
+ self.a.minimap:Update();self.a.winter:Update();self.map:Update()
  self.a.scale:SetText(math.floor(K.UI.GetScale()*100+0.5)..'%')
  self.s.auto:Update();self.s.scout:Update();self.sh.records:Update();self.sh.services:Update()
  local h=K.Sync.Health()

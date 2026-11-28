@@ -19,9 +19,15 @@ function G.PlayerPosition()
  return map,x,y
 end
 function G.Format(x,y) return string.format('%.1f, %.1f',x*100,y*100) end
+-- Validate public coordinates before formatting or placing a waypoint.
+function G.ValidPosition(map,x,y)
+ if not readable(map) or not readable(x) or not readable(y) then return false end
+ return type(map)=='number' and map>0 and map<math.huge and map==math.floor(map)
+  and type(x)=='number' and x>0 and x<1 and type(y)=='number' and y>0 and y<1
+end
 -- Sets the user waypoint (the player's own map pin). Returns true on success.
 function G.DropPin(map,x,y)
- if type(map)~='number' or type(x)~='number' or type(y)~='number' then return false end
+ if not G.ValidPosition(map,x,y) then return false end
  if not C_Map or not C_Map.SetUserWaypoint or not UiMapPoint or not UiMapPoint.CreateFromCoordinates then return false end
  local ok=pcall(function()
   C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map,x,y))

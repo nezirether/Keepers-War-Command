@@ -40,6 +40,13 @@ if classic then
  classic.assets.inputNormal='Input_Normal';classic.assets.inputFocus='Input_Focus'
  classic.assets.searchNormal='Search_Normal';classic.assets.searchFocus='Search_Focus'
  classic.assets.urgentGlyph='Urgent_Glyph';classic.assets.normalGlyph='Normal_Glyph'
+ -- Illustrations for the redesigned empty states (dark panels only).
+ classic.assets.heroCall='Modernization\\20_CTA\\RallyBanner'
+ classic.assets.heroRecords='Modernization\\21_Records\\RecordsArt'
+ classic.assets.heroGroup='Modernization\\22_LFG\\EmptyGroup'
+ classic.assets.heroTutorial='Modernization\\25_Settings\\TutorialArt'
+ classic.assets.heroBounty='Modernization\\01_PvP_Foundations\\Wanted'
+ classic.assets.heroTrophy='Modernization\\01_PvP_Foundations\\Trophy'
  classic.art={
   banner={'WarRoomClassic/ConceptCharcoalTile',0.78,nil,false,nil,nil,true,true},
   thumbnail={'WarRoomClassic/ConceptCharcoalTile',1,nil,false,nil,nil,true,true},

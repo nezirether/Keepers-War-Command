@@ -1,4 +1,4 @@
--- Open World Death Ledger (V4.3-TEST): the player's own deaths, counted from the
+-- Open World Death Ledger (V4.3): the player's own deaths, counted from the
 -- moment tracking starts, saved per character.
 --
 -- Local persistence lives here. Guild sharing of the count is DeathLedgerSync.lua

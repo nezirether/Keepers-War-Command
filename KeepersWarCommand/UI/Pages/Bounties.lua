@@ -13,12 +13,23 @@ local list,toolbar,board,drawer,back
 
 local function find(id) for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do if e.id==id then return e end end end
 local function target(e) return e.details and e.details.target or tostring(e.text or ''):match('^([^@%-|]+)') or e.text end
+-- Search existing contract and sighting data; no new persisted or synced fields.
+local function matchesBounty(e,query)
+ local d=e.details or {}
+ local bits={tostring(target(e) or ''),tostring(e.text or ''),tostring(e.author or ''),
+  tostring(d.location or ''),tostring(d.reason or ''),tostring(d.reward or '')}
+ for _,v in ipairs(e.sightings or {}) do
+  bits[#bits+1]=tostring(v.zone or '')
+  bits[#bits+1]=tostring(v.note or '')
+ end
+ return P.Matches(table.concat(bits,' '),query)
+end
 local function entries()
  local out={}
  for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do
   local st=e.status or 'ACTIVE'
   local keep=state.filter=='ALL' or (state.filter=='ACTIVE' and st=='ACTIVE') or (state.filter=='CLOSED' and st~='ACTIVE')
-  if keep and P.Matches(tostring(e.text)..' '..tostring(e.author),state.query) then out[#out+1]=e end
+  if keep and matchesBounty(e,state.query) then out[#out+1]=e end
  end
  table.sort(out,function(a,b)
   local sa,sb=(a.status or 'ACTIVE')=='ACTIVE',(b.status or 'ACTIVE')=='ACTIVE'
@@ -36,8 +47,46 @@ local function canManage(e)
 end
 local TONE={ACTIVE='warn',COMPLETED='good',CANCELLED='faint'}
 
+-- Wide lists read as a table; narrower rows keep the stacked layout.
+local TABLE_WIDTH,ICON_SPACE=520,48
+local COLUMNS={
+ {key='target',flex=2,min=140},{key='reward',flex=1,min=64,drop=2},{key='location',flex=1.4,min=90,drop=1},
+ {key='seen',width=62},{key='status',width=64},
+}
+local function columnsFor(width) return P.Columns(width-ICON_SPACE-12,COLUMNS,10) end
+local function layoutRow(row)
+ local width=row:GetWidth()
+ local e=row.item
+ if not e or not row.location then return end
+ if width<TABLE_WIDTH then
+  if row.tabled then
+   row.tabled=nil
+   row.meta:ClearAllPoints();row.meta:SetPoint('TOPRIGHT',-12,-9);row.meta:SetJustifyH('RIGHT')
+   row.meta2:ClearAllPoints();row.meta2:SetPoint('TOPRIGHT',row.meta,'BOTTOMRIGHT',0,-4);row.meta2:SetJustifyH('RIGHT')
+   row.location:ClearAllPoints();row.location:SetPoint('RIGHT',row,'RIGHT',-85,0)
+  end
+  return
+ end
+ row.tabled=true
+ local columns=columnsFor(width)
+ local function place(text,column)
+  if not column then text:Hide();return end
+  text:ClearAllPoints();text:SetPoint('LEFT',row,'LEFT',ICON_SPACE+column.x,0);text:SetWidth(column.w);text:SetJustifyH('LEFT');text:Show()
+ end
+ local d=e.details or {}
+ local sighting=e.sightings and e.sightings[1]
+ local posted=d.location or tostring(e.text or ''):match('@%s*([^|]+)')
+ row.sub:SetText((d.reward and d.reward~='') and (S.Code('accentText')..d.reward..'|r') or S.Code('faint')..'-|r')
+ row.location:SetText(sighting and sighting.zone or (posted and posted~='' and posted) or 'Unknown')
+ place(row.title,columns.target);place(row.sub,columns.reward);place(row.location,columns.location)
+ place(row.meta,columns.seen);place(row.meta2,columns.status)
+end
+
 local function fillRow(row,e)
  local st=e.status or 'ACTIVE'
+ if row.tabled then
+  row.item=nil;row:LayoutText();row.sub:Show()
+ end
  row:Tone(TONE[st] or 'faint')
  row.metaWidth=65
  S.RowIcon(row,S.AssetPath('iconScroll'))
@@ -72,6 +121,7 @@ local function fillRow(row,e)
  local claims=0;for _ in pairs(e.claims or {}) do claims=claims+1 end
  row.meta2:SetText(st=='ACTIVE' and (claims>0 and (claims..' claim'..(claims>1 and 's' or '')) or 'Hunt') or st)
  row:Select(state.selected==e.id)
+ row.item=e;layoutRow(row)
 end
 
 ------------------------------------------------------------------ view
@@ -93,6 +143,9 @@ local function buildView(pane)
   complete=S.Button(A,'Mark completed','secondary',act(function() O().ChangeStatus('BOUNTY',state.selected,'COMPLETED') end),140),
   cancel=S.Button(A,'Withdraw','secondary',act(function() O().ChangeStatus('BOUNTY',state.selected,'CANCELLED') end),100),
   reopen=S.Button(A,'Reopen','primary',act(function() O().ChangeStatus('BOUNTY',state.selected,'ACTIVE') end),100),
+  record=S.Button(A,'Enemy record','ghost',function()
+   local e=find(state.selected);if e then W.Show('pvp',{enemy=P.Short(target(e))}) end
+  end,120),
   report=S.Button(A,'Draft guild report','ghost',act(function() O().Report('BOUNTY',state.selected) end),160),
   delete=S.Button(A,'Delete','danger',function()
    local id=state.selected
@@ -120,8 +173,8 @@ local function renderView(e)
  local B=view.btn;local active=status=='ACTIVE';local manage=canManage(e)
  B.sight:SetShown(active);B.claim:SetShown(active)
  B.edit:SetShown(state.more and active and manage);B.complete:SetShown(state.more and active and manage);B.cancel:SetShown(state.more and active and manage)
- B.reopen:SetShown(not active and manage);B.more:SetLabel(state.more and 'Fewer options' or 'More options');B.report:SetShown(state.more);B.delete:SetShown(state.more and O().CanDelete(e))
- local h=P.Flow({B.sight,B.claim,B.reopen,B.more,B.edit,B.complete,B.cancel,B.report,B.delete},view.actions,st.width,0,8)
+ B.reopen:SetShown(not active and manage);B.more:SetLabel(state.more and 'Fewer options' or 'More options');B.report:SetShown(state.more);B.record:SetShown(state.more);B.delete:SetShown(state.more and O().CanDelete(e))
+ local h=P.Flow({B.sight,B.claim,B.reopen,B.more,B.edit,B.complete,B.cancel,B.record,B.report,B.delete},view.actions,st.width,0,8)
  view.actions:SetHeight(h)
  st:Place(view.actions,h,10)
 
@@ -130,6 +183,8 @@ local function renderView(e)
  t[#t+1]='Reward: '..((d.reward and d.reward~='') and d.reward or S.Code('faint')..'unspecified|r')
  if d.reason and d.reason~='' then t[#t+1]='Reason: '..d.reason end
  if d.location and d.location~='' then t[#t+1]='Posted location: '..d.location end
+ local latest=e.sightings and e.sightings[1]
+ if latest then t[#t+1]='Last sighting: '..tostring(latest.zone or 'Unknown')..' ('..Kit.Age(latest.receivedAt)..' ago)' end
  if not e.details then t[#t+1]=K.Clean(e.text,165) end
  t[#t+1]=S.Code('faint')..'Posted by '..P.Short(e.author)..'  '..Kit.Age(e.created)..' ago|r'
  view.terms:Set(table.concat(t,'\n'));st:Place(view.terms,nil,14)
@@ -142,7 +197,9 @@ local function renderView(e)
  local c={}
  for who,at in pairs(e.claims or {}) do c[#c+1]=P.Short(who)..S.Code('faint')..'  '..tostring(at)..'|r' end
  table.sort(c)
- view.claims:Set(#c>0 and table.concat(c,'\n') or S.Code('faint')..'No claims yet.|r');st:Place(view.claims,nil,16)
+ local claimText=#c>0 and table.concat(c,'\n') or S.Code('faint')..'No claims yet.|r'
+ if #c>0 then claimText=claimText..'\n'..S.Code('faint')..'Claims are reports, not payment receipts.|r' end
+ view.claims:Set(claimText);st:Place(view.claims,nil,16)
 end
 
 ------------------------------------------------------------------ compose / edit
@@ -234,23 +291,36 @@ function page.Build(self,host)
  end,132,26)
  back:SetPoint('TOPLEFT',12,-6)
  host:HookScript('OnSizeChanged',function() if self.ready then self:Update() end end)
- toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search targets',
+ toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search targets or zones',
   segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'}},get=function() return state.filter end,
   set=function(v) state.filter=v;self:Update() end,segWidth=72,
   action='New bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end,actionWidth=130})
  list=Kit.List(left,42,2,function(row) S.RowBuild(row)
   row.location=S.Text(row,'body','muted');row.location:SetPoint('RIGHT',row,'RIGHT',-85,0)
+  row:HookScript('OnSizeChanged',layoutRow)
   row:SetScript('OnClick',function(r) state.selected=r.item.id;state.detail=true;state.more=false;state.mode='view';self:Update() end) end,fillRow)
  local heading=P.ListHeading(left,list,toolbar,'Target')
  local zone=S.Text(heading,'kicker','paperText');zone:SetText('LAST LOCATION')
+ local reward=S.Text(heading,'kicker','paperText');reward:SetText('REWARD')
  local function align(_,width)
-  zone:ClearAllPoints();zone:SetPoint('LEFT',heading,'LEFT',width-99-math.floor((width-14)*.31),0)
-  zone:SetShown(width>=400)
+  zone:ClearAllPoints();reward:ClearAllPoints()
+  if width>=TABLE_WIDTH then
+   local columns=columnsFor(width)
+   local function head(text,column)
+    if column then text:SetPoint('LEFT',heading,'LEFT',ICON_SPACE+column.x,0);text:Show() else text:Hide() end
+   end
+   head(reward,columns.reward);head(zone,columns.location)
+  else
+   reward:Hide()
+   zone:SetPoint('LEFT',heading,'LEFT',width-99-math.floor((width-14)*.31),0)
+   zone:SetShown(width>=400)
+  end
  end
  heading:HookScript('OnSizeChanged',align);align(heading,heading:GetWidth())
  Kit.Paint(list.thumb,OWNER,'line','fill')
- list.empty=S.Empty(list,'The board is clear','Post a bounty to mark an enemy. Right-click a player frame and choose the bounty option where your client supports it.',420,'EmptyBounties')
- list.empty:SetPoint('TOPLEFT',4,-6)
+ list.empty=P.Hero(list,{art='heroBounty',headline='The board is clear',body='Post a bounty to mark an enemy. Right-click a player frame and choose the bounty option where your client supports it.',
+  action='Post a bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end})
+ list.empty:SetAllPoints(list)
  for _,x in ipairs({view,form,sight}) do x.pane=CreateFrame('Frame',nil,right);x.pane:SetPoint('TOPLEFT',right,'TOPLEFT',0,-36);x.pane:SetPoint('BOTTOMRIGHT',right,'BOTTOMRIGHT') end
  buildView(view.pane);buildForm(form.pane);buildSight(sight.pane);self.ready=true
 end
@@ -266,10 +336,11 @@ function page.Update(self)
  if not self.ready then return end
  local showDetail=state.detail or state.mode~='view'
  local width=self.host:GetWidth()
- local split=showDetail and width>=930
+ -- Side by side from the default window size up.
+ local split=showDetail and width>=860
  board:ClearAllPoints();board:SetPoint('TOPLEFT')
  drawer:ClearAllPoints();drawer:SetPoint('TOPRIGHT');drawer:SetPoint('BOTTOMRIGHT')
- drawer:SetWidth(math.max(1,split and math.floor(width*.46) or width))
+ drawer:SetWidth(math.max(1,split and math.floor(Kit.Clamp(width*.40,320,460)) or width))
  if split then board:SetPoint('BOTTOMRIGHT',drawer,'BOTTOMLEFT',-12,0)
  else board:SetPoint('BOTTOMRIGHT',self.host,'BOTTOMRIGHT') end
  board:SetShown(not showDetail or split);drawer:SetShown(showDetail)
@@ -279,6 +350,8 @@ function page.Update(self)
  end
  local rows=entries()
  if state.mode=='view' and not state.selected and rows[1] then state.selected=rows[1].id end
+ if state.query~='' or state.filter~='ACTIVE' then list.empty:Set('No matching contracts','Clear the search or choose All to see every contract.')
+ else list.empty:Set('The board is clear','Post a bounty to mark an enemy. Right-click a player frame and choose the bounty option where your client supports it.') end
  list:SetData(rows)
  local e=state.selected and find(state.selected)
  view.pane:SetShown(state.mode=='view');form.pane:SetShown(state.mode=='compose' or state.mode=='edit');sight.pane:SetShown(state.mode=='sight')

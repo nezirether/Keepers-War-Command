@@ -14,6 +14,7 @@ local eventLabels={S='Raid opened',E='Raid closed',R='Registration',A='Attendanc
 
 function P.BuildWarSpoils(host)
  local left,right=P.Split(host,346)
+ P.FitDetail(host,right,0.44,346,400)
  local tab,mode,message='raiders',1,''
  local list,character,reference,note,rival,commit,details,session
  local function fill(row,item)
@@ -66,8 +67,8 @@ function P.BuildWarSpoils(host)
   row:SetScript('OnClick',function(r) if r.item.character then character:Set(r.item.character) end end)
  end,fill)
  P.ListHeading(left,list,bar,'WarSpoils records')
- list.empty=S.Empty(list,'No WarSpoils records yet','Registered raiders and transactions will appear here.',260)
- list.empty:SetPoint('TOPLEFT',4,-6)
+ list.empty=P.Hero(list,{art='heroTrophy',headline='No WarSpoils records yet',body='Registered raiders and transactions will appear here.'})
+ list.empty:SetAllPoints(list)
  local _,body=P.DrawerBody(right)
  local stack=P.Stack(body,305)
  local heading=P.DrawerHead(body,305)

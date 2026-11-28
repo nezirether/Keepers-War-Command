@@ -82,7 +82,7 @@ H.Check('every requested KWC texture exists on disk',missing==nil,missing)
 for key,ch in pairs(K.Toast.channels) do if ch.demo then ch.demo() end end
 H.Check('every alert channel previews without error',#c.errors==0,table.concat(c.errors,' | '))
 -- Globals created by the add-on (should be only the documented ones).
-local allowed={KWC=true,KWCDB=true,SLASH_KEEPERSWARCOMMAND1=true,SLASH_KEEPERSWARCOMMAND2=true,SLASH_KEEPERSWARCOMMAND3=true,
+local allowed={KWC=true,KWCDB=true,SLASH_KEEPERSWARCOMMAND1=true,SLASH_KEEPERSWARCOMMAND2=true,SLASH_KEEPERSWARCOMMAND3=true,SLASH_KWCTACTICALMAP1=true,
  KeepersRaidTools=true,KeepersRaidToolsDB=true,KeepersRaidToolsAttendanceDB=true,KeepersRaidToolsRosterDB=true,KRTForeverNotesDB=true,LibStub=true,ChatThrottleLib=true,
  -- defined by the harness itself, not the add-on:
  ACCEPT=true,CANCEL=true,NO=true,OKAY=true,YES=true,StaticPopupDialogs=true,MinimalSliderWithSteppersMixin=true}

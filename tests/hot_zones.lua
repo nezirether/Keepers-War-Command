@@ -97,7 +97,7 @@ for _,width in ipairs({656,936,1456}) do
  H.Check(width..' zone names stay clear of the columns',fits and hot:GetWidth()==width)
 end
 local label=false
-for _,f in ipairs(c.allWidgets) do if f.kind=='FontString' and f:GetText()=='Reports · 24h' then label=true end end
+for _,f in ipairs(c.allWidgets) do if f.kind=='FontString' and f:GetText()=='K : D reports' then label=true end end
 H.Check('24-hour tile is labelled as reports',label)
 local widgets=#c.allWidgets;for i=1,10 do page:Update() end
 H.Check('refreshing creates no widgets',#c.allWidgets==widgets)

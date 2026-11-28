@@ -1,11 +1,11 @@
 ## Interface: 16001
-## Title: Keepers of Trogdor | War Command |cffe0733a2.0.5|r
+## Title: Keepers of Trogdor | War Command |cffe0733a2.0.6|r
 ## Notes: The War Room: Calls to Arms, bounties, world PvP, guild groups, services, raids and guild sync for the Keepers of Trogdor.
 ## Author: Keepers of Trogdor
-## Version: 2.0.5
+## Version: 2.0.6
 ## SavedVariables: KWCDB, KeepersRaidToolsDB, KeepersRaidToolsAttendanceDB, KeepersRaidToolsRosterDB, KRTForeverNotesDB
 ## OptionalDeps: Overlord, WarEffortScout
-## X-Build: stable 2.0.5
+## X-Build: stable 2.0.6
 ## X-Curse-Project-ID: 1801567
 Engine/Core.lua
 UI/Kit.lua
@@ -100,6 +100,9 @@ Engine/AddonChecker.lua
 Engine/AlertSounds.lua
 Engine/DangerZones.lua
 Engine/EventEvidence.lua
+Engine/PersonalPvP.lua
+Engine/TacticalMap.lua
+Engine/TacticalCompat.lua
 Engine/WorldPvPDeaths.lua
 Engine/WorldPvPKills.lua
 Engine/BountyContextMenu.lua
@@ -107,6 +110,7 @@ Engine/RaidToolsHost.lua
 UI/WarRoom.lua
 UI/WinterVeil.lua
 UI/Pages/Common.lua
+UI/Components.lua
 UI/Pages/Dashboard.lua
 UI/Pages/CallsToArms.lua
 UI/Pages/Bounties.lua
@@ -124,3 +128,4 @@ UI/Adapter.lua
 UI/Tutorial.lua
 UI/Commands.lua
 UI/Minimap.lua
+UI/TacticalMap.lua

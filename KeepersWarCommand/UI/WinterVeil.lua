@@ -82,6 +82,21 @@ function V.Header(strip,heraldry,width)
  return width-52-math.floor(height*ART.banner[3]+0.5)
 end
 
+-- Crop a wide painting to cover a region without stretching it.
+-- aspect: painting width / height. centre: vertical point to keep in view.
+function V.Cover(texture,width,height,aspect,centre)
+ if width<=0 or height<=0 then return end
+ local wanted=width/height
+ if wanted>=aspect then
+  local span=aspect/wanted
+  local top=math.max(0,math.min(1-span,(centre or 0.5)-span/2))
+  texture:SetTexCoord(0,1,top,top+span)
+ else
+  local span=wanted/aspect
+  texture:SetTexCoord((1-span)/2,(1+span)/2,0,1)
+ end
+end
+
 -- Greeting row at the top of the Dashboard. Returns the height it occupies.
 function V.Dashboard(parent,width)
  if not V.Active() then
@@ -91,6 +106,10 @@ function V.Dashboard(parent,width)
  if not card then
   card=CreateFrame('Frame',nil,parent);card:EnableMouse(false)
   Kit.Fill(card,OWNER,'surface');Kit.Border(card,OWNER,'lineSoft',1,0.9)
+  -- Snowbound camp behind the greeting, darkened so the text stays readable.
+  card.panorama=card:CreateTexture(nil,'BACKGROUND',nil,2);card.panorama:SetAllPoints(card)
+  card.panorama:SetTexture(Kit.MEDIA..'Modernization\\31_WinterPanoramas\\DashboardWelcome')
+  card.shade=card:CreateTexture(nil,'BACKGROUND',nil,3);card.shade:SetAllPoints(card);card.shade:SetColorTexture(0.05,0.04,0.05,0.55)
   card.emblem=texture(card,'emblem','ARTWORK',2);sized(card.emblem,'emblem',72);card.emblem:SetPoint('LEFT',card,'LEFT',10,0)
   card.greeting=Kit.Text(card,OWNER,'display',20,'text')
   card.greeting:SetPoint('TOPLEFT',card,'TOPLEFT',128,-22);card.greeting:SetText('Happy Winter Veil, Keepers!')
@@ -100,6 +119,7 @@ function V.Dashboard(parent,width)
   card.garland:SetPoint('TOPRIGHT',card,'TOPRIGHT',-8,-1)
  end
  card:ClearAllPoints();card:SetPoint('TOPLEFT',parent,'TOPLEFT',0,0);card:SetSize(width,CARD_HEIGHT)
+ V.Cover(card.panorama,width,CARD_HEIGHT,4,0.58)
  local textRight=width-12
  -- The garland hangs from the card's top edge when there is room beside the text.
  local garland=math.min(300,width-440)

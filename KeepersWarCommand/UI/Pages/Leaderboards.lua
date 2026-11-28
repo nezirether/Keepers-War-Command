@@ -54,6 +54,9 @@ local function isMe(name)
  local me=K.PvP.PlayerName and K.PvP.PlayerName()
  return me and P.Lower(name)==P.Lower(me)
 end
+local function mineIndex(data)
+ for i,r in ipairs(data or {}) do if isMe(r.name) then return i end end
+end
 local function color(fs,c) fs:SetTextColor(c[1],c[2],c[3],1) end
 local function shadow(fs) if fs.SetShadowOffset then fs:SetShadowOffset(1,-1);fs:SetShadowColor(0,0,0,1) end end
 
@@ -254,8 +257,8 @@ local function buildBoard(host,anchor,id,rowHeight,gap,build,fill)
  local list=Kit.List(host,rowHeight,gap,build,fill)
  local heading=P.ListHeading(host,list,anchor,BOARDS[id].heading)
  Kit.Paint(list.thumb,OWNER,'line','fill')
- list.empty=S.Empty(list,'No scores shared yet','Guildmates appear after their client shares a valid honor total.',480)
- list.empty:SetPoint('TOPLEFT',4,-6)
+ list.empty=P.Hero(list,{art='heroTrophy',headline='No scores shared yet',body='Guildmates appear after their client shares a valid honor total.'})
+ list.empty:SetAllPoints(list)
  list.heading=heading
  return list
 end
@@ -265,7 +268,8 @@ function page.Build(self,host)
  tabs=buildTabs(host);tabs:SetPoint('TOPLEFT');tabs:SetPoint('TOPRIGHT')
  hero=buildHero(host);hero:SetPoint('TOPLEFT',tabs,'BOTTOMLEFT',0,-6);hero:SetPoint('RIGHT',host,'RIGHT',0,0);hero:SetHeight(72)
  bar=P.Toolbar(host,{search=function(t) state.query=t;if boards then for _,list in pairs(boards) do list.offset=0 end;self:Update() end end,searchHint='Find a guildmate',
-  action='Refresh my stats',onAction=function() K.PvP.RefreshMyStats();self:Update() end,actionWidth=160})
+  action='Refresh my stats',onAction=function() K.PvP.RefreshMyStats();self:Update() end,actionWidth=160,
+  secondary='Show my rank',onSecondary=function() page.ShowMine() end,secondaryWidth=130})
  bar:ClearAllPoints();bar:SetPoint('TOPLEFT',hero,'BOTTOMLEFT',0,-8);bar:SetPoint('TOPRIGHT',hero,'BOTTOMRIGHT',0,-8)
  boards={
   world=buildBoard(host,bar,'world',WORLD_ROW,2,buildWorld,fillWorld),
@@ -287,5 +291,15 @@ function page.Update(self)
  if state.query~='' then list.empty:Set('No guildmate matches that search','Clear the search box to see the whole board.')
  else list.empty:Set('No scores shared yet','Guildmates appear after their client shares a valid honor total.') end
  list:SetData(rows())
+ local mine=mineIndex(list.data)
+ bar.secondary:SetEnabledState(mine~=nil,state.query~='' and 'Your row is hidden by the search.' or 'You have no row on this board yet.')
+ local row=mine and list.data[mine]
+ bar.secondary.tipBody=row and (row.rank and ('You are #'..row.rank..' of '..#list.data..'.') or 'Your score has not arrived yet.') or nil
+end
+-- Scroll the current board so your own row is in view.
+function page.ShowMine()
+ local list=boards and boards[state.board]
+ local index=list and mineIndex(list.data)
+ if index then list:ScrollTo(math.max(1,index-2)) end
 end
 W.Register(page)
