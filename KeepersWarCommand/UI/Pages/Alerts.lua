@@ -33,8 +33,10 @@ local DEFS={
    {'Share my kills with the guild',flag('pvpKillBroadcast',true),function(x) K.WorldPvPKills.SetBroadcast(x) end},
    {'Also pop up killing blows that earn no honor',function() return K.WorldPvPKills.KillMode()=='all' end,function(x) K.WorldPvPKills.SetKillMode(x and 'all' or 'honor') end},
   },
+  -- Sharing your kills and choosing which kills pop up are separate decisions.
+  headings={[5]='What you share',[6]='Which kills pop up'},
   note='Killing blows come from Forever\'s PARTY_KILL event: only your own (or your pet\'s) killing blow is visible. Kills a party member finishes still show only when they earn you honor.'},
- {key='bountyAlert',title='Bounty target spotted',desc='When an active bounty target appears on your screen (target, mouseover, nameplates).',mod=function() return K.BountyAlerts end,
+ {key='bountyAlert',title='Bounty target spotted',desc='When an active bounty or watched enemy appears on your screen (target, mouseover, nameplates). Bounties take priority.',mod=function() return K.BountyAlerts end,
   switches={
    {'Popup',flag('bountyAlerts',true),function(x) K.BountyAlerts.SetEnabled(x) end},
    {'Sound',function() return K.QOL.Enabled('bountySound') end,function(x) v().bountySound=x end},
@@ -64,11 +66,15 @@ local DEFS={
 for _,tier in ipairs({'Standard','Heroic','Legendary'}) do
  DEFS[#DEFS+1]={key=tier=='Standard' and 'warCelebration' or 'warCelebration'..tier,title=tier..' celebration',desc='Customize this celebration tier independently.',switches={}}
 end
+local SIDE=170
 local function channel(key) return K.Toast.channels[key] end
 local function buildCard(parent,def)
  local c=S.Card(parent,def.title)
  c.desc=S.Para(c.body,300,'muted',12);c.desc:SetPoint('TOPLEFT');c.desc:SetText(def.desc)
- c.sw={}
+ c.sw={};c.headings={}
+ for index,label in pairs(def.headings or {}) do
+  c.headings[index]=S.Text(c.body,'kicker','accentText');c.headings[index]:SetText(label:upper())
+ end
  for i,s in ipairs(def.switches) do
   c.sw[i]=S.Switch(c.body,s[1],s[2],function(x) Kit.Safe(s[3],x) end,380)
  end
@@ -107,11 +113,28 @@ local function buildCard(parent,def)
  if def.note then c.note=S.Para(c.body,380,'faint',12);c.note:SetText(def.note) end
  function c:LayoutBody(st)
   st:Place(self.desc,nil,12)
-  for _,sw in ipairs(self.sw) do st:Place(sw,nil,2) end
-  st:Space(8)
-  st:Place(self.duration,52,8)
-  st:Place(self.scale,52,8)
-  st:Place(self.opacity,52,8)
+  local fields={self.duration,self.scale,self.opacity}
+  -- Wide cards put the three numbers beside the switches; narrow cards stack them.
+  local side=st.width>=410 and #self.sw>0
+  local column=side and st.width-SIDE-12 or st.width
+  local top=st.y
+  local width=st.width
+  st.width=column
+  for i,sw in ipairs(self.sw) do
+   if self.headings[i] then st:Space(6);self.headings[i].keepWidth=false;st:Place(self.headings[i],14,2) end
+   st:Place(sw,nil,2)
+  end
+  st.width=width
+  if side then
+   local y=top
+   for _,field in ipairs(fields) do
+    field:ClearAllPoints();field:SetPoint('TOPLEFT',self.body,'TOPLEFT',width-SIDE,-y);field:SetWidth(SIDE);field:Show();y=y+60
+   end
+   st.y=math.max(st.y,y)+4
+  else
+   st:Space(8)
+   for _,field in ipairs(fields) do field:SetWidth(180);st:Place(field,52,8) end
+  end
   local buttons={self.preview,self.place,self.reset}
   self.actions:SetHeight(P.Flow(buttons,self.actions,st.width,0,8))
   st:Place(self.actions,nil,10)
@@ -171,7 +194,16 @@ function page.Build(self,host)
   st:Place(page.statusText,nil,10)
   st:Place(page.master,nil,8)
   st:Place(page.intensity,28,8)
-  for _,control in ipairs(page.celebrationControls) do st:Place(control,28,3) end
+  -- Celebration options sit two to a row when there is room.
+  local columns=st.width>=620 and 2 or 1
+  local cell=math.floor((st.width-(columns-1)*12)/columns)
+  local top=st.y
+  for i,control in ipairs(page.celebrationControls) do
+   local column,row=(i-1)%columns,math.floor((i-1)/columns)
+   control:ClearAllPoints();control:SetPoint('TOPLEFT',page.status.body,'TOPLEFT',column*(cell+12),-(top+row*31))
+   control:SetWidth(cell);control:Show()
+  end
+  st.y=top+math.ceil(#page.celebrationControls/columns)*31+4
   st:Actions(page.previews,8)
   st:Place(page.globalScale,52,8)
   st:Place(page.globalOpacity,52,8)

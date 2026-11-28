@@ -5,7 +5,7 @@ local K=KWC
 local Kit,S,P,W=K.Kit,K.WarRoomSkin,K.WarRoomPages,K.WarRoom2
 local OWNER=S.OWNER
 
-local page={id='records',title='Deaths & Guild Records',subtitle='Historical game statistics with separate recorded event details.',group='ops'}
+local page={id='records',title='Deaths & Guild Records',subtitle='Game death totals and recorded World PvP history.',group='ops'}
 local state={tab='lifetime',category=1,member=nil,query=''}
 local list,side,head,note,catSeg
 local TABS={
@@ -14,6 +14,45 @@ local TABS={
  nonBG={'Non-Battleground Deaths','WoW Forever lifetime total minus battleground map deaths. Includes PvE and environmental deaths.'},
  halls={'Guild Records','Statistics boards from members who share Guild Records. Values are lifetime game Statistics.'},
 }
+
+-- Why a guildmate has no figure, from what this client has actually received.
+-- Nothing is guessed: silence is reported as silence, never as zero.
+local MISSING={
+ off={'Sharing off','They turned Guild Records sharing off, so their figures were withdrawn.'},
+ unavailable={'Shared, unavailable','Their records arrived, but their game supplied no value for this statistic. The game can show "--" instead of a number, which is not counted as zero.'},
+ partial={'No death totals','Other records arrived without death totals: an older add-on version, or not synced yet.'},
+  own={'Unavailable','Your game supplied no value for this statistic. The game can show "--" instead of a number, which is not counted as zero.'},
+ none={'Nothing received','This client has no Guild Records from them: sharing off before you could hear it, an older version, or not synced yet.'},
+}
+local function missingReason(id)
+ local db=KWCDB and KWCDB.guildRecords
+ local entry=db and db.members and db.members[id]
+ if not entry then return 'none' end
+ if not next(entry.groups or {}) then return (entry.withdrawn or 0)>0 and 'off' or 'none' end
+ if entry.groups[7] then return 'unavailable' end
+ return 'partial'
+end
+-- Current guildmates this client knows about (HK rankings or Guild Records)
+-- who have no value in the selected death ranking.
+local function unranked(have)
+ local found,out={},{}
+ local function consider(name)
+  local id=name and K.CurrentGuildMember(name)
+  if id and not have[id] and not found[id] then
+   found[id]=true
+   local roster=K.RosterRecord and K.RosterRecord(id)
+   out[#out+1]={key=id,name=roster and roster.name or id,missing=missingReason(id)}
+  end
+ end
+ local db=KWCDB and KWCDB.guildRecords
+ for id in pairs(db and db.members or {}) do consider(id) end
+ for _,metric in ipairs({'world','lifetime'}) do
+  for _,row in ipairs(K.PvP.Rankings(metric) or {}) do consider(row.name) end
+ end
+ table.sort(out,function(a,b) return tostring(a.name):lower()<tostring(b.name):lower() end)
+ return out
+end
+local counts={ranked=0,missing=0}
 
 local function rows()
  local out={}
@@ -33,10 +72,29 @@ local function rows()
  for _,r in ipairs(data or {}) do if r.value~=nil or r.self then tracked[#tracked+1]=r end end
  table.sort(tracked,function(a,b) if a.value~=b.value then return (a.value or -1)>(b.value or -1) end;return tostring(a.display or a.name)<tostring(b.display or b.name) end)
  local top=tracked[1] and tracked[1].value or 0
- for i,r in ipairs(tracked) do
+ local have,place={},0
+ for _,r in ipairs(tracked) do
   local n=r.display or r.name
-  if P.Matches(n,state.query) then out[#out+1]={rank=i,name=n,key=r.name,value=r.value,top=top,self=r.self} end
+  local id=K.CurrentGuildMember(r.name) or r.name
+  if r.value~=nil then
+   place=place+1;have[id]=true
+   if P.Matches(n,state.query) then out[#out+1]={rank=place,name=n,key=r.name,value=r.value,top=top,self=r.self} end
+  end
  end
+ -- Your own row stays visible even when your game supplies no figure.
+ for _,r in ipairs(tracked) do
+  if r.value==nil and r.self then
+   local id=K.CurrentGuildMember(r.name) or r.name
+   have[id]=true
+   local n=r.display or r.name
+   if P.Matches(n,state.query) then out[#out+1]={name=n,key=r.name,self=true,missing='own'} end
+  end
+ end
+ local absent=unranked(have)
+ for _,r in ipairs(absent) do
+  if P.Matches(r.name,state.query) then out[#out+1]=r end
+ end
+ counts.ranked,counts.missing=place,#absent
  return out
 end
 local function fill(row,r)
@@ -49,10 +107,11 @@ local function fill(row,r)
   row:SetScoreLayout(true)
   return
  end
- row.rank:SetText('#'..r.rank);Kit.Paint(row.rank,OWNER,r.rank<=3 and 'accentText' or 'faint','text')
+ row.rank:SetText(r.rank and ('#'..r.rank) or '-');Kit.Paint(row.rank,OWNER,r.rank and r.rank<=3 and 'accentText' or 'faint','text')
  row.name:SetText(P.Short(r.name)..(r.self and S.Code('accentText')..'  (you)|r' or ''))
- row.val:SetText(r.value==nil and 'Unavailable' or tostring(r.value))
- row:SetScoreLayout(false,r.value and r.top>0 and r.value/r.top or 0)
+ local why=r.missing and MISSING[r.missing]
+ row.val:SetText(r.missing=='own' and 'Unavailable' or why and '-' or tostring(r.value))
+ row:SetScoreLayout(false,r.value and r.top>0 and r.value/r.top or 0,why and r.missing~='own' and why[1] or nil)
  Kit.Paint(row.bar,OWNER,'danger','fill')
 end
 
@@ -67,10 +126,24 @@ local function deathsFor(name)
 end
 local function renderSide()
  local st=side.stack;st:Reset()
- for _,k in ipairs({'head','historical','summary','entries','pin','copy','pinNote','empty'}) do side[k]:Hide() end
+ for _,k in ipairs({'head','score','meaning','historical','summary','entries','pin','copy','pinNote','empty'}) do side[k]:Hide() end
  if not state.member then st:Place(side.empty,50);return end
  local d=deathsFor(state.member)
  side.head:Set('Death log',P.Short(state.member));st:Place(side.head,nil,12)
+ -- Headline figures come from the visible ranking only; unavailable is not zero.
+ if state.tab~='halls' then
+  local wanted,found=P.Lower(P.Short(state.member))
+  for _,row in ipairs(list and list.data or {}) do
+   if not row.board and P.Lower(P.Short(row.key or row.name))==wanted then found=row;break end
+  end
+  local why=MISSING[found and found.missing or (not found and missingReason(K.CurrentGuildMember(state.member) or state.member))]
+  if found and found.value~=nil then why=nil end
+  side.score.rank:SetText(found and found.value~=nil and ('#'..found.rank) or '-')
+  side.score.value:SetText(found and found.value~=nil and tostring(found.value) or why and why[1] or 'Unavailable')
+  side.score.valueLabel:SetText(TABS[state.tab][1])
+  st:Place(side.score,58,8)
+  side.meaning:Set(TABS[state.tab][2]..(why and ('\n\n'..S.Code('warn')..why[1]..':|r '..why[2]) or ''));st:Place(side.meaning,nil,12)
+ end
  if state.tab=='lifetime' or state.tab=='bg' or state.tab=='nonBG' then
   local values=K.GuildRecords.DeathBreakdown(state.member)
   local function label(n) return n==nil and 'Unavailable' or tostring(n) end
@@ -107,6 +180,7 @@ end
 
 function page.Build(self,host)
  local left,right=P.Split(host,350)
+ P.FitDetail(host,right,0.44,290,380,function() if side and side.fit then side.fit() end end)
  local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Find a guildmate',searchWidth=180,
   segments={{'lifetime','Lifetime'},{'bg','Battlegrounds'},{'nonBG','Non-BG'},{'halls','Guild Records'}},get=function() return state.tab end,
   set=function(v)
@@ -135,11 +209,18 @@ function page.Build(self,host)
  list=Kit.List(left,34,3,function(row) S.RankBuild(row);row:SetScript('OnClick',function(r) if not r.item.board then state.member=r.item.key or r.item.name;renderSide() end end) end,fill)
  P.ListHeading(left,list,note,'Records')
  Kit.Paint(list.thumb,OWNER,'line','fill')
- list.empty=S.Empty(list,'No counts shared yet','Members appear once their client reports. Turn on sharing in Settings > Sharing to include yours.',460,'EmptyRecords')
- list.empty:SetPoint('TOPLEFT',4,-6)
+ list.empty=P.Hero(list,{art='heroRecords',headline='No counts shared yet',body='Members appear once their client reports. Turn on sharing in Settings > Sharing to include yours.',
+  action='Open sharing settings',onAction=function() W.Show('settings') end})
+ list.empty:SetAllPoints(list)
  local _,c=P.DrawerBody(right)
  side={stack=P.Stack(c,300)}
  side.head=P.DrawerHead(c,300)
+ side.score=CreateFrame('Frame',nil,c);side.score:SetHeight(58)
+ side.score.rank=S.Text(side.score,'display','accentText');side.score.rank:SetPoint('TOPLEFT',8,-6)
+ side.score.rankLabel=S.Text(side.score,'small','muted');side.score.rankLabel:SetPoint('TOPLEFT',8,-36);side.score.rankLabel:SetText('Position in this list')
+ side.score.value=S.Text(side.score,'display','text');side.score.value:SetPoint('TOPRIGHT',-8,-6);side.score.value:SetJustifyH('RIGHT')
+ side.score.valueLabel=S.Text(side.score,'small','muted');side.score.valueLabel:SetPoint('TOPRIGHT',-8,-36);side.score.valueLabel:SetJustifyH('RIGHT')
+ side.meaning=P.Section(c,'What this record means',300)
  side.historical=P.Section(c,'WoW Forever Statistics',300)
  side.summary=P.Section(c,'KWC recorded history',300)
  side.entries=P.Section(c,'Recent world PvP deaths',300)
@@ -151,14 +232,29 @@ function page.Build(self,host)
  end,150,30);side.copy.keepWidth=true
  side.pinNote=S.Para(c,300,'faint',12)
  side.empty=S.Empty(c,'Select a guildmate','Their recorded world PvP deaths and locations show here.',300)
+ function side.fit()
+  local width=c:GetWidth()
+  if width>0 then side.stack.width=width;renderSide() end
+ end
 end
 function page.Update(self)
  if not list then return end
+ -- Open on your own record, as switching tabs already does.
+ if not state.member and state.tab~='halls' then state.member=K.LocalGuildMember() or UnitName('player') end
  self.bar.seg:Update();catSeg:Update()
  catSeg:SetShown(state.tab=='halls')
  list.header:SetAnchor(state.tab=='halls' and catSeg or note)
  head:SetText(TABS[state.tab][1]);note:SetText(TABS[state.tab][2])
- list:SetData(rows())
+ local data=rows()
+ if state.tab~='halls' then
+  note:SetText(TABS[state.tab][2]..(counts.missing>0 and ('\n'..counts.ranked..' with a figure, '..counts.missing..' without one (listed last, never counted as zero).') or ''))
+ end
+ if state.query~='' and state.tab~='halls' then
+  list.empty:Set('No matching shared records','This search only includes members with shared death statistics. HK rankings are separate. Clear search to see all available records.')
+ else
+  list.empty:Set('No counts shared yet','Members appear once their client reports. Turn on sharing in Settings > Sharing to include yours.')
+ end
+ list:SetData(data)
  renderSide()
 end
 W.Register(page)

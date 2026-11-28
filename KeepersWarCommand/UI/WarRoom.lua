@@ -60,6 +60,8 @@ local V3_PAGE_HEADER={dashboard='headerDashboard',bounties='headerBounty',cta='h
  leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil'}
 
 local function settings() return KWCDB and KWCDB.settings or {} end
+-- Illustrations beside the title on pages without their own header artwork.
+local PAGE_CREST={pvp='heroCall',records='heroRecords',lfg='heroGroup',raids='heroGroup',services='heroGroup',alerts='navAlerts'}
 
 local function saveGeometry()
  if not frame or not KWCDB then return end
@@ -195,8 +197,10 @@ local function buildStrip()
  W.pageGroup=line('kicker','accentText',4,13)
  W.pageTitle=line('display','text',17,27)
  W.pageSub=line('small','muted',40,16)
- hallTabs=S.Segmented(strip,HALL,function() return current and current.id end,function(id) W.Show(id) end,130)
+ hallTabs=S.Segmented(strip,HALL,function() return current and current.id end,function(id) W.Show(id) end,112)
  hallTabs:SetPoint('TOPLEFT',strip,'TOPLEFT',24,-43);hallTabs:Hide()
+ W.headerArt=S.AssetOverlay(strip,'crestBanner','ARTWORK',2);W.headerArt:SetPoint('LEFT',strip,'LEFT',14,0)
+ W.headerCrest=W.headerArt.texture
  W.hallTabs=hallTabs
  local function updateHeraldryStrip()
   local key=current and V3_PAGE_HEADER[current.id]
@@ -205,8 +209,14 @@ local function buildStrip()
    W.v3Heraldry:SetAsset(key);W.v3Heraldry:ClearAllPoints();W.v3Heraldry:SetAspectHeight(strip:GetHeight());W.v3Heraldry:SetPoint('LEFT',strip,'LEFT',0,0);W.v3Heraldry:SetShown(true)
    W.headerTextInset=112
   else
-   W.v3Heraldry:SetShown(false);W.headerTextInset=24
+   -- Pages without page artwork carry the guild banner, so every header matches.
+   W.v3Heraldry:SetShown(false);W.headerTextInset=current and W.headerCrest and 84 or 24
   end
+  if W.headerArt then
+   W.headerArt:SetAsset(current and PAGE_CREST[current.id] or 'crestBanner');W.headerArt:SetSize(62,62)
+   W.headerArt:SetShown(current~=nil and not use)
+  end
+  if W.hallTabs then W.hallTabs:ClearAllPoints();W.hallTabs:SetPoint('TOPLEFT',strip,'TOPLEFT',W.headerTextInset,-43) end
   if W.pageGroup then
    W.pageGroup:SetShown(not use)
    local parchment=use and key=='headerBounty'
@@ -215,6 +225,7 @@ local function buildStrip()
    Kit.Paint(W.pageSub,OWNER,parchment and 'paperText' or 'muted','text')
    for _,text in ipairs({W.pageGroup,W.pageTitle,W.pageSub}) do
     local offset=text==W.pageGroup and 4 or text==W.pageTitle and (use and 10 or 17) or (use and 35 or 44)
+    if not use and text==W.pageSub then offset=46 end
     text:ClearAllPoints();text:SetPoint('TOPLEFT',strip,'TOPLEFT',W.headerTextInset,-offset)
     text:SetWidth(use and 355 or math.max(40,strip:GetWidth()-W.headerTextInset-58))
    end

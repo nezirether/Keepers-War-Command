@@ -1,4 +1,4 @@
--- Lifetime deaths excluding battlegrounds guild sharing (V4.6-TEST).
+-- Lifetime deaths excluding battlegrounds guild sharing (V4.6).
 --
 -- Each KWC client broadcasts its own lifetime total excluding BGs to the
 -- guild on a dedicated prefix. Earlier V4.5 clients use a different prefix, so they

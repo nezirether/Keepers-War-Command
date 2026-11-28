@@ -5,6 +5,12 @@ local G,OWNER=K.GuildServices,S.OWNER
 local categories={{'ALL','All'},{'Alchemy'},{'Blacksmithing','Smithing'},{'Cooking'},{'Enchanting'},
  {'Engineering'},{'First Aid'},{'Fishing'},{'Herbalism'},{'Leatherworking','Leather'},{'Mining'},{'Skinning'},{'Tailoring'}}
 local state={profession='ALL',query='',mode='CRAFT',sort='NAME'}
+local ICONS={}
+for name,file in pairs({Alchemy='Trade_Alchemy',Blacksmithing='Trade_BlackSmithing',Cooking='INV_Misc_Food_15',Enchanting='Trade_Engraving',
+ Engineering='Trade_Engineering',['First Aid']='Spell_Holy_SealOfSacrifice',Fishing='Trade_Fishing',Herbalism='Spell_Nature_NatureTouchGrow',
+ Leatherworking='Trade_LeatherWorking',Mining='Trade_Mining',Skinning='INV_Misc_Pelt_Wolf_01',Tailoring='Trade_Tailoring'}) do
+ ICONS[name]='Interface\\Icons\\'..file
+end
 local page={id='services',title='Guild Services',subtitle='Find a guild crafter or search shared recipes.',group='guild'}
 local list,side
 
@@ -66,6 +72,8 @@ local function fill(row,r)
   or (#r.recipes>0 and (r.recipes[1]..(#r.recipes>1 and ('  +'..(#r.recipes-1)) or '')) or 'No recipes shared'))
  row.meta:SetText(r.rank and r.rank>=0 and ('Skill '..r.rank) or 'Skill unknown')
  row.meta2:SetText(r.online==true and 'Online' or r.online==false and 'Offline' or 'Status unknown')
+ Kit.Paint(row.meta2,OWNER,r.online==true and 'good' or 'faint','text')
+ if ICONS[r.prof] then S.RowIcon(row,ICONS[r.prof]) elseif row.iconWell then row.iconWell:Hide() end
  row:Select(state.selected==r.actor..'/'..r.prof)
 end
 
@@ -77,6 +85,7 @@ end
 
 function page.Build(self,host)
  local left,right=P.Split(host,340)
+ P.FitDetail(host,right,0.42,336,400)
  local bar=P.Toolbar(left,{search=function(t) state.query=t;filter(self) end,
   searchHint='Search crafters or recipes',searchWidth=220,
   segments={{'CRAFT','Crafters'},{'RECIPE','Recipes'}},get=function() return state.mode end,
@@ -85,6 +94,13 @@ function page.Build(self,host)
   state.profession=v;filter(self)
  end)
  tabs:SetPoint('TOPLEFT',bar,'BOTTOMLEFT',0,-6)
+ for _,segment in ipairs(tabs.segs) do
+  if ICONS[segment.value] then
+   segment:SetWidth(segment:GetWidth()+18)
+   segment.icon=segment:CreateTexture(nil,'OVERLAY');segment.icon:SetSize(16,16);segment.icon:SetPoint('LEFT',6,0);segment.icon:SetTexture(ICONS[segment.value])
+   segment.text:ClearAllPoints();segment.text:SetPoint('LEFT',segment,'LEFT',24,0);segment.text:SetPoint('RIGHT',segment,'RIGHT',-4,0)
+  end
+ end
  local sort=S.Segmented(left,{{'NAME','Name'},{'SKILL','Skill'},{'ONLINE','Online'},{'RECENT','Recent'}},
   function() return state.sort end,function(v) state.sort=v;filter(self) end,66)
  sort:SetPoint('TOPLEFT',tabs,'BOTTOMLEFT',0,-8)
@@ -98,8 +114,11 @@ function page.Build(self,host)
  end,fill)
  P.ListHeading(left,list,sort,'Results')
  Kit.Paint(list.thumb,OWNER,'line','fill')
- list.empty=S.Empty(list,'No matching records','Try another profession or clear the search. Recipes appear after a guildmate shares them.',290)
- list.empty:SetPoint('TOPLEFT',4,-6)
+ list.empty=P.Hero(list,{art='heroTutorial',headline='No matching records',body='Try another profession or clear the search. Recipes appear after a guildmate shares them.',
+  action='Show all records',onAction=function()
+   state.query='';state.profession='ALL';state.crafter=nil;bar.search:SetText('');tabs:Update();filter(self)
+  end})
+ list.empty:SetAllPoints(list)
  local _,body=P.DrawerBody(right)
  side={stack=P.Stack(body,300)}
  side.head=P.DrawerHead(body,300)

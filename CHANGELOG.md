@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.6 (2026-11-28)
+
+- Tactical Map: guildmates on the world map and minimap, opt-in location sharing, built-in receiving from supported guild map add-ons.
+- World PvP enemy dossier, personal watchlist and per-character totals.
+- War Room layout and artwork modernization.
+- See the [release notes](CURSEFORGE_CHANGELOG.md).
+
 ## 2.0.5 (2026-11-26)
 
 - Winter Veil 2026 seasonal War Room decorations (November 26 to January 2), with a Settings switch.

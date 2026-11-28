@@ -161,14 +161,16 @@ end
 
 function page.Build(self,host)
  local left,right=P.Split(host,380)
+ P.FitDetail(host,right,0.44,366,400)
  toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search groups',
   segments={{'ALL','All groups'},{'MINE','Mine'}},get=function() return state.filter end,set=function(v) state.filter=v;self:Update() end,segWidth=90,
   action='New listing',onAction=function() state.mode='compose';form.filled=false;self:Update() end,actionWidth=130})
  list=Kit.List(left,60,6,function(row) S.RowBuild(row);row:SetScript('OnClick',function(r) state.selected=r.item.id;state.mode='view';self:Update() end) end,fill)
  P.ListHeading(left,list,toolbar,'Listings')
  Kit.Paint(list.thumb,OWNER,'line','fill')
- list.empty=S.Empty(list,'No groups forming','Start one with "New listing". Guildmates in your level range who opted in are notified.',420,'EmptyLFG')
- list.empty:SetPoint('TOPLEFT',4,-6)
+ list.empty=P.Hero(list,{art='heroGroup',headline='No groups forming yet',body='List a dungeon, raid or other activity. Guildmates in your level range who opted in are notified.',
+  action='Start a listing',onAction=function() state.mode='compose';form.filled=false;self:Update() end})
+ list.empty:SetAllPoints(list)
  waiting=S.Empty(left,'Waiting for guild identity','',270);waiting:SetPoint('TOPLEFT',list,'TOPLEFT',4,-6)
  left:HookScript('OnSizeChanged',function(_,width)
   if width>8 then waiting:SetWidth(width-8);waiting.b:SetWidth(width-8) end
@@ -188,6 +190,8 @@ function page.Update(self)
  waiting:Hide();list:Show();toolbar.action:SetEnabledState(true)
  local rows=all()
  if state.mode=='view' and not state.selected and rows[1] then state.selected=rows[1].id end
+ if state.query~='' or state.filter=='MINE' then list.empty:Set('No matching listings','Clear the search or choose All groups.')
+ else list.empty:Set('No groups forming yet','List a dungeon, raid or other activity. Guildmates in your level range who opted in are notified.') end
  list:SetData(rows)
  local r=state.selected and find(state.selected)
  view.pane:SetShown(state.mode=='view');form.pane:SetShown(state.mode~='view')

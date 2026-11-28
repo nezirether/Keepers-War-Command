@@ -28,6 +28,7 @@ local function myStatus(id)
 end
 local function buildSignups(pane)
  local left,right=P.Split(pane,360)
+ P.FitDetail(pane,right,0.44,346,400)
  su.bar=P.Toolbar(left,{action='Schedule raid',onAction=function() state.mode='compose';su.filled=false;page:Update() end,actionWidth=140,
   secondary='Sync sign-ups',onSecondary=function() RS().Sync(false) end,secondaryWidth=130})
  su.list=Kit.List(left,58,6,function(row) S.RowBuild(row);row:SetScript('OnClick',function(r) state.selected=r.item.id;state.mode='view';page:Update() end) end,function(row,e)
@@ -39,9 +40,16 @@ local function buildSignups(pane)
  end)
  P.ListHeading(left,su.list,su.bar,'Scheduled raids')
  Kit.Paint(su.list.thumb,OWNER,'line','fill')
- su.list.empty=S.Empty(su.list,'No raids scheduled','War Council and the Warchief schedule raids here. Sign-ups sync to every member.',400,'EmptyRaid');su.list.empty:SetPoint('TOPLEFT',4,-6)
+ -- Scheduling is permission gated, so the empty state offers the action every member has.
+ su.list.empty=P.Hero(su.list,{art='heroCall',headline='No raids scheduled',body='War Council and the Warchief schedule raids here. Sign-ups sync to every member.',
+  action='Sync sign-ups',onAction=function() RS().Sync(false) end})
+ su.list.empty:SetAllPoints(su.list)
  local _,c=P.DrawerBody(right)
  su.stack=P.Stack(c,310)
+ su.banner=CreateFrame('Frame',nil,c);su.banner:SetHeight(58);su.banner:EnableMouse(false)
+ su.banner.art=su.banner:CreateTexture(nil,'ARTWORK');su.banner.art:SetPoint('CENTER');su.banner.art:SetSize(232,58)
+ su.banner.art:SetTexture(Kit.MEDIA..'Modernization\\32_RaidArtwork\\GenericBanner')
+ Kit.Fill(su.banner,OWNER,'base');Kit.Border(su.banner,OWNER,'lineSoft')
  su.head=P.DrawerHead(c,310)
  su.roster=P.Section(c,'Sign-ups',310)
  su.myLabel=S.Text(c,'kicker','faint');su.myLabel:SetText('YOUR REPLY')
@@ -84,7 +92,7 @@ local function renderSignups()
  local officer=K.IsOfficer()
  su.bar.action:SetEnabledState(officer,'Only War Council and the Warchief can schedule guild raids.')
  local st=su.stack;st:Reset()
- for _,k in ipairs({'head','roster','myLabel','reply','offLabel','off','empty','title','when','save','back'}) do su[k]:Hide() end
+ for _,k in ipairs({'banner','head','roster','myLabel','reply','offLabel','off','empty','title','when','save','back'}) do su[k]:Hide() end
  if state.mode~='view' then
   local e=state.mode=='edit' and findEvent(state.selected)
   su.head:Set(e and 'Edit raid' or 'Schedule a raid',e and e.title or 'Guild raid');st:Place(su.head,nil,12)
@@ -95,7 +103,7 @@ local function renderSignups()
  end
  local e=state.selected and findEvent(state.selected)
  if not e then st:Place(su.empty,40);return end
- su.head:Set(e.cancelled and 'Cancelled' or 'Guild raid',e.title..'\n'..S.Code('muted')..e.when..'|r');st:Place(su.head,nil,12)
+ su.head:Set(e.cancelled and 'Cancelled' or 'Guild raid',e.title..'\n'..S.Code('muted')..e.when..'|r');st:Place(su.banner,58,8);st:Place(su.head,nil,12)
  local groups={}
  for _,stt in ipairs(STATUSES) do groups[stt]={} end
  for name,r in pairs(RS().Responses(e.id)) do if groups[r.status] then table.insert(groups[r.status],P.Short(name)) end end
@@ -114,6 +122,7 @@ end
 local rc={}
 local function buildCommand(pane)
  local left,right=P.Split(pane,360)
+ P.FitDetail(pane,right,0.44,346,400)
  rc.status=S.Text(left,'section','text');rc.status:SetPoint('TOPLEFT',0,-4)
  rc.sub=S.Text(left,'small','muted');rc.sub:SetPoint('TOPLEFT',rc.status,'BOTTOMLEFT',0,-4)
  rc.list=Kit.List(left,46,4,function(row) S.RowBuild(row);row:SetScript('OnClick',function(r) state.member=r.item.name;page:Update() end) end,function(row,p)
@@ -127,7 +136,7 @@ local function buildCommand(pane)
  end)
  rc.list:SetPoint('TOPLEFT',0,-50);rc.list:SetPoint('BOTTOMRIGHT')
  Kit.Paint(rc.list.thumb,OWNER,'line','fill')
- rc.list.empty=S.Empty(rc.list,'Not in a group','Join a party or raid to see its roster, your duty and readiness.',400);rc.list.empty:SetPoint('TOPLEFT',4,-6)
+ rc.list.empty=P.Hero(rc.list,{art='heroGroup',headline='Not in a group',body='Join a party or raid to see its roster, your duty and readiness.'});rc.list.empty:SetAllPoints(rc.list)
  local _,c=P.DrawerBody(right)
  rc.stack=P.Stack(c,310)
  rc.mine=P.Section(c,'Your assignment',310)
@@ -186,7 +195,9 @@ local function buildTools(pane)
  local opts={};for _,t in ipairs(TOOLS) do opts[#opts+1]={t} end
  rt.seg=S.Segmented(rt.bar,opts,function() return state.tool end,function(v) state.tool=v;rt.mounted=nil;page:Update() end)
  P.TabStrip(rt.bar,rt.seg,function() rt.bar:SetHeight(rt.seg:GetHeight()) end)
- rt.host=CreateFrame('Frame',nil,pane);rt.host:SetPoint('TOPLEFT',rt.bar,'BOTTOMLEFT',0,-12);rt.host:SetPoint('BOTTOMRIGHT',0,22)
+ -- The same parchment heading the other Guild Hall panels use.
+ rt.title=S.SectionHeader(pane,'',400);rt.title:SetPoint('TOPLEFT',rt.bar,'BOTTOMLEFT',0,-10);rt.title:SetPoint('RIGHT',pane,'RIGHT',0,0)
+ rt.host=CreateFrame('Frame',nil,pane);rt.host:SetPoint('TOPLEFT',rt.title,'BOTTOMLEFT',0,-4);rt.host:SetPoint('BOTTOMRIGHT',0,22)
  Kit.Fill(rt.host,OWNER,'surface');Kit.Border(rt.host,OWNER,'lineSoft')
  W.raidHost=rt.host
  rt.msg=S.Empty(rt.host,'Raid tools unavailable','',500);rt.msg:SetPoint('TOPLEFT',16,-16)
@@ -195,6 +206,7 @@ local function buildTools(pane)
 end
 local function renderTools()
  rt.seg:Update()
+ rt.title:SetLabel(state.tool)
  if rt.mounted==state.tool then return end
  if InCombatLockdown and InCombatLockdown() then rt.msg:Set('Raid tools open after combat','Configuration panels are unavailable in combat.');rt.msg:Show();return end
  local ok=K.RaidTools and K.RaidTools.Mount and K.RaidTools.Mount(rt.host,state.tool)

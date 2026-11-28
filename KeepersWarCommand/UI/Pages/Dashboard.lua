@@ -7,6 +7,10 @@ local OWNER=S.OWNER
 local page={id='dashboard',title='Dashboard',subtitle='The state of the war at a glance.',group='ops'}
 local tiles,cards={},{}
 
+-- Bounty preview columns, used when the card is wide enough.
+local PREVIEW_WIDTH=360
+local PREVIEW_COLUMNS={{key='name',flex=2,min=110},{key='reward',flex=1,min=54},{key='zone',flex=1.4,min=70},{key='age',width=44}}
+
 -- Card with up to n clickable lines (left text, right meta).
 local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
  local c=S.Card(parent,title)
@@ -18,11 +22,28 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
   b.dot=b:CreateTexture(nil,'ARTWORK');b.dot:SetSize(6,6);b.dot:SetPoint('LEFT',2,0)
   b.meta=S.Text(b,'small','faint');b.meta:SetPoint('RIGHT',-4,0);b.meta:SetJustifyH('RIGHT')
   b.text=S.Text(b,'body','text');b.text:SetPoint('LEFT',14,0);b.text:SetPoint('RIGHT',b.meta,'LEFT',-10,0)
+  b.reward=S.Text(b,'small','accentText');b.zone=S.Text(b,'small','muted');b.reward:Hide();b.zone:Hide()
   local function sizeColumns(self)
    local width=self:GetWidth()
    if width<=0 then return end
+   local it=self.preview
+   if it and width>=PREVIEW_WIDTH then
+    -- Name, reward, zone and age each get a column.
+    local columns=P.Columns(width-18,PREVIEW_COLUMNS,8)
+    local function place(text,column,value)
+     text:ClearAllPoints();text:SetPoint('LEFT',self,'LEFT',14+column.x,0);text:SetWidth(column.w);text:SetText(value);text:Show()
+    end
+    place(self.text,columns.name,it.name);place(self.reward,columns.reward,it.reward);place(self.zone,columns.zone,it.zone);place(self.meta,columns.age,it.age)
+    self.meta:SetJustifyH('RIGHT')
+    return
+   end
+   self.reward:Hide();self.zone:Hide()
+   self.meta:ClearAllPoints();self.meta:SetPoint('RIGHT',-4,0)
+   self.text:ClearAllPoints();self.text:SetPoint('LEFT',14,0);self.text:SetPoint('RIGHT',self.meta,'LEFT',-10,0)
+   if self.fullText then self.text:SetText(self.fullText);self.meta:SetText(self.fullMeta) end
    self.meta:SetWidth(math.max(1,math.min(150,math.floor(width*0.28),width-29)))
   end
+  b.SizeColumns=sizeColumns
   b:SetScript('OnSizeChanged',sizeColumns);sizeColumns(b)
   
   b:SetScript('OnEnter',function(self) Kit.Paint(self.hl,OWNER,'hover','fill',1); if GameTooltip and self.fullText then GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText(self.fullText);GameTooltip:AddLine(self.fullMeta or '',1,1,1,true);GameTooltip:Show() end end)
@@ -38,8 +59,8 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
   for i,b in ipairs(self.lines) do
    local it=items[i]
    if it then
-    b.fullText=it.text;b.fullMeta=it.meta or '';b.text:SetText(b.fullText);b.meta:SetText(b.fullMeta)
-    Kit.Paint(b.dot,OWNER,it.tone or 'faint','fill');b.open=it.open;b:Show()
+    b.fullText=it.text;b.fullMeta=it.meta or '';b.preview=it.preview;b.text:SetText(b.fullText);b.meta:SetText(b.fullMeta)
+    Kit.Paint(b.dot,OWNER,it.tone or 'faint','fill');b.open=it.open;b:Show();b:SizeColumns()
    else b:Hide() end
   end
   self.empty:SetShown(#items==0)
@@ -258,6 +279,8 @@ local function hotCard(parent)
     end
     Kit.Paint(row.cells.kills,OWNER,z.kills>0 and 'good' or 'faint','text')
     Kit.Paint(row.cells.deaths,OWNER,z.deaths>0 and 'danger' or 'faint','text')
+    -- Zeros recede so the zones with activity read first.
+    for _,key in ipairs({'calls','sightings'}) do Kit.Paint(row.cells[key],OWNER,z[key]>0 and 'text' or 'faint','text') end
     row:FitColumns();row:Show()
    else row:Hide() end
   end
@@ -338,17 +361,17 @@ function page.Build(self,host)
  self.content=c;self.scroll=scroll;self.host=host
  local defs={
   {'cta','Calls to Arms','cta','iconSword'},
-  {'bounty','Bounties','bounties','iconScroll'},
-  {'pvp','Reports · 24h','pvp','iconSkull'},
+  {'bounty','Open bounties','bounties','iconScroll'},
+  {'pvp','K : D reports','pvp','iconSkull'},
   {'lfg','Guild groups','lfg','iconGroup'},
-  {'raid','Raids','raids','iconCalendar'},
+  {'raid','Upcoming raids','raids','iconCalendar'},
  }
  for i,d in ipairs(defs) do
   local t=S.Stat(c,d[2],d[4]);t:SetHeight(78);t.page=d[3]
   t:SetScript('OnClick',function(self) W.Show(self.page) end)
   tiles[d[1]]=t;tiles[i]=t
  end
- cards.cta=miniCard(c,'Calls to Arms',4,'No active calls','When the guild needs help in the world, calls appear here.','cta','All calls')
+ cards.cta=miniCard(c,'Backup',4,'No active calls','When the guild needs help in the world, calls appear here.','cta','All calls')
  -- Guild SOS sits in the Calls to Arms header; it becomes "Resolve my SOS" while
  -- this character has an active request.
  local allCalls=cards.cta.headerLink
@@ -361,7 +384,7 @@ function page.Build(self,host)
     K.Operations.ChangeStatus('CTA',id,'RESOLVED');page:Update()
    end)
   else K.Operations.RequestBackup();page:Update() end
- end,118,24)
+ end,108,24)
  sos:SetPoint('RIGHT',allCalls,'LEFT',-8,0);sos:SetFrameLevel(cards.cta.titleBar:GetFrameLevel()+4)
  Kit.Tooltip(sos,function() return K.Operations.ActiveSOS() and 'Resolve my SOS' or 'Request Backup' end,function()
   local mine=K.Operations.ActiveSOS()
@@ -369,6 +392,12 @@ function page.Build(self,host)
   return 'Expires after 10 minutes. Sends an urgent Call to Arms to the guild with your current zone. Open world only.'
  end)
  page.sos=sos
+ function page.sosLabel()
+  local mine=K.Operations.ActiveSOS()
+  local minutes=mine and math.ceil(K.Operations.SOSRemaining(mine)/60)
+  if mine then page.sos.text:SetText((page.sosNarrow and 'Resolve (' or 'Resolve SOS (')..minutes..'m)')
+  else page.sos.text:SetText(page.sosNarrow and 'Need backup' or 'Request Backup') end
+ end
  cards.bounty=miniCard(c,'Bounty Board',4,'No open bounties','Enemy sightings and claims appear here.','bounties','The board')
  cards.hot=hotCard(c);page.hot=cards.hot
  cards.activity=activityCard(c);page.activity=cards.activity
@@ -421,6 +450,15 @@ function page.Layout(self)
  end
  local half=math.floor((w-gap)/2)
  local y=top+math.ceil(#tiles/cols)*(tileHeight+gap)
+ -- The Calls to Arms header holds two actions; shorten the title and button
+ -- when the card is narrow so they never collide with it.
+ if page.sos then
+  local narrow=half<400
+  cards.cta:SetTitle(narrow and 'Backup' or 'Calls to Arms')
+  page.sosNarrow=narrow
+  page.sos:SetWidth(narrow and 104 or 134)
+  page.sosLabel()
+ end
  local function put(card,x,yy,cw,h,hasEmptyState)
   card:ClearAllPoints();card:SetPoint('TOPLEFT',x,-yy);card:SetSize(cw,h)
   if hasEmptyState then
@@ -485,14 +523,15 @@ function page.Update(self)
   end
  end
  cards.cta:Fill(items)
- local mine=K.Operations.ActiveSOS()
- page.sos.text:SetText(mine and ('Resolve SOS ('..math.ceil(K.Operations.SOSRemaining(mine)/60)..'m)') or 'Request Backup')
+ page.sosLabel()
  items={}
  for _,b in ipairs(KWCDB.bounties or {}) do
   if (b.status or 'ACTIVE')=='ACTIVE' then
    local s=b.sightings and b.sightings[1];local id=b.id
    items[#items+1]={text=P.Short(b.details and b.details.target or b.text)..(b.details and b.details.reward and b.details.reward~='' and ('  -  '..b.details.reward) or ''),
-    meta=s and (s.zone..' '..Kit.Age(s.receivedAt)) or Kit.Age(b.created),tone=s and 'warn' or 'faint',open=function() W.Show('bounties',{select=id}) end}
+    meta=s and (s.zone..' '..Kit.Age(s.receivedAt)) or Kit.Age(b.created),tone=s and 'warn' or 'faint',open=function() W.Show('bounties',{select=id}) end,
+    preview={name=P.Short(b.details and b.details.target or b.text),reward=b.details and b.details.reward and b.details.reward~='' and b.details.reward or '-',
+     zone=s and s.zone or b.details and b.details.location and b.details.location~='' and b.details.location or 'No sighting',age=Kit.Age(s and s.receivedAt or b.created)}}
   end
  end
  cards.bounty:Fill(items)

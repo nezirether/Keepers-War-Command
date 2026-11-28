@@ -6,7 +6,7 @@ local Kit,S,P,W=K.Kit,K.WarRoomSkin,K.WarRoomPages,K.WarRoom2
 local OWNER=S.OWNER
 local O=function() return K.Operations end
 
-local page={id='cta',title='Calls to Arms',subtitle='Rally the guild: post, respond, lead and resolve world PvP calls.',group='ops'}
+local page={id='cta',title='Calls to Arms',subtitle='Rally guildmates for World PvP.',group='ops'}
 local state={filter='ACTIVE',query='',selected=nil,mode='view'}
 local PRIORITY_TONE={URGENT='danger',HIGH='warn',NORMAL='accent',LOW='faint'}
 
@@ -130,7 +130,18 @@ local function buildView(pane)
   if O().AssignLieutenant(state.selected,n) then view.lt:Set('') end
  end),170)
  view.ltBtn.keepWidth=true
- view.empty=S.Empty(c,'Nothing selected','Pick a call on the left, or post a new one. Your responses sync to every guildmate running KWC.',w)
+ view.empty=CreateFrame('Frame',nil,c);view.empty:SetSize(w,200)
+ view.empty.head=S.SectionHeader(view.empty,'How Calls to Arms work',w);view.empty.head:SetPoint('TOPLEFT')
+ view.empty.steps=P.Steps(view.empty,{
+  {icon='iconScroll',title='Post a call',text='Name the zone and objective so the guild knows where help is needed.'},
+  {icon='iconGroup',title='Guildmates respond',text='Each member answers Coming, Maybe or Busy, and can ask to join the group.'},
+  {icon='iconSword',title='Rally and resolve',text='Group up, then close the call with a victory, a completed objective or a stand down.'},
+ })
+ function view.empty:FitHeight(width)
+  self.head:SetWidth(width)
+  self.steps:ClearAllPoints();self.steps:SetPoint('TOPLEFT',self,'TOPLEFT',4,-40);self.steps:SetWidth(width-8)
+  self:SetHeight(40+self.steps:FitHeight(width-8))
+ end
 end
 
 local function joinRows(e)
@@ -150,7 +161,7 @@ local function renderView(e)
  local st=view.stack;st:Reset()
  for _,k in ipairs({'head','situation','leaders','responses','respondLabel','respond','joinLabel','actionsLabel','actions','ltLabel','lt','ltBtn','empty'}) do view[k]:Hide() end
  for _,b in ipairs(view.joins) do b:Hide() end
- if not e then st:Place(view.empty,60);return end
+ if not e then st:Place(view.empty,nil,8);return end
  local active=(e.status or 'ACTIVE')=='ACTIVE'
  local pr=priorityOf(e)
  view.head:Set(pr..'  -  '..(O().SOSExpired(e) and 'EXPIRED' or e.status or 'ACTIVE'),headline(e))
@@ -311,9 +322,11 @@ function page.Build(self,host)
   action='New call to arms',onAction=function() state.mode='compose';form.filled=false;self:Update();form.zone.edit:SetFocus() end,actionWidth=160})
  list=Kit.List(left,60,6,function(row) S.RowBuild(row);row:SetScript('OnClick',function(r) state.selected=r.item.id;state.mode='view';self:Update() end) end,fillRow)
  P.ListHeading(left,list,toolbar,'Calls')
+ P.FitDetail(host,right,0.44,366,400)
  Kit.Paint(list.thumb,OWNER,'line','fill')
- empty=S.Empty(list,'No calls here yet','When a guildmate posts a Call to Arms it appears here instantly. Post one with "New call to arms".',420,'EmptyCTA')
- empty:SetPoint('TOPLEFT',4,-6);list.empty=empty
+ empty=P.Hero(list,{art='heroCall',headline='No calls to arms yet',body='Rally guildmates for World PvP: organise a defence, launch an attack or form a group.',
+  action='Create a call to arms',onAction=function() state.mode='compose';form.filled=false;self:Update();form.zone.edit:SetFocus() end})
+ empty:SetAllPoints(list);list.empty=empty
  view.pane=CreateFrame('Frame',nil,right);view.pane:SetAllPoints(right)
  form.pane=CreateFrame('Frame',nil,right);form.pane:SetAllPoints(right)
  buildView(view.pane);buildForm(form.pane)
@@ -329,6 +342,8 @@ function page.Update(self)
  if not list then return end
  local rows=entries()
  if state.mode=='view' and not state.selected and rows[1] then state.selected=rows[1].id end
+ if state.query~='' or state.filter~='ACTIVE' then empty:Set('No matching calls','Clear the search or choose All to see every call.')
+ else empty:Set('No calls to arms yet','Rally guildmates for World PvP: organise a defence, launch an attack or form a group.') end
  list:SetData(rows)
  local e=state.selected and find(state.selected)
  if state.mode=='view' then

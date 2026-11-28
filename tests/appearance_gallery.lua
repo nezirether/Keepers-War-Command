@@ -21,7 +21,9 @@ for _,role in ipairs({'base','rail','surface','header','text','muted','accent','
 H.Check('theme provides the required colour roles',roles)
 local missing={}
 for key,file in pairs(skin.assets) do
- local f=io.open('KeepersWarCommand/Media/WarRoomClassic/'..file..'.tga','rb')
+ -- Library illustrations keep their own folder (see S.AssetPath).
+ local folder=file:sub(1,14)=='Modernization'..string.char(92) and '' or 'WarRoomClassic/'
+ local f=io.open('KeepersWarCommand/Media/'..folder..file:gsub(string.char(92),'/')..'.tga','rb')
  if f then f:close() else missing[#missing+1]=key..'='..file end
 end
 H.Check('every theme asset file ships',#missing==0,table.concat(missing,', '))

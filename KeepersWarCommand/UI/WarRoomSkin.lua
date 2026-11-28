@@ -57,7 +57,10 @@ end
 
 function S.AssetPath(key)
  local skin=Themes.Get(active);local file=skin and skin.assets and skin.assets[key]
- return file and (Kit.MEDIA..'WarRoomClassic\\'..file) or nil
+ if not file then return nil end
+ -- Library artwork keeps its own folder; everything else is War Room Classic.
+ if file:sub(1,14)=='Modernization\\' then return Kit.MEDIA..file end
+ return Kit.MEDIA..'WarRoomClassic\\'..file
 end
 
 function S.AssetAspect(key)
