@@ -1,35 +1,47 @@
-# Keepers War Command 2.0.6: The Tactical Map
+# Keepers War Command 2.0.8: Seen on every map
 
-For WoW Forever 1.60.1 (Interface 16001). Changes since 2.0.5.
+For WoW Forever 1.60.1 (Interface 16001). Changes since 2.0.6.
 
-## See your guild on the map
+## Location sharing
 
-- Guildmates can now appear on your world map and minimap.
-- **Sharing your own location is off until you switch it on** (Settings, Tactical Map, or `/kwcmap share on`). It goes only to guildmates using War Command.
-- War Command also shows guildmates who share through GuildMap, GuildMapLite, GuildMate's location or Guild Map. You do not need any of them installed, and War Command never sends or forwards anything for them.
-- Nothing is shared or shown in dungeons, raids, battlegrounds or during loading. Markers expire when a guildmate stops sending.
-- Choose names, class colours, marker size and opacity. You can also show where you died in the last 7 days (only you see those).
+- **New installs:** sharing your location is on. War Command tells you so before anything is sent, with a button to turn it off.
+- **Updating and never chose:** War Command asks you first. Nothing is sent until you answer.
+- **Already turned it off:** it stays off. **Already turned it on:** it stays on, also if you change guild.
+- Your position goes only to your current guild, only in the open world, and is never saved. Change it any time under Settings, Tactical Map, or with `/kwcmap share off`.
 
-## World PvP
+## Guildmates on other map add-ons can now see you
 
-- Enemy dossier: your own encounters, guild reports and any open bounty in one place.
-- Personal watchlist with a warning when a watched enemy is nearby in the open world.
-- Your own honorable kills, no-honor blows and deaths are counted per character and stay on your computer.
+- While you share, guildmates who use **GuildMap, OpenMap, GuildMapLite, GuildMate's location or Guild Map** can see you, even without War Command.
+- War Command sends only your own position, and only when a guildmate is actually using that add-on.
+- If you already share, War Command asks before doing this.
+- If you run one of those add-ons yourself, it keeps doing its own sharing. Hiding in GuildMap hides you from all of them.
 
-## A clearer War Room
+## Tactical Map
 
-- Reworked layouts for the Dashboard, Bounty Board, Calls to Arms, Guild LFG, Raids, Guild Services, Alerts, Leaderboards and Guild Records.
-- Empty pages now say what to do next, with new artwork.
-- "Show my rank" jumps to your leaderboard row.
-- Guild Records explains why a guildmate has no figure instead of leaving them out.
-- Winter Veil decorations now include seasonal paintings on the Dashboard and tutorial card.
+- Also shows guildmates who share through **OpenMap**, placed correctly on its continuous world map.
+- Clearer settings, separate marker sizes for the world map and minimap.
+- Markers close together list everyone in the tooltip, names stay readable at any zoom, and your death markers show who killed you when recorded.
+- Much less work for the game each time a position arrives.
 
-## Smoother
+## War Room
 
-- The celebration system does far less work each frame.
+- The Dashboard shows your watched enemies and how many guildmates are online, and its rows open the exact bounty, call, group, raid or enemy.
+- World PvP, Guild Records and Guild Hall have painted emblems in the navigation.
+- Raid sign-ups show who is online. Guild groups show whether the leader is online.
+- Long confirmation messages no longer crowd their buttons.
+
+## World PvP and Guild Records
+
+- Enemy search updates as you type. The enemy list and watchlist show where and when each enemy was last reported, and open bounties.
+- Post a bounty from an enemy's page, and open an enemy's page from your watchlist.
+- Records label the game's figures and War Command's own recorded deaths separately. `/kt deathstats` shows what your game reports.
+
+## Seasons
+
+- Winter Veil decorations end on December 31. The next season appears in January when its artwork arrives.
 
 ## Updating
 
 Exit the game, back up the `KeepersWarCommand` folder and your SavedVariables, then replace the folder (delete the old one first, do not copy over it). Keep your SavedVariables. Restart the game rather than using `/reload`.
 
-Guildmates still on 2.0.5 keep working with 2.0.6; they will not see the map until they update. If you also run another guild map add-on, War Command leaves its markers to it where it can tell they are shown.
+Guildmates on 2.0.5 and later keep working with 2.0.8.

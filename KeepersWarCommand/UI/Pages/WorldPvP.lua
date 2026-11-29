@@ -110,6 +110,13 @@ function page.Build(self,host)
   side.tabs[#side.tabs+1]=b;b.view=key
  end
  side.enemySearch=S.Field(c,'Find recorded enemy',330,48,'Name or partial name')
+ -- Results follow typing; Enter and Search still work.
+ side.enemySearch.edit:HookScript('OnTextChanged',function(_,byUser)
+  if not byUser then return end
+  local typed=side.enemySearch:Get()
+  if typed==state.enemyQuery then return end
+  state.enemyQuery=typed;state.enemyIndex=1;state.enemyKey=nil;self:Update()
+ end)
  side.enemySearch.edit:SetScript('OnEnterPressed',function(edit)
   state.enemyQuery=side.enemySearch:Get();state.enemyIndex=1;state.enemyKey=nil;edit:ClearFocus();self:Update()
  end)
@@ -118,11 +125,15 @@ function page.Build(self,host)
  side.enemyRows={}
  for i=1,5 do
   local b=S.Button(c,'','secondary',function(btn) if btn.enemyKey then state.enemyKey=btn.enemyKey;state.enemyIndex=btn.resultIndex;self:Update() end end,330,26)
-  b.text:SetJustifyH('LEFT');side.enemyRows[i]=b
+  b.text:ClearAllPoints();b.text:SetPoint('LEFT',8,0);b.text:SetPoint('RIGHT',-8,0)
+  b.text:SetJustifyH('LEFT');if b.text.SetWordWrap then b.text:SetWordWrap(false) end;side.enemyRows[i]=b
  end
  side.dossier=P.Section(c,'Enemy dossier',330);sectionIcon(side.dossier,'Dossier')
  side.dossierStats=P.StatList(c)
  side.openBounty=S.Button(c,'Open contract','secondary',function() if side.bountyID then W.Show('bounties',{select=side.bountyID}) end end,150,28)
+ side.postBounty=S.Button(c,'Post bounty','secondary',function()
+  if side.bountyName and K.UI and K.UI.OpenBountyForName then K.UI.OpenBountyForName(side.bountyName) end
+ end,150,28)
  side.enemyPrev=S.Button(c,'Previous','secondary',function() state.enemyIndex=math.max(1,math.floor((state.enemyIndex-1)/5)*5-4);state.enemyKey=nil;self:Update() end,88,30)
  side.enemyNext=S.Button(c,'Next','secondary',function() state.enemyIndex=math.floor((state.enemyIndex-1)/5)*5+6;state.enemyKey=nil;self:Update() end,88,30)
  side.watchDossier=S.Button(c,'Watch enemy','secondary',function()
@@ -143,7 +154,8 @@ function page.Build(self,host)
  side.watchRows={}
  for i=1,6 do
   local b=S.Button(c,'','secondary',function(btn) if btn.enemyKey then state.watchKey=btn.enemyKey;state.watchIndex=btn.resultIndex;self:Update() end end,330,26)
-  b.text:SetJustifyH('LEFT');side.watchRows[i]=b
+  b.text:ClearAllPoints();b.text:SetPoint('LEFT',8,0);b.text:SetPoint('RIGHT',-8,0)
+  b.text:SetJustifyH('LEFT');if b.text.SetWordWrap then b.text:SetWordWrap(false) end;side.watchRows[i]=b
  end
  side.watchList=P.Section(c,'Personal enemy watchlist',330);sectionIcon(side.watchList,'Watch')
  side.watchPrev=S.Button(c,'Previous','secondary',function() state.watchIndex=math.max(1,math.floor((state.watchIndex-1)/6)*6-5);state.watchKey=nil;self:Update() end,95,30)
@@ -153,6 +165,11 @@ function page.Build(self,host)
   for _,candidate in ipairs(K.PersonalPvP.Watchlist()) do if candidate.key==state.watchKey then e=candidate;break end end
   if e then K.PersonalPvP.SetWatched(e.name,false);state.watchKey=nil;self:Update() end
  end,95,30)
+ side.watchOpen=S.Button(c,'Open dossier','secondary',function()
+  for _,candidate in ipairs(K.PersonalPvP.Watchlist()) do
+   if candidate.key==state.watchKey then page.OnShow(self,{enemy=candidate.name});self:Update();side.scroll:SetVerticalScroll(0);break end
+  end
+ end,120,30)
  side.zones=P.Section(c,'Danger zones - last 24 hours',330)
  side.mapNote=S.Para(c,330,'faint',12)
  side.mapPin=S.Button(c,'Pin last death','secondary',function()
@@ -187,7 +204,7 @@ function page.Build(self,host)
   K.WorldPvPDeaths.Report(n);side.killer:Set('');self:Update()
  end,150,30);side.report.keepWidth=true
  side.zone:Set(P.HereZone())
- side.groups={FIELD={side.zones,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutNote,side.reports,side.deathHead,side.killer,side.report},ENEMY={side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},WATCH={side.watchName,side.watchAdd,side.watchList,side.watchPrev,side.watchNext,side.watchRemove}}
+ side.groups={FIELD={side.zones,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutNote,side.reports,side.deathHead,side.killer,side.report},ENEMY={side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},WATCH={side.watchOpen,side.watchName,side.watchAdd,side.watchList,side.watchPrev,side.watchNext,side.watchRemove}}
  for _,b in ipairs(side.enemyRows) do side.groups.ENEMY[#side.groups.ENEMY+1]=b end
  for _,b in ipairs(side.watchRows) do side.groups.WATCH[#side.groups.WATCH+1]=b end
 end
@@ -196,13 +213,20 @@ local function selectIndex(results,key,index)
  if key then for i,e in ipairs(results) do if e.key==key then return i end end end
  return math.max(1,math.min(index,#results))
 end
-local function browser(st,buttons,results,index,watched)
+local function lastReport(e)
+ if not e or not e.latest or e.latest<=0 then return end
+ return K.Clean(e.zone or '?',24)..', '..Kit.Age(e.latest)
+end
+local function browser(st,buttons,results,index,watched,known)
  local first=math.floor((index-1)/#buttons)*#buttons+1
  for i,b in ipairs(buttons) do
   local n=first+i-1;local e=results[n]
   b.enemyKey=e and e.key or nil;b.resultIndex=n
   if e then
-   b:SetLabel(K.Clean(e.name,48)..(watched and K.PersonalPvP.IsWatched(e.name) and '  -  WATCHED' or ''))
+   local seen=lastReport(known and known[e.key] or e)
+   local active=watched and bountyFor(e.name)
+   b:SetLabel(K.Clean(e.name,28)..(watched and K.PersonalPvP.IsWatched(e.name) and '  [WATCHED]' or '')..
+    (active and (active.status or 'ACTIVE')=='ACTIVE' and '  [BOUNTY]' or '')..(seen and ('  '..S.Code('faint')..seen..'|r') or ''))
    b:SetSelected(n==index);st:Place(b,26,3)
   else b:Hide() end
  end
@@ -236,7 +260,7 @@ function page.Update(self)
   -- Guild and personal counts stay in separate groups: they can overlap and are never added.
   if e.hasGuild then
    groups[#groups+1]={title='Guild reports',rows={{'Honorable kills',e.kills},{'No honor',e.noHonorBlows},{'Confirmed deaths',e.deaths},
-    {'Last report',e.latest>0 and Kit.Age(e.latest) or 'Unknown age'},{'Location',K.Clean(e.zone or '?',48)}}}
+    {'Last report',e.latest>0 and Kit.Age(e.latest) or 'Unknown age'},{'Last known zone',K.Clean(e.zone or '?',48)}}}
   else detail=detail..'\n'..S.Code('faint')..'No matching recent guild reports.|r' end
   local personal=e.personal
   if personal then
@@ -251,8 +275,9 @@ function page.Update(self)
    groups[#groups+1]={title='Bounty board',rows=rows}
   end
   side.bountyID=b and b.id
+  side.bountyName=(not b or (b.status or 'ACTIVE')~='ACTIVE') and e.name or nil
  end
- if not e then side.bountyID=nil end
+ if not e then side.bountyID,side.bountyName=nil,nil end
  side.dossier:Set(detail,'Enemy dossier ('..#results..')')
  side.enemyPrev:SetEnabledState(state.enemyIndex>5,'Beginning of results')
  side.enemyNext:SetEnabledState(math.floor((state.enemyIndex-1)/5)*5+5<#results,'End of results')
@@ -263,7 +288,10 @@ function page.Update(self)
  if #results>5 then st:Actions({side.enemyPrev,side.enemyNext},6) else side.enemyPrev:Hide();side.enemyNext:Hide() end;st:Place(side.dossier,nil,6)
  side.dossierStats:SetWidth(st.width);side.dossierStats:Set(groups)
  if #groups>0 then st:Place(side.dossierStats,nil,8) else side.dossierStats:Hide() end
- if side.bountyID then st:Actions({side.openBounty},8) else side.openBounty:Hide() end
+ local contract={}
+ if side.bountyID then contract[#contract+1]=side.openBounty else side.openBounty:Hide() end
+ if side.bountyName then contract[#contract+1]=side.postBounty else side.postBounty:Hide() end
+ if #contract>0 then st:Actions(contract,8) end
  side.watchDossier:SetEnabledState(e~=nil,'Select a recorded enemy first')
  local watched=e and K.PersonalPvP.IsWatched(e.name)
  -- Use the existing button label API, and keep the action explicit.
@@ -281,7 +309,10 @@ function page.Update(self)
  side.watchNext:SetEnabledState(math.floor((state.watchIndex-1)/6)*6+6<#watches,'End of watchlist')
  side.watchRemove:SetEnabledState(selected~=nil,'No enemy selected')
  st:Place(side.watchName,52,8);st:Actions({side.watchAdd},8)
- st:Place(side.watchList,nil,8);browser(st,side.watchRows,watches,state.watchIndex,false)
+ local known={}
+ for _,e in ipairs(K.PersonalPvP.IntelligenceDossiers('',KWCDB,Kit.StampEpoch)) do known[e.key]=e end
+ st:Place(side.watchList,nil,8);browser(st,side.watchRows,watches,state.watchIndex,false,known)
+ if selected and known[selected.key] then st:Actions({side.watchOpen},8) else side.watchOpen:Hide() end
  side.watchPrev:SetLabel('Prev page');side.watchNext:SetLabel('Next page')
  if #watches>6 then st:Actions({side.watchPrev,side.watchNext,side.watchRemove},8) else side.watchPrev:Hide();side.watchNext:Hide();if selected then st:Actions({side.watchRemove},8) else side.watchRemove:Hide() end end
  return

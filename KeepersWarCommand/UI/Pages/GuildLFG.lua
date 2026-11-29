@@ -69,7 +69,8 @@ local function renderView(r)
  for _,b in ipairs(view.invites) do b:Hide() end
  if not r then st:Place(view.empty,60);return end
  view.head:Set(r.activity..'  -  '..r.status,r.name);st:Place(view.head,nil,14)
- view.info:Set('Leader: '..P.Short(r.owner)..'\nNeeds '..r.needed..' more for a group of '..r.groupSize..'\nRoles: '..roles(r)..'\nLevels '..r.minLevel..' to '..r.maxLevel..'\n'..S.Code('faint')..'Expires in '..math.max(0,math.floor(((r.expiresAt or 0)-time())/60))..' minutes|r');st:Place(view.info,nil,14)
+ local _,_,leaderOnline=K.CurrentGuildMember(r.owner)
+ view.info:Set('Leader: '..P.Short(r.owner)..(leaderOnline==true and ('  '..S.Code('good')..'online|r') or leaderOnline==false and ('  '..S.Code('faint')..'offline|r') or '')..'\nNeeds '..r.needed..' more for a group of '..r.groupSize..'\nRoles: '..roles(r)..'\nLevels '..r.minLevel..' to '..r.maxLevel..'\n'..S.Code('faint')..'Expires in '..math.max(0,math.floor(((r.expiresAt or 0)-time())/60))..' minutes|r');st:Place(view.info,nil,14)
  if r.description~='' then view.desc:Set(r.description);st:Place(view.desc,nil,14) end
  if r.mine then
   local names=r.interestedMembers or {}
@@ -199,6 +200,7 @@ function page.Update(self)
 end
 function page.OnShow(self,arg)
  if type(arg)=='table' and arg.compose then state.mode='compose';form.filled=false end
+ if type(arg)=='table' and arg.select then state.selected=arg.select;state.mode='view' end
 end
 function page.Badge() local ok,n=pcall(function() return (K.GuildLFG.Summary()) end);return ok and n or 0 end
 W.Register(page)

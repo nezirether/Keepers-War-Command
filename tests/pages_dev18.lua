@@ -53,7 +53,7 @@ local ax,bx=select(4,page.celebrationControls[1]:GetPoint()),select(4,page.celeb
 H.Check('celebration options use two columns when wide',ax==0 and bx>0 and bx+page.celebrationControls[2]:GetWidth()<=880,bx)
 
 W.Show('settings');w:Advance(1)
-H.Check('Settings keeps tutorial, scale, season switch, sharing and addon checker',find('Launch Tutorial')~=nil and find('WINDOW SCALE')~=nil and find('Winter Veil decorations')~=nil
+H.Check('Settings keeps tutorial, scale, season switch, sharing and addon checker',find('Launch Tutorial')~=nil and find('WINDOW SCALE')~=nil and find('Seasonal decorations')~=nil
  and find('Share Guild Records and death counts')~=nil and find('Check online guildmates')~=nil,c.errors[1])
 H.Check('Settings makes no health claim',(function() for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' and (o:GetText() or ''):lower():find('healthy',1,true) then return false end end;return true end)())
 for _,case in ipairs({{900,560},{1180,760},{1600,960}}) do

@@ -32,6 +32,9 @@ local artwork={
  navSync={file='Nav_Sync',uv={0.03125, 0.953125, 0.03125, 0.96875},aspect=0.9833},
  navRecruitment={file='Nav_Recruitment',uv={0.078125, 0.90625, 0.03125, 0.96875},aspect=0.8833},
  navServices={file='Nav_Services',uv={0.078125, 0.921875, 0.03125, 0.96875},aspect=0.9},
+ -- World PvP, Guild Records and Guild Hall use painted emblems like their neighbours.
+ navPvP={file='WorldPvP\\Icon_WorldPvP',uv={0.1484375, 0.828125, 0.015625, 0.9921875},aspect=0.696},
+ navRecords={file='WorldPvP\\Icon_Lifetime',uv={0.140625, 0.84375, 0.0, 0.890625},aspect=0.7895},
  navOperations={file='Nav_Operations',uv={0.046875, 0.953125, 0.03125, 0.96875},aspect=0.9667},
  navSettings={file='Nav_Settings',uv={0.03125, 0.96875, 0.03125, 0.96875},aspect=1},
  navLeaderboards={file='Nav_Leaderboards',uv={0.03125, 0.96875, 0.03125, 0.96875},aspect=1},

@@ -369,5 +369,7 @@ function Kit.Confirm(owner,title,body,confirmLabel,onConfirm)
  end
  m.title:SetText(title);m.body:SetText(body or '')
  if m.yes.SetLabel then m.yes:SetLabel(confirmLabel or 'Confirm') end
+ -- Tall enough for the whole message, with the buttons clear of it.
+ m:SetHeight(math.max(170,44+math.ceil(m.body:GetStringHeight() or 0)+66))
  m.action=onConfirm;m:Show()
 end

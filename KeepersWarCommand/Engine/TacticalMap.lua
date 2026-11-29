@@ -1,5 +1,4 @@
--- Tactical Map engine: opt-in guild location sharing over the existing guild
--- queue. Positions live only in memory: nothing here writes coordinates to
+-- Tactical Map engine: guild location sharing over the existing guild queue. Positions live only in memory: nothing here writes coordinates to
 -- SavedVariables, and there is no history or recovery.
 local K=KWC
 local T={};K.TacticalMap=T
@@ -11,12 +10,14 @@ local TTL,INTERVAL,KEEPALIVE=35,8,25
 -- while the shared queue is nearly idle, and dropped if it backs up meanwhile.
 local IDLE_QUEUE,BUSY_QUEUE=2,6
 local peers,seen={},{}
+-- Guildmates heard on this add-on's own prefix recently: they see us without help.
+local kwcSeen={}
 local scope,lastSend,generation=nil,-100,0
 local lastMap,lastX,lastY
 local deferred=0
 -- The user's own choices: where to show guildmates, appearance, and sharing.
 local BOOLEANS={world=true,mini=true,classColor=true,names=false,deaths=false}
-local RANGES={size={0.7,1.6},opacity={0.3,1}}
+local RANGES={size={0.7,1.6},miniSize={0.7,1.6},opacity={0.3,1}}
 local function readable(v) return not (issecretvalue and issecretvalue(v)) end
 local function finite(v) return readable(v) and type(v)=='number' and v==v and math.abs(v)<math.huge end
 local function cfg()
@@ -26,15 +27,30 @@ local function cfg()
  return s.tacticalMap
 end
 local function open() return K.InstanceAlerts and K.InstanceAlerts.Allowed() end
-local function ready()
+local function readyNow()
  local state,guild=K.GuildReadiness()
  if state=='Ready' then return guild end
+end
+-- Readiness and "is this me" each walk the guild roster. Both are asked for every
+-- position received, so they are remembered until the guild changes or a second passes.
+local readyAt,readyGuild=nil,nil
+local own={}
+local function ready()
+ local now=GetTime()
+ if not readyAt or now-readyAt>=1 or now<readyAt then readyAt,readyGuild=now,readyNow() end
+ return readyGuild
+end
+local function forgetGuild() readyAt=nil;own={} end
+local function isSelf(sender)
+ local v=own[sender]
+ if v==nil then v=K.IsLocalSender(sender)==true;own[sender]=v end
+ return v
 end
 -- Positions received from other guild-map add-ons (see TacticalCompat.lua), kept
 -- per source so one source can withdraw without touching another. Never resent.
 local external,elsewhere={},{}
 local function clear()
- peers={};seen={};external={};elsewhere={};generation=generation+1
+ peers={};seen={};kwcSeen={};external={};elsewhere={};generation=generation+1
 end
 -- Roster lookups walk the whole guild, so each sender is resolved once per roster update.
 local identities={}
@@ -43,7 +59,8 @@ function T.Member(sender)
  if id==nil then id=K.CurrentGuildMember(sender) or false;identities[sender]=id end
  return id or nil
 end
-K.On('GUILD_ROSTER_UPDATE',function() identities={} end)
+K.On('GUILD_ROSTER_UPDATE',function() identities={};forgetGuild() end)
+K.On('PLAYER_GUILD_UPDATE',forgetGuild)
 -- Per-prefix reception counters for /kwcmap debug. Memory only.
 local stats={}
 function T.Note(prefix,reason,sender)
@@ -90,13 +107,52 @@ function T.Settings()
   local v=tonumber(s[key])
   out[key]=v and math.max(range[1],math.min(range[2],v)) or 1
  end
- -- The opt-in belongs to the guild it was given in.
- out.share=s.share==true and s.shareGuild~=nil and s.shareGuild==ready()
+ -- Their own choice, or the disclosed default of a new install.
+ out.share=T.Choice()~='ask' and (s.share==true or (s.share==nil and s.newInstall==true))
  return out
 end
-local function sharing(guild)
+-- What still has to be shown to the player before anything is sent:
+--  'ask'      someone who never chose (or chose for another guild) must choose;
+--  'disclose' a new install must be told that sharing is on by default.
+function T.Choice()
  local s=cfg()
- return s~=nil and s.share==true and s.shareGuild==guild
+ if not s then return end
+ if s.share==false then return end
+ if s.share==true then
+  local g=ready()
+  if s.shareGuild==nil or g==nil then return end
+  -- Consent from an earlier build covered one guild only.
+  if s.shareGuild==g then s.shareGuild=nil;return end
+  return 'ask'
+ end
+ if not s.newInstall then return 'ask' end
+ if not s.disclosed then return 'disclose' end
+end
+-- The notice was read or answered. It covers other guild map add-ons too.
+function T.Disclosed() local s=cfg();if s then s.disclosed,s.interopDisclosed=true,true end end
+local function sharing()
+ local s=cfg()
+ if not s or T.Choice() then return false end
+ return s.share==true or (s.share==nil and s.newInstall==true)
+end
+-- Showing a position to users of other map add-ons needs its own disclosure for
+-- anyone who agreed before that existed. War Command sharing continues meanwhile.
+function T.InteropAllowed() local s=cfg();return s~=nil and sharing() and s.interopDisclosed==true end
+-- The notice to show now, if any.
+function T.Prompt()
+ local choice=T.Choice()
+ if choice then return choice end
+ local s=cfg()
+ if s and sharing() and s.interopDisclosed~=true then return 'interop' end
+end
+function T.UsesKWC(id) return kwcSeen[id]~=nil and GetTime()-kwcSeen[id]<=180 end
+-- Guards for queued messages ask again at the moment of sending.
+function T.SameGuild(g) return function() return readyNow()==g end end
+function T.SendGuard(g,extra)
+ local token=K.InstanceAlerts.Token();local epoch=generation;local stamp=time()
+ return function()
+  return generation==epoch and readyNow()==g and sharing() and K.InstanceAlerts.Allowed(token) and time()-stamp<=10 and K.Net.Status()<=BUSY_QUEUE and (not extra or extra())
+ end
 end
 -- Tell the guild to drop our marker and forget anything still queued.
 local function stop()
@@ -104,23 +160,19 @@ local function stop()
  local g=scope
  if not g then return end
  K.Net.CancelPrefix(PREFIX,g)
+ if K.TacticalBroadcast then K.TacticalBroadcast.Stop(g,readyNow()==g) end
  if lastMap and ready()==g then
-  K.Net.Send(PREFIX,'X;'..time(),'GUILD',nil,nil,{guard=function() return ready()==g end})
+  K.Net.Send(PREFIX,'X;'..time(),'GUILD',nil,nil,{guard=function() return readyNow()==g end})
  end
  lastMap=nil
 end
 function T.Set(key,value)
  local s=cfg();if not s then return false end
  if key=='share' then
-  if value==true then
-   local g=refreshScope()
-   if not g then return false end
-   s.share,s.shareGuild=true,g;lastSend=-100
-  else
-   local was=s.share==true
-   s.share,s.shareGuild=false,nil
-   if was then refreshScope();stop() end
-  end
+  local was=s.share~=false
+  s.share,s.shareGuild=value==true,nil
+  -- Switching sharing on by hand is done beside the text that names other add-ons.
+  if s.share then s.interopDisclosed=true;lastSend=-100 elseif was then refreshScope();stop() end
   return true
  end
  if BOOLEANS[key]~=nil then s[key]=value==true;return true end
@@ -150,7 +202,8 @@ local function receive(prefix,msg,channel,sender)
  local blocked=T.Blocked();if blocked then return T.Note(PREFIX,blocked) end
  local id=T.Member(sender)
  if not id then return T.Note(PREFIX,'sender not matched to a guild member') end
- if K.IsLocalSender(sender) then return T.Note(PREFIX,'your own message') end
+ if isSelf(sender) then return T.Note(PREFIX,'your own message') end
+ kwcSeen[id]=GetTime()
  local now=time();local r=T.Decode(msg,now)
  if not r then return T.Note(PREFIX,'malformed, or the clocks differ by more than 35s') end
  local last=seen[id]
@@ -166,7 +219,7 @@ function T.External(source,ttl,sender,map,x,y)
  local blocked=T.Blocked();if blocked then return false,blocked end
  local id=T.Member(sender)
  if not id then return false,'sender not matched to a guild member' end
- if K.IsLocalSender(sender) then return false,'your own message' end
+ if isSelf(sender) then return false,'your own message' end
  if not valid(map,x,y) then return false,'invalid map or coordinates' end
  local list=external[id];if not list then list={};external[id]=list end
  local now=GetTime()
@@ -176,6 +229,8 @@ function T.External(source,ttl,sender,map,x,y)
  return true
 end
 -- The source says it stopped sharing or has no position.
+-- Whether this sender is the local character.
+function T.IsSelf(sender) return isSelf(sender) end
 function T.Withdraw(source,sender)
  if not refreshScope() then return end
  local id=T.Member(sender)
@@ -187,7 +242,7 @@ end
 function T.DrawnElsewhere(source,ttl,sender)
  if not refreshScope() then return end
  local id=T.Member(sender)
- if not id or K.IsLocalSender(sender) then return end
+ if not id or isSelf(sender) then return end
  elsewhere[id]=elsewhere[id] or {};elsewhere[id][source]=GetTime()+ttl
 end
 function T.Forget(source)
@@ -228,26 +283,30 @@ function T.Snapshot()
  return out
 end
 local function peerCount() local n=0;for _ in pairs(peers) do n=n+1 end;return n end
-function T.Tick()
- local g=refreshScope()
- if not g or not sharing(g) or not open() then return end
+-- War Command's own format. True when a message was queued.
+local function sendOwn(g,m,x,y)
  local now=GetTime()
  -- The interval grows with the number of sharing guildmates.
  local interval=math.min(KEEPALIVE,math.max(INTERVAL,math.ceil(peerCount()/5)))
- if now-lastSend<interval then return end
- local m,x,y=K.Geo.PlayerPosition();if not valid(m,x,y) then return end
+ if now-lastSend<interval then return false end
  local moved=m~=lastMap or math.abs(x-lastX)>=0.002 or math.abs(y-lastY)>=0.002
- if not moved and now-lastSend<KEEPALIVE then return end
+ if not moved and now-lastSend<KEEPALIVE then return false end
  local a,b=math.floor(x*10000+.5),math.floor(y*10000+.5)
- if not valid(m,a/10000,b/10000) then return end
- if K.Net.Status()>IDLE_QUEUE then deferred=deferred+1;return end
- local token=K.InstanceAlerts.Token();local epoch=generation
+ if not valid(m,a/10000,b/10000) then return false end
+ if K.Net.Status()>IDLE_QUEUE then deferred=deferred+1;return false end
  K.Net.CancelPrefix(PREFIX,g)
- local stamp=time();local msg=string.format('P;%d;%d;%d;%d',m,a,b,stamp)
- local ok=K.Net.Send(PREFIX,msg,'GUILD',nil,nil,{guard=function()
-  return generation==epoch and ready()==g and sharing(g) and K.InstanceAlerts.Allowed(token) and time()-stamp<=10 and K.Net.Status()<=BUSY_QUEUE
- end})
+ local msg=string.format('P;%d;%d;%d;%d',m,a,b,time())
+ local ok=K.Net.Send(PREFIX,msg,'GUILD',nil,nil,{guard=T.SendGuard(g)})
  if ok then lastSend,lastMap,lastX,lastY=now,m,x,y end
+ return ok
+end
+-- One location message at most each time, War Command's own first.
+function T.Tick()
+ local g=refreshScope()
+ if not g or not sharing() or not open() then return end
+ local m,x,y=K.Geo.PlayerPosition();if not valid(m,x,y) then return end
+ if sendOwn(g,m,x,y) then return end
+ if K.TacticalBroadcast and T.InteropAllowed() and K.Net.Status()<=IDLE_QUEUE then K.TacticalBroadcast.Tick(g,m,x,y,peerCount()) end
 end
 -- Plain-language state for the Settings page.
 function T.Status()
@@ -257,9 +316,10 @@ function T.Status()
  if not g then out.state='Waiting for your guild roster.';return out end
  if not open() then out.state='Paused: not in the confirmed open world.';return out end
  out.peers=#T.Snapshot()
- local c=cfg()
- if s.share then out.state='Sharing your location with this guild.'
- elseif c and c.share then out.state='Not sharing: you agreed to share in a different guild. Turn sharing on again for this one.'
+ local choice=T.Choice()
+ if choice=='ask' then out.state='Not sharing yet: choose whether to share your location.'
+ elseif choice=='disclose' then out.state='Sharing starts once you have read the notice.'
+ elseif s.share then out.state='Sharing your location with this guild.'
  else out.state='Not sharing your location.' end
  return out
 end
@@ -273,12 +333,18 @@ end)
 function T.Migrate()
  local s=cfg();if not s then return end
  if s.enabled==false then s.world,s.mini,s.share,s.shareGuild=false,false,false,nil end
- s.enabled,s.compat,s.hideGroup,s.hideOther=nil,nil,nil,nil
+ -- An explicit "off" needs no guild; an "on" keeps the guild it was given in
+ -- until the roster confirms whether this is still that guild.
+ if s.share~=true then s.shareGuild=nil end
+ if s.miniSize==nil and s.size~=nil then s.miniSize=s.size end
+ s.enabled,s.compat,s.hideGroup,s.hideOther,s.shareNotice=nil,nil,nil,nil,nil
+ -- A new install that read its 2.0.7 notice was not yet told about other add-ons,
+ -- so interopDisclosed stays unset until the player has seen that too.
 end
 K.On('PLAYER_LOGIN',function() T.Migrate() end)
 K.On('PLAYER_LEAVING_WORLD',function() clear() end)
 K.On('PLAYER_GUILD_UPDATE',function() refreshScope() end)
-K.InstanceAlerts.OnSuppressed(function() if scope and sharing(scope) then stop() end;clear() end)
+K.InstanceAlerts.OnSuppressed(function() if scope and sharing() then stop() end;clear() end)
 K.On('ADDON_LOADED',function(addon)
  if addon=='KeepersWarCommand' and C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix,PREFIX) end
 end)

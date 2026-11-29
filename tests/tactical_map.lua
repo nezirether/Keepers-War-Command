@@ -1,4 +1,4 @@
--- Tactical Map across simulated clients: opt-in, privacy, network behaviour,
+-- Tactical Map across simulated clients: default sharing, privacy, network behaviour,
 -- eligibility, expiry, malformed input, markers, projection and settings.
 local H=dofile('tests/harness/wow.lua')
 local w=H.World()
@@ -21,10 +21,11 @@ end
 local function count(c) return #T(c).Snapshot() end
 
 local s=T(grom).Settings()
-H.Check('sharing is off and display is on by default',s.share==false and s.world and s.mini and not s.names and not s.deaths)
-w:Advance(60)
-H.Check('nothing is sent without an opt-in',#sent==0 and count(ash)==0,#sent)
-H.Check('opting in is accepted',T(grom).Set('share',true) and T(grom).Settings().share)
+H.Check('sharing and display are on by default',s.share and s.world and s.mini and not s.names and not s.deaths)
+for _,c in ipairs({grom,ash,lok}) do T(c).Set('share',false) end;w:Advance(10)
+local quiet=#sent;w:Advance(60)
+H.Check('nothing is sent after switching off',#sent==quiet and count(ash)==0,#sent-quiet)
+H.Check('switching back on is accepted',T(grom).Set('share',true) and T(grom).Settings().share)
 w:Advance(12)
 H.Check('guildmates see the shared position',count(ash)==1 and count(lok)==1 and math.abs(T(ash).Snapshot()[1].x-0.4)<0.001,count(ash))
 H.Check('only the guild channel is used',#sent>0 and (function() for _,m in ipairs(sent) do if m.channel~='GUILD' then return false end end;return true end)())
@@ -88,11 +89,14 @@ H.Check('an instanced viewer shows no markers',count(ash)==0)
 grom.instance=nil;ash.instance=nil;w:Fire(grom,'PLAYER_ENTERING_WORLD');w:Fire(ash,'PLAYER_ENTERING_WORLD');w:Advance(40)
 H.Check('both resume in the open world',count(ash)==1,count(ash))
 
--- Opt-in belongs to the guild it was given in
-grom.guildID=999;w:Fire(grom,'PLAYER_GUILD_UPDATE');w:Fire(grom,'GUILD_ROSTER_UPDATE');before=#sent;w:Advance(60)
-positions=0;for i=before+1,#sent do if sent[i].msg:sub(1,1)=='P' then positions=positions+1 end end
-H.Check('a new guild receives nothing until you opt in again',positions==0 and T(grom).Settings().share==false and T(grom).Status().state:find('different guild',1,true)~=nil,T(grom).Status().state)
-grom.guildID=nil;w:Fire(grom,'PLAYER_GUILD_UPDATE');w:Fire(grom,'GUILD_ROSTER_UPDATE');w:Advance(20)
+-- The choice to stop sharing follows the player between guilds
+local function guild(id) grom.guildID=id;w:Fire(grom,'PLAYER_GUILD_UPDATE');w:Fire(grom,'GUILD_ROSTER_UPDATE') end
+local function positionsSince(n) local p=0;for i=n+1,#sent do if sent[i].msg:sub(1,1)=='P' then p=p+1 end end;return p end
+T(grom).Set('share',false);w:Advance(5);guild(999);before=#sent;w:Advance(60)
+H.Check('switched off stays off in a new guild',positionsSince(before)==0 and T(grom).Settings().share==false,positionsSince(before))
+T(grom).Set('share',true);before=#sent;w:Advance(40)
+H.Check('switched on shares in the current guild',positionsSince(before)>0,positionsSince(before))
+guild(nil);w:Advance(20)
 
 -- Markers
 T(grom).Set('share',true);w:Advance(15)
@@ -144,7 +148,7 @@ H.Check('only your own recent deaths with coordinates are drawn',shown('death')=
 -- Settings and persistence
 local W=grom.env.KWC.WarRoom2;W.Show('settings');w:Advance(1)
 local card=W.pages.settings.map
-H.Check('Settings has the Tactical Map controls',card~=nil and #card.switches==6 and card.status:GetText():find('Sharing your location',1,true)~=nil,card and card.status:GetText())
+H.Check('Settings has the Tactical Map controls',card~=nil and #card.switches==6 and card.miniSize~=nil and card.status:GetText():find('Sharing your location',1,true)~=nil,card and card.status:GetText())
 card.switches[1].scripts.OnClick(card.switches[1]);w:Advance(2)
 H.Check('the sharing switch turns sharing off',T(grom).Settings().share==false and grom.env.KWCDB.settings.tacticalMap.share==false)
 local saved=w:Saved(grom,{'KWCDB'});w:Drop(grom);local again=boot('Grom Warcry',saved)

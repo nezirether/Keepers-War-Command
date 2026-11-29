@@ -12,6 +12,8 @@ local function boot(name)
 end
 local viewer=boot('Grom Warcry');w:Advance(10)
 local K=viewer.env.KWC;local T,C=K.TacticalMap,K.TacticalCompat
+-- The viewer shares nothing of their own here, so any KWC position sent would be someone else's.
+T.Set('share',false);w:Advance(10)
 local sentPrefixes={}
 local send=viewer.env.C_ChatInfo.SendAddonMessage
 viewer.env.C_ChatInfo.SendAddonMessage=function(prefix,...) sentPrefixes[prefix]=(sentPrefixes[prefix] or 0)+1;return send(prefix,...) end
@@ -20,7 +22,7 @@ local function rows() return T.Snapshot() end
 local function one() local r=rows();return #r==1 and r[1] or nil end
 local function expire() w:Advance(80) end
 
-H.Check('validated sources are built in and the unvalidated one is not used',C.Enabled('gmex') and C.Enabled('gml') and C.Enabled('ratl') and C.Enabled('guildmap') and not C.Enabled('pgmap') and C.SetEnabled==nil)
+H.Check('validated sources are built in and the unvalidated one is not used',C.Enabled('openmap') and C.Enabled('gmex') and C.Enabled('gml') and C.Enabled('ratl') and C.Enabled('guildmap') and not C.Enabled('pgmap') and C.SetEnabled==nil)
 local cases={
  {'gml','GML1','1424|0.4200|0.5100|WARRIOR|60',30},
  {'gml','GML1','1424|0.4200|0.5100|WARRIOR|60|Sentry Hill',30},
@@ -77,7 +79,7 @@ H.Check('unvalidated positions are never placed',#rows()==0 and T.Stats().PGMAP.
 -- Toggles, eligibility, guild changes
 expire();fire('GML1','1424|0.5|0.5|MAGE|60')
 -- Settings saved by earlier builds cannot switch reception off.
-viewer.env.KWCDB.settings.tacticalMap={compat={gml=false,ratl=false,guildmap=false,gmex=false},hideGroup=false,hideOther=false}
+viewer.env.KWCDB.settings.tacticalMap={share=false,compat={gml=false,ratl=false,guildmap=false,gmex=false},hideGroup=false,hideOther=false}
 T.Migrate()
 local saved=viewer.env.KWCDB.settings.tacticalMap
 H.Check('old per-add-on and duplicate switches are removed',saved.compat==nil and saved.hideOther==nil and saved.hideGroup==nil and C.Enabled('gml'))

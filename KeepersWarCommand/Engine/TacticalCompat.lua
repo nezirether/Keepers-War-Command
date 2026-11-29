@@ -1,6 +1,6 @@
--- Receive-only compatibility with other guild map add-ons. Their guild channel
--- broadcasts are validated and handed to the Tactical Map. Nothing is ever sent
--- on their prefixes, and no position is passed on to anyone.
+-- Compatibility with other guild map add-ons, incoming side. Their guild channel
+-- broadcasts are validated and handed to the Tactical Map. No position received
+-- here is ever passed on; TacticalBroadcast.lua sends only the local player's own.
 local K=KWC
 local T=K.TacticalMap
 local C={};K.TacticalCompat=C
@@ -103,6 +103,23 @@ local SOURCES={
    if not map then return end
    return position(mapID(map),coordinate(x),coordinate(y))
   end},
+ {key='openmap',prefix='OpenMapLoc',label='OpenMap',addon='OpenMap',ttl=150,active=true,
+  -- OpenMap draws guild dots only on its own stitched world map.
+  draws=function()
+   local api=OpenMapAPI
+   if type(api)~='table' or not api.IsStitched or api.IsStitched()~=true then return false,false end
+   local db=type(OpenMapDB)=='table' and type(OpenMapDB.worldmap)=='table' and OpenMapDB.worldmap or {}
+   return db.guild~=false,false
+  end,
+  note='OpenMap 0.8.14. Its users send every 10 seconds while moving and every 60 seconds while still.',
+  decode=function(msg)
+   if msg=='L0' then return 'none' end
+   -- Greetings and version notes share the prefix and carry no position.
+   if msg:match('^[HV][12]$') or msg:match('^[HV][12]\t') then return 'ignore' end
+   local map,x,y=msg:match('^L1\t(%d+)\t([%d%.]+)\t([%d%.]+)\t%u*\t%d%d?%d?$')
+   if not map then return end
+   return position(mapID(map),coordinate(x),coordinate(y))
+  end},
  -- Not active: its zone-name positions depend on map functions the Forever client
  -- may not provide and could not be validated.
  {key='pgmap',prefix='PGMAP',label='Pedro GuildMap (not validated)',ttl=45,active=false,
@@ -164,6 +181,12 @@ local function receive(prefix,message,channel,sender)
  if not readable(message) then return T.Note(prefix,'unreadable (secret) message') end
  local kind,map,x,y,name=C.Decode(source.key,message)
  if not kind then return T.Note(prefix,'unrecognised message format') end
+ -- Someone in the guild is running that add-on, whether or not they show a position.
+ if K.TacticalBroadcast and not T.IsSelf(sender) then
+  local id=T.Member(sender)
+  if id and (not name or T.Member(name)==id) then K.TacticalBroadcast.Heard(source.key,id) end
+ end
+ if kind=='ignore' then return T.Note(prefix,'greeting or version message (no position)') end
  -- A message may only describe the character who sent it.
  if name then
   local id=T.Member(sender)

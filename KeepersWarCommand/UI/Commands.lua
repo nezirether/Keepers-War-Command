@@ -21,7 +21,7 @@ local HELP={
  {'/kt deathalert | killalert | bountyalert ...','Alert channel controls (test, on/off, unlock/lock, reset, scale)'},
  {'/kt deathreport <name>','Report your own open-world death attacker while dead'},
  {'/kt instancestatus','Explain the current automatic-alert policy'},
- {'/kt guilddebug | syncdiag | pvpdiag | net','Diagnostics'},
+ {'/kt guilddebug | syncdiag | pvpdiag | net | deathstats','Diagnostics'},
  {'/kt deletediag [record ID]','Explain bounty deletion authorization, stored identity, duplicate IDs, tombstones and sync readiness'},
  {'/kt addons','Check which guildmates run KWC'},
 }
@@ -92,6 +92,7 @@ function C.Run(input)
  elseif cmd=='instancestatus' then K.Say(K.InstanceStatusLine())
  elseif cmd=='deathledger' then
   if K.DeathLedger and K.DeathLedger.Summary then K.Say(K.DeathLedger.Summary());K.Say('Last ledger decision: '..K.DeathLedger.LastDecision());if K.DeathLedgerSync then K.Say(K.DeathLedgerSync.Diagnostics()) end end
+ elseif cmd=='deathstats' then K.TacticalMap.ShowReport(K.GuildRecords.DeathStatisticsReport(),'Death statistics')
  elseif cmd=='guilddebug' then K.GuildDebug()
  elseif cmd=='lfgdebug' then K.GuildLFG.Debug(arg)
  elseif cmd=='net' then local q,ok,fail,drop=K.Net.Status();K.Say('Network queued: '..q..' | sent: '..ok..' | send errors: '..fail..' | dropped: '..drop)

@@ -12,6 +12,7 @@ local steps={
  {'World PvP','Review the guild activity feed and scouting information. Reports help guildmates understand where fighting is happening.','pvp'},
  {'Leaderboards','Review PvP rankings and honor statistics. Use the available tabs to distinguish different kinds of records.','leaderboards'},
  {'Deaths and guild records','Review open-world deaths separately from battleground records. Use available location details to help guildmates.','records'},
+ {'Tactical Map','Guildmates can appear on your world map and minimap. Your own location is shared only with your current guild, only in the open world. Check the sharing switch under Settings, Tactical Map.','settings'},
  {'Guild LFG','Browse guild groups and respond to listings. Create a listing when you need members for a real group.','lfg'},
  {'Guild services','Find guild professions and services. Review sharing preferences in Settings.','services'},
  {'Raid operations','Review raid schedules and sign-ups. Officer tools require the separate companion and appropriate rank.','raids'},

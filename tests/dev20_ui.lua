@@ -38,7 +38,9 @@ K.Operations.AddBounty('x',{target='Rival Orc',location='Ashenvale',reason='r',r
 w:Fire(c,'CHAT_MSG_ADDON','KWC3','2;WORLDKB;Rival Orc;Hillsbrad Foothills','GUILD','Ash Ember');w:Advance(2)
 K.PersonalPvP.SetWatched('Rival Orc',true)
 W.Show('pvp');w:Advance(1);click('Enemies')
-H.Check('watched enemies are labelled in words',has('Rival Orc  -  WATCHED')~=nil or button('Rival Orc  -  WATCHED')~=nil,c.errors[1])
+local labelled=false
+for _,o in ipairs(c.allWidgets) do local s=o.text and type(o.text)=='string' and o.text;if s and s:find('Rival Orc  [WATCHED]  [BOUNTY]',1,true) and o:IsVisible() then labelled=true end end
+H.Check('watched enemies and their contracts are labelled in words, with where they were last reported',labelled,c.errors[1])
 H.Check('the dossier shows the board contract',has('Bounty board')~=nil and has('5 gold')~=nil)
 H.Check('and opens it',click('Open contract') and W.Current().id=='bounties' and has('BOUNTY  -  ACTIVE')~=nil)
 click('More options')

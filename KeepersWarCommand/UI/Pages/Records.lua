@@ -148,6 +148,7 @@ local function renderSide()
   local values=K.GuildRecords.DeathBreakdown(state.member)
   local function label(n) return n==nil and 'Unavailable' or tostring(n) end
   side.historical:Set(table.concat({
+   S.Code('accentText')..'From the game (lifetime)|r',
    'Lifetime Deaths: '..label(values.total),
    'Battleground Deaths: '..label(values.bg),
    'Non-Battleground Deaths: '..label(values.nonBG),
@@ -157,7 +158,7 @@ local function renderSide()
   st:Place(side.historical,nil,12)
  end
  local own=K.DeathLedger.Get and K.DeathLedger.Get()
- side.summary:Set(#d..' world PvP deaths recorded on this client'..(own and K.PvP.PlayerName and P.Lower(P.Short(K.PvP.PlayerName()))==P.Lower(P.Short(state.member)) and ('\nYour ledger: '..(own.openWorld or 0)..' open-world, '..(own.instanced or 0)..' instanced') or ''))
+ side.summary:Set(S.Code('accentText')..'Recorded by War Command on this computer|r\n'..#d..' world PvP deaths recorded on this client'..(own and K.PvP.PlayerName and P.Lower(P.Short(K.PvP.PlayerName()))==P.Lower(P.Short(state.member)) and ('\nYour ledger: '..(own.openWorld or 0)..' open-world, '..(own.instanced or 0)..' instanced') or ''))
  st:Place(side.summary,nil,12)
  local lines={}
  side.coord=nil

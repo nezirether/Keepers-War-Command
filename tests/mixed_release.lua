@@ -105,9 +105,17 @@ w:Drop(old);w:Advance(5)
 local late=boot(thirdName,OLD,5,'1');w:Advance(60);late.env.KWC.Sync.Request(true);w:Advance(60)
 H.Check('an older build joining late recovers from the new build',byText(late.env.KWCDB.ops,'Recoveryzone')~=nil)
 
--- Map traffic is ignored by the older build and the queue stays healthy.
-N.TacticalMap.Set('share',true);w:Advance(120)
-H.Check('the older build ignores map traffic',late.env.KWC.TacticalMap==nil)
+-- Map traffic: an older build without the map ignores it; one with the map
+-- exchanges positions both ways.
+N.TacticalMap.Set('share',true)
+if late.env.KWC.TacticalMap then
+ late.env.KWC.TacticalMap.Set('share',true);w:Advance(120)
+ local function sees(c,who) for _,r in ipairs(c.env.KWC.TacticalMap.Snapshot()) do if r.sender:find(who,1,true) and r.source=='kwc' then return true end end;return false end
+ H.Check('old to new: map position arrives',sees(new,thirdName))
+ H.Check('new to old: map position arrives',sees(late,newName))
+else
+ w:Advance(120);H.Check('the older build ignores map traffic',true)
+end
 local _,_,_,drops=N.Net.Status()
 H.Check('no messages were dropped',drops==0,drops)
 H.Check('no Lua errors on either build',#new.errors==0 and #old.errors==0 and #late.errors==0,
