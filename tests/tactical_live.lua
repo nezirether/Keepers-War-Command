@@ -79,7 +79,7 @@ H.Check('continent projection falls back to world coordinates',x==0.25 and y==0.
 w:Advance(2);fire(full);R.Render()
 local report=R.DebugReport()
 for _,need in ipairs({'Engine loaded: yes','Renderer loaded: yes','GuildMapEx1 (GuildMap 1.5) |','Receiving blocked: no','Active guildmate positions: 1',
- 'World map markers: 1 (drawing','Minimap markers: 1','does not match the sender','Ash Ember | ','Client APIs:','Other map add-ons loaded: none','share=false'}) do
+ 'World map markers: 1 (drawing','Minimap markers: 1','does not match the sender','Ash Ember | ','Client APIs:','Other map add-ons loaded: none','share=true'}) do
  H.Check('debug report includes: '..need,report:find(need,1,true)~=nil,need)
 end
 c.env.SlashCmdList.KWCTACTICALMAP('debug')

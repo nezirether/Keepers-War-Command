@@ -54,8 +54,21 @@ W.Show('pvp');w:Advance(1)
 H.Check('Field Intel is the default view',texts()['Save scout report']~=nil)
 H.Check('Enemies view opens',click('Enemies'));w:Advance(1)
 shown=texts()
-H.Check('dossier shows guild counts as aligned rows',shown['Guild reports']==1 and shown['Confirmed deaths']==1 and shown['Location']==1 and shown['Hillsbrad Foothills']~=nil,#c.errors..' '..tostring(c.errors[1]))
+H.Check('dossier shows guild counts as aligned rows',shown['Guild reports']==1 and shown['Confirmed deaths']==1 and shown['Last known zone']==1 and shown['Hillsbrad Foothills']~=nil,#c.errors..' '..tostring(c.errors[1]))
 H.Check('guild and personal counts stay separate and labelled',(shown['Honorable kills'] or 0)<=2 and (shown['Guild reports'] or 0)==1)
+H.Check('a dossier without a contract offers to post one',shown['Post bounty']~=nil)
+local search
+for _,o in ipairs(c.allWidgets) do if o.scripts and o.scripts.OnTextChanged and o.scripts.OnEnterPressed and o:IsVisible() then search=o end end
+H.Check('the enemy search box is found',search~=nil)
+if search then
+ search:SetText('zzzz');search.scripts.OnTextChanged(search,true);w:Advance(0.5)
+ H.Check('results follow typing',texts()['Confirmed deaths']==nil and #c.errors==0,c.errors[1])
+ search:SetText('rival');search.scripts.OnTextChanged(search,true);w:Advance(0.5)
+ H.Check('a partial name finds the enemy again',texts()['Confirmed deaths']==1)
+end
+click('Watchlist');w:Advance(0.5)
+H.Check('a watched enemy with reports links to its dossier',texts()['Open dossier']~=nil)
+H.Check('Open dossier returns to that enemy',click('Open dossier') and (w:Advance(0.5) or true) and texts()['Confirmed deaths']==1)
 click('Field Intel');w:Advance(1)
 H.Check('dossier rows hide outside the Enemies view',texts()['Confirmed deaths']==nil)
 

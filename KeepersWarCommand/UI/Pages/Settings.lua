@@ -26,7 +26,7 @@ function page.Build(self,host)
   local height=math.max(14,self.intro:GetStringHeight() or 14)
   self.launch:ClearAllPoints();self.launch:SetPoint('TOPLEFT',self.body,'TOPLEFT',indent,-(st.y+height+12));self.launch:Show()
   st.y=st.y+math.max(indent>0 and 68 or 0,height+12+self.launch:GetHeight())+4
-  local season=K.WinterVeil and K.WinterVeil.Active() or false
+  local season=K.WinterVeil and K.WinterVeil.Winter() or false
   self.panorama:SetShown(season);self.shade:SetShown(season)
   if season then K.WinterVeil.Cover(self.panorama,st.width,st.y,4,0.55) end
  end
@@ -37,7 +37,7 @@ function page.Build(self,host)
  a.plus=S.Button(a.body,'+','secondary',function() K.UI.SetScale(K.UI.GetScale()+0.05);self:Update() end,34,26);a.plus:SetPoint('LEFT',a.minus,'RIGHT',6,0)
  a.minimap=S.Switch(a.body,'Minimap button',function() return K.Minimap.IsVisible() end,function(x) K.Minimap.SetVisible(x) end,260)
  a.minimap:SetPoint('TOPLEFT',0,-116)
- a.winter=S.Switch(a.body,'Winter Veil decorations',function() return K.WinterVeil.Enabled() end,function(x) K.WinterVeil.SetEnabled(x) end,260,'Festive War Room art, shown from November 26 to January 2.')
+ a.winter=S.Switch(a.body,'Seasonal decorations',function() return K.WinterVeil.Enabled() end,function(x) K.WinterVeil.SetEnabled(x) end,260,'Festive War Room art during guild seasons. Winter Veil runs November 26 to December 31.')
  a.winter:SetPoint('TOPLEFT',0,-146)
  -- Sync
  local s=S.Card(c,'Guild sync')
@@ -56,9 +56,10 @@ function page.Build(self,host)
  sh.services:SetPoint('TOPLEFT',0,-30)
  sh.note=S.Para(sh.body,380,'faint',12);sh.note:SetPoint('TOPLEFT',0,-64)
  sh.note:SetText('Shared data travels only on the guild addon channel and is scoped to this guild. Turning sharing off withdraws your values from guildmates\' boards.')
- -- Tactical Map: location sharing is off until you switch it on yourself.
+ -- Tactical Map: what you share, what you see and how markers look.
  local T=K.TacticalMap
  local m=S.Card(c,'Tactical Map');m.switches={}
+ local function heading(text) local h=S.Text(m.body,'kicker','accentText');S.Kick(h,text);h.keepWidth=true;return h end
  local function option(key,label,tip)
   local control=S.Switch(m.body,label,function() return T.Settings()[key] end,function(x)
    if not T.Set(key,x) then K.Say('Tactical Map: waiting for your guild roster.') end
@@ -66,34 +67,44 @@ function page.Build(self,host)
   end,320,tip)
   m.switches[#m.switches+1]=control;return control
  end
- option('share','Share my location with my guild','Sends your zone position to this guild only, in the open world only. Never saved. Agreed per guild.')
+ m.status=S.Para(m.body,380,'text',13);m.detail=S.Para(m.body,380,'muted',12)
+ m.shareHead=heading('Your location')
+ option('share','Share my location with my guild','Seen by guildmates using War Command or a supported guild map add-on. Your current guild only, open world only, never saved.')
+ m.showHead=heading('On your maps')
  option('world','Show guildmates on the world map')
- option('mini','Show nearby guildmates on the minimap')
- option('names','Show character names')
- option('classColor','Class-coloured markers')
- option('deaths','Show my recorded death locations','Your own past deaths from the last 7 days, on the world map. Not enemy positions.')
+ option('mini','Show guildmates on the minimap')
+ option('names','Show names on the world map')
+ option('classColor','Colour markers by class')
+ option('deaths','Show where I died (last 7 days)','Your own recorded deaths on the world map. These are past events, not enemy positions.')
+ m.lookHead=heading('Marker appearance')
  local function stepper(key,label,step)
   local row=CreateFrame('Frame',nil,m.body);row:SetHeight(28)
   row.label=S.Text(row,'body','text');row.label:SetPoint('LEFT',0,0);row.label:SetText(label)
-  row.value=S.Text(row,'body','accentText');row.value:SetPoint('LEFT',120,0)
-  row.minus=S.Button(row,'-','secondary',function() T.Set(key,T.Settings()[key]-step);page:Update() end,34,26);row.minus:SetPoint('LEFT',176,0)
+  row.value=S.Text(row,'body','accentText');row.value:SetPoint('LEFT',170,0)
+  row.minus=S.Button(row,'-','secondary',function() T.Set(key,T.Settings()[key]-step);page:Update() end,34,26);row.minus:SetPoint('LEFT',226,0)
   row.plus=S.Button(row,'+','secondary',function() T.Set(key,T.Settings()[key]+step);page:Update() end,34,26);row.plus:SetPoint('LEFT',row.minus,'RIGHT',6,0)
   function row:Update() self.value:SetText(math.floor(T.Settings()[key]*100+0.5)..'%') end
   return row
  end
- m.size=stepper('size','Marker size',0.1);m.opacity=stepper('opacity','Marker opacity',0.1)
- m.status=S.Para(m.body,380,'muted',12)
+ m.size=stepper('size','World map size',0.1);m.miniSize=stepper('miniSize','Minimap size',0.1);m.opacity=stepper('opacity','Opacity',0.1)
+ m.note=S.Para(m.body,380,'faint',12)
+ m.note:SetText('Guildmates using a supported guild map add-on appear automatically, and can see you while you share.')
  function m:LayoutBody(st)
-  st:Place(self.status,nil,10)
-  for _,control in ipairs(self.switches) do st:Place(control,nil,2) end
-  st:Space(8);st:Place(self.size,28,4);st:Place(self.opacity,28,0)
+  st:Place(self.status,nil,4);st:Place(self.detail,nil,14)
+  st:Place(self.shareHead,16,4);st:Place(self.switches[1],nil,12)
+  st:Place(self.showHead,16,4)
+  for i=2,#self.switches do st:Place(self.switches[i],nil,3) end
+  st:Space(10);st:Place(self.lookHead,16,6)
+  st:Place(self.size,28,4);st:Place(self.miniSize,28,4);st:Place(self.opacity,28,12)
+  st:Place(self.note,nil,0)
  end
  function m:Update()
   for _,control in ipairs(self.switches) do control:Update() end
-  self.size:Update();self.opacity:Update()
+  self.size:Update();self.miniSize:Update();self.opacity:Update()
   local info=T.Status()
-  self.status:SetText(info.state..'\n'..info.peers..' guildmate'..(info.peers==1 and '' or 's')..' visible'..
-   (info.lastSent and ('  -  last update sent '..info.lastSent..'s ago') or '')..'\n'..S.Code('faint')..'Shows guildmates sharing through War Command or a supported guild map add-on. Your own location is shared only if you switch sharing on, and only with War Command users.|r')
+  self.status:SetText(info.state)
+  self.detail:SetText(info.peers..' guildmate'..(info.peers==1 and '' or 's')..' on the map'..
+   (info.lastSent and ('   |cff8a8178Your position sent '..info.lastSent..'s ago|r') or ''))
  end
  -- Diagnostics
  local d=S.Card(c,'Diagnostics')

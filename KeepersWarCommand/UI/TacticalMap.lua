@@ -45,6 +45,7 @@ end
 local function tooltip(self)
  local v=self.record;if not v or not GameTooltip then return end
  GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText(v.name)
+ if v.detail then GameTooltip:AddLine(v.detail,1,.75,.6) end
  local info=self.info
  if info then
   if readable(info.level) and readable(info.class) and type(info.level)=='number' and type(info.class)=='string' then GameTooltip:AddLine('Level '..info.level..' '..info.class,1,1,1) end
@@ -60,6 +61,9 @@ local function tooltip(self)
   local other=v.source and v.source~='kwc' and K.TacticalCompat and K.TacticalCompat.Label(v.source)
   if other then GameTooltip:AddLine('Position shared by '..other,.7,.85,1) end
  end
+ if self.near and #self.near>0 then
+  GameTooltip:AddLine('Also here: '..table.concat(self.near,', ',1,math.min(#self.near,8))..(#self.near>8 and (' and '..(#self.near-8)..' more') or ''),1,.82,0)
+ end
  GameTooltip:AddLine('Click: waypoint to this recorded position',.8,.8,.8);GameTooltip:Show()
 end
 -- The map draws its tiles, exploration art and icons on frames well above the
@@ -73,24 +77,46 @@ function T.PinLevel(canvas)
  end
  return math.min(base+2200,9900)
 end
+-- OpenMap replaces the world map picture with one continuous map. While it is
+-- shown, positions are placed with its public API instead.
+local function openMap()
+ local api=OpenMapAPI
+ if type(api)~='table' or not api.IsStitched or not api.CanvasFromWorldPos then return end
+ local ok,stitched=pcall(api.IsStitched)
+ if ok and stitched==true then return api end
+end
+function T.StitchedTop()
+ local api=openMap()
+ if not api or not api.ArtTopLevel then return end
+ local ok,top=pcall(api.ArtTopLevel)
+ if ok and number(top) then return top end
+end
 local function pin(pool,index,parent)
  local f=pool[index]
  if not f then
   f=CreateFrame('Button',nil,parent);pool[index]=f
   f.ring=f:CreateTexture(nil,'ARTWORK');f.ring:SetAllPoints();f.ring:SetTexture(ROOT..'Ring.tga')
   f.dot=f:CreateTexture(nil,'OVERLAY');f.dot:SetAllPoints();f.dot:SetTexture(ROOT..'Dot.tga')
-  f.label=f:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');f.label:SetPoint('BOTTOM',f,'TOP',0,1)
+  -- The name sits on its own frame so it keeps its screen size as the map zooms.
+  f.tag=CreateFrame('Frame',nil,f);f.tag:SetSize(1,1);f.tag:SetPoint('BOTTOM',f,'TOP',0,1)
+  f.label=f.tag:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');f.label:SetPoint('BOTTOM',f.tag,'BOTTOM',0,0)
+  local font,size=f.label:GetFont()
+  if font and size then f.label:SetFont(font,size,'OUTLINE') end
   f:SetScript('OnEnter',tooltip)
   f:SetScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
   f:SetScript('OnClick',function(self) local v=self.record;if v then K.Geo.DropPin(v.map,v.x,v.y) end end)
  end
  if f:GetParent()~=parent then f:SetParent(parent) end
- f:SetFrameLevel(parent==Minimap and parent:GetFrameLevel()+10 or T.PinLevel(parent))
+ local level=parent==Minimap and parent:GetFrameLevel()+10 or T.PinLevel(parent)
+ -- OpenMap paints its stitched world over the canvas; markers must sit above it.
+ if parent~=Minimap then local top=T.StitchedTop();if top then level=math.min(math.max(level,top+3),9990) end end
+ f:SetFrameLevel(level)
  return f
 end
-local function style(f,r,info,s,size,withName)
- f.record,f.info=r,info
+local function style(f,r,info,s,size,withName,zoom)
+ f.record,f.info,f.near=r,info,nil
  f:SetSize(size,size)
+ f.tag:SetScale(1/(zoom or 1))
  local color=s.classColor and info and readable(info.classFile) and info.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.classFile]
  color=r.death and {r=0.9,g=0.22,b=0.16} or color or NEUTRAL
  f.dot:SetVertexColor(color.r,color.g,color.b)
@@ -107,6 +133,8 @@ T.HideMarkers=hideAll
 -- needs the client's map rectangle API; without it only the exact map shows.
 local rects={}
 function T.Project(map,x,y,viewed)
+ local api=openMap()
+ if api then return T.ProjectStitched(api,map,x,y) end
  if map==viewed then return x,y end
  if not C_Map or not C_Map.GetMapRectOnMap then return T.ProjectWorld(map,x,y,viewed) end
  local key=map..':'..viewed
@@ -134,6 +162,17 @@ function T.ProjectWorld(map,x,y,viewed)
  if not ok2 or shown~=viewed then return end
  local px,py=parts(pos)
  if number(px) and number(py) and px>0 and px<1 and py>0 and py<1 then return px,py end
+end
+-- The canvas fraction on OpenMap's world; it may lie outside 0..1 because that
+-- map shows beyond the zone underneath. Unknown places are not drawn.
+function T.ProjectStitched(api,map,x,y)
+ if not (C_Map and C_Map.GetWorldPosFromMapPos) then return end
+ local ok,continent,world=pcall(C_Map.GetWorldPosFromMapPos,map,vector(x,y))
+ if not ok or not number(continent) or not world then return end
+ local wx,wy=parts(world)
+ if not number(wx) or not number(wy) then return end
+ local ok2,u,v=pcall(api.CanvasFromWorldPos,continent,wx,wy)
+ if ok2 and number(u) and number(v) and math.abs(u)<100 and math.abs(v)<100 then return u,v end
 end
 -- Map size in yards, and the minimap's radius, with fallbacks for classic-era clients.
 local sizes={}
@@ -176,7 +215,8 @@ local function ownDeaths()
    local victim=tostring(r.victim or ''):match('^[^-]+') or ''
    local at=r.epoch or K.Kit.StampEpoch(r.at)
    if mine and victim:lower()==mine and at and time()-at<DEATH_AGE then
-    out[#out+1]={death=true,name='Your recorded death',map=r.map,x=r.x,y=r.y,at=at}
+    local detail=type(r.killer)=='string' and readable(r.killer) and r.killer:match('^[%a ]+: .+') or nil
+    out[#out+1]={death=true,name='Your recorded death',detail=detail,map=r.map,x=r.x,y=r.y,at=at}
     if #out>=DEATH_LIMIT then break end
    end
   end
@@ -215,6 +255,19 @@ local function render()
   if GetCVar and GetCVar('rotateMinimap')=='1' then angle=GetPlayerFacing and GetPlayerFacing() else angle=0 end
  end
  local miniReady=pm and number(px) and number(py) and number(mw) and number(mh) and number(radius) and number(angle) and radius>0 and mw>0 and mh>0
+ -- Markers drawn close together share a tooltip, and only one keeps its name.
+ local placed={}
+ local function crowd(f,r,sx,sy,size)
+  for _,p in ipairs(placed) do
+   local dx,dy=math.abs(p.x-sx),math.abs(p.y-sy)
+   if dx<size*0.75 and dy<size*0.75 then
+    p.f.near=p.f.near or {};p.f.near[#p.f.near+1]=r.name
+    f.near=f.near or {};f.near[#f.near+1]=p.name
+   end
+   if dx<70 and dy<13 then f.label:Hide() end
+  end
+  placed[#placed+1]={f=f,name=r.name,x=sx,y=sy}
+ end
  for _,r in ipairs(rows) do
   -- A member another installed map is already drawing is skipped on that map only.
   local onWorld,onMini=false,false
@@ -227,8 +280,9 @@ local function render()
     local x,y=T.Project(r.map,r.x,r.y,map)
     if x then
      worldCount=worldCount+1
-     local f=pin(pools.world,worldCount,canvas);style(f,r,info[r.id],s,16*s.size/zoom,true)
+     local f=pin(pools.world,worldCount,canvas);style(f,r,info[r.id],s,16*s.size/zoom,true,zoom)
      f:ClearAllPoints();f:SetPoint('CENTER',canvas,'TOPLEFT',x*ww,-y*wh);f:Show()
+     crowd(f,r,x*ww*zoom,y*wh*zoom,16*s.size)
     end
    end
    if mm and miniReady and pm==r.map and not onMini then
@@ -236,7 +290,7 @@ local function render()
     local x,y=dx*math.cos(angle)+dy*math.sin(angle),-dx*math.sin(angle)+dy*math.cos(angle)
     if x*x+y*y<.8^2 then
      miniCount=miniCount+1
-     local f=pin(pools.mini,miniCount,mm);style(f,r,info[r.id],s,12*s.size,false)
+     local f=pin(pools.mini,miniCount,mm);style(f,r,info[r.id],s,12*s.miniSize,false)
      f:ClearAllPoints();f:SetPoint('CENTER',mm,'CENTER',x*mm:GetWidth()/2,y*mm:GetHeight()/2);f:Show()
     end
    end
@@ -247,7 +301,7 @@ local function render()
    local x,y=T.Project(r.map,r.x,r.y,map)
    if x then
     deathCount=deathCount+1
-    local f=pin(pools.death,deathCount,deathCanvas);style(f,r,nil,s,14*s.size/zoom,false)
+    local f=pin(pools.death,deathCount,deathCanvas);style(f,r,nil,s,14*s.size/zoom,false,zoom)
     f:ClearAllPoints();f:SetPoint('CENTER',deathCanvas,'TOPLEFT',x*ww,-y*wh);f:Show()
    end
   end
@@ -267,11 +321,22 @@ end
 T.Render=render
 T.Pools=pools
 local elapsed,sendElapsed=0,0
+local moved=false
+-- Redraw promptly when OpenMap switches or moves its view.
+local watching
+local function watchOpenMap()
+ local api=OpenMapAPI
+ if watching or type(api)~='table' or type(api.RegisterCallback)~='function' then return end
+ local function dirty() moved=true end
+ watching=pcall(api.RegisterCallback,T,'OpenMap_ViewChanged',dirty) and pcall(api.RegisterCallback,T,'OpenMap_StitchedChanged',dirty)
+end
+K.On('PLAYER_LOGIN',watchOpenMap)
+K.On('ADDON_LOADED',function(addon) if addon=='OpenMap' then watchOpenMap() end end)
 local frame=CreateFrame('Frame');frame:SetScript('OnUpdate',function(_,dt)
  elapsed=elapsed+dt;sendElapsed=sendElapsed+dt
- if sendElapsed>=2 then sendElapsed=0;pcall(T.Tick) end
- if elapsed>=0.5 then
-  elapsed=0
+ if sendElapsed>=2 then sendElapsed=0;pcall(T.Tick);pcall(T.PromptChoice) end
+ if elapsed>=0.5 or (moved and elapsed>=0.1) then
+  elapsed,moved=0,false
   local ok,err=pcall(render)
   if not ok then hideAll();if K.Log then K.Log('TacticalMap',tostring(err)) end end
  end
@@ -331,29 +396,92 @@ function T.DebugReport()
  line('Client APIs: '..table.concat(apis,' '))
  local others={}
  local check=C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
- for _,name in ipairs({'GuildMap','GuildMapLite','GuildmateMap','Vortex_GuildMap'}) do
+ for _,name in ipairs({'GuildMap','GuildMapLite','GuildmateMap','OpenMap','Vortex_GuildMap'}) do
   if check and check(name) then others[#others+1]=name end
  end
  line('Other map add-ons loaded: '..(#others>0 and table.concat(others,', ') or 'none'))
+ if type(OpenMapAPI)=='table' then line('OpenMap world map: '..(openMap() and 'its continuous map is showing' or 'the game map is showing')) end
+ line('Sharing choice: '..tostring(T.Prompt() or 'settled'))
+ line('')
+ line('Outgoing to other add-ons (your own position only):')
+ for _,text in ipairs(K.TacticalBroadcast.Report()) do line(text) end
  return table.concat(out,'\n')
 end
 -- A selectable multi-line window, so the whole report can be copied at once.
 local reportFrame
-function T.ShowReport(report)
+function T.ShowReport(report,heading)
  if not reportFrame then
   local f=CreateFrame('Frame',nil,UIParent);reportFrame=f
   f:SetSize(640,430);f:SetPoint('CENTER');f:SetFrameStrata('DIALOG');f:EnableMouse(true)
   local back=f:CreateTexture(nil,'BACKGROUND');back:SetAllPoints(f);back:SetColorTexture(0.07,0.05,0.04,0.97)
-  local title=f:CreateFontString(nil,'OVERLAY','GameFontNormal');title:SetPoint('TOPLEFT',14,-12);title:SetText('Tactical Map debug  -  Ctrl+A, then Ctrl+C')
+  local title=f:CreateFontString(nil,'OVERLAY','GameFontNormal');title:SetPoint('TOPLEFT',14,-12);f.title=title
   local close=CreateFrame('Button',nil,f,'UIPanelCloseButton');close:SetSize(28,28);close:SetPoint('TOPRIGHT',-4,-4);close:SetScript('OnClick',function() f:Hide() end)
   local scroll=CreateFrame('ScrollFrame',nil,f,'UIPanelScrollFrameTemplate');scroll:SetPoint('TOPLEFT',14,-40);scroll:SetPoint('BOTTOMRIGHT',-34,14)
   local edit=CreateFrame('EditBox',nil,scroll);edit:SetMultiLine(true);edit:SetAutoFocus(false);edit:SetFontObject('ChatFontNormal');edit:SetWidth(590);edit:SetMaxLetters(0)
   edit:SetScript('OnEscapePressed',function() f:Hide() end)
   scroll:SetScrollChild(edit);f.edit=edit
  end
+ reportFrame.title:SetText((heading or 'Tactical Map debug')..'  -  Ctrl+A, then Ctrl+C')
  reportFrame.edit:SetText(report);reportFrame:Show();reportFrame.edit:SetFocus();reportFrame.edit:HighlightText()
  return reportFrame
 end
+-- The one-time notice. Nothing is sent until it has been answered or, on a new
+-- install, read.
+local notice,dismissed
+local function buildNotice()
+ local S,Kit=K.WarRoomSkin,K.Kit
+ local f=CreateFrame('Frame',nil,UIParent)
+ f:SetSize(440,214);f:SetPoint('TOP',UIParent,'TOP',0,-140);f:SetFrameStrata('DIALOG');f:SetToplevel(true)
+ f:SetClampedToScreen(true);f:EnableMouse(true);f:SetMovable(true);f:RegisterForDrag('LeftButton')
+ f:SetScript('OnDragStart',function(self) self:StartMoving() end);f:SetScript('OnDragStop',function(self) self:StopMovingOrSizing() end)
+ Kit.Fill(f,S.OWNER,'base','BACKGROUND');Kit.Border(f,S.OWNER,'accent',1)
+ f.kicker=S.Text(f,'kicker','accentText');f.kicker:SetPoint('TOPLEFT',16,-14);f.kicker:SetText('TACTICAL MAP')
+ f.heading=S.Text(f,'title','text');f.heading:SetPoint('TOPLEFT',16,-32)
+ f.body=S.Para(f,408,'text',13);f.body:SetPoint('TOPLEFT',16,-66);f.body:SetSpacing(3)
+ local function answer(share)
+  if share~=nil then T.Set('share',share) end
+  T.Disclosed();dismissed=f.mode;f:Hide()
+  if K.WarRoom2 and K.WarRoom2.Refresh then K.WarRoom2.Refresh(true) end
+ end
+ f.yes=S.Button(f,'Share my location','primary',function() answer(true) end,196,30);f.yes:SetPoint('BOTTOMLEFT',16,16)
+ f.no=S.Button(f,"Don't share",'secondary',function() answer(false) end,160,30);f.no:SetPoint('BOTTOMRIGHT',-16,16)
+ f.close=CreateFrame('Button',nil,f,'UIPanelCloseButton');f.close:SetSize(26,26);f.close:SetPoint('TOPRIGHT',-4,-4)
+ -- Closing: a new install keeps the default it has just read; anyone else is asked again next login.
+ f.close:SetScript('OnClick',function() if f.mode=='disclose' then T.Disclosed() end;dismissed=f.mode;f:Hide() end)
+ f:Hide()
+ return f
+end
+function T.PromptChoice()
+ local mode=T.Prompt()
+ if not mode then if notice and notice:IsShown() then notice:Hide() end;return end
+ if dismissed==mode then return end
+ if notice and notice:IsShown() then if notice.mode==mode then return end;notice:Hide() end
+ if T.Blocked() or (InCombatLockdown and InCombatLockdown()) then return end
+ notice=notice or buildNotice()
+ notice.mode=mode
+ local others='other supported guild map add-ons (GuildMap, OpenMap, GuildMapLite, GuildMate\'s location)'
+ if mode=='ask' then
+  notice.heading:SetText('Share your location with the guild?')
+  notice.body:SetText('Guildmates using War Command or '..others..' can then see where you are. Your position goes only to your current guild, only in the open world, and is never saved. Nothing is sent until you choose.\n\nChange it any time under Settings, Tactical Map.')
+  notice.yes:SetLabel('Share my location');notice.no:SetLabel("Don't share")
+ elseif mode=='disclose' then
+  notice.heading:SetText('Location sharing is on')
+  notice.body:SetText('Guildmates using War Command or '..others..' can see where you are. Your position goes only to your current guild, only in the open world, and is never saved.\n\nChange it any time under Settings, Tactical Map, or with /kwcmap share off.')
+  notice.yes:SetLabel('Keep sharing');notice.no:SetLabel('Turn off')
+ else
+  notice.heading:SetText('More guildmates can see you')
+  notice.body:SetText('You already share your location. War Command can now also show it to guildmates who use '..others..' instead. It still goes only to your current guild, only in the open world.\n\nNothing new is sent until you choose.')
+  notice.yes:SetLabel('Keep sharing');notice.no:SetLabel('Stop sharing')
+ end
+ -- Tall enough for the wrapped text, with the buttons clear below it.
+ notice:SetHeight(math.max(214,66+(notice.body:GetStringHeight() or 0)+66))
+ notice:Show();notice:Raise()
+ K.Say(mode=='ask' and 'Tactical Map: choose whether to share your location (/kwcmap share on or off).'
+  or mode=='disclose' and 'Tactical Map: location sharing is on. To stop: /kwcmap share off.'
+  or 'Tactical Map: your shared location can now reach other guild map add-ons. /kwcmap share on accepts, off stops sharing.')
+ return notice
+end
+function T.Notice() return notice end
 SLASH_KWCTACTICALMAP1='/kwcmap'
 SlashCmdList.KWCTACTICALMAP=function(msg)
  msg=(msg or ''):lower():match('^%s*(.-)%s*$')

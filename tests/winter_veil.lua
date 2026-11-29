@@ -34,7 +34,7 @@ local function dashboard(w,K,width,height)
 end
 
 for _,case in ipairs({{'November 25 2026',at(2026,11,25,23),false},{'November 26 2026',at(2026,11,26,0),true},{'December 25 2026',at(2026,12,25),true},
- {'January 1 2027',at(2027,1,1),true},{'January 2 2027',at(2027,1,2,23),true},{'January 3 2027',at(2027,1,3,0),false},{'December 2027',at(2027,12,25),false}}) do
+ {'December 31 2026',at(2026,12,31,23),true},{'January 1 2027, before the New Year art exists',at(2027,1,1,0),false},{'January 15 2027',at(2027,1,15),false},{'December 2027',at(2027,12,25),false}}) do
  local w,c,K=boot(case[2]);K.WarRoom2.Show('dashboard');w:Advance(1)
  H.Check((case[3] and 'decorated on ' or 'classic on ')..case[1],K.WinterVeil.Active()==case[3] and (shownArt(c)~='')==case[3] and #c.errors==0,shownArt(c)..' '..table.concat(c.errors,'|'))
 end
@@ -50,11 +50,11 @@ c.env.C_DateAndTime={GetCurrentCalendarTime=function() return {year=2027,month=1
 H.Check('prefers the game calendar over the computer date',K.WinterVeil.Today()==20270103 and not K.WinterVeil.Active())
 
 -- Expiry while the Dashboard stays open
-w,c,K=boot(at(2027,1,2,23));local W=K.WarRoom2;dashboard(w,K);w:Advance(2)
+w,c,K=boot(at(2026,12,31,23));local W=K.WarRoom2;dashboard(w,K);w:Advance(2)
 local dash=W.pages.dashboard
-H.Check('open on January 2 at the default size: all five textures show',shownArt(c)==ALL,shownArt(c))
-w.now=at(2027,1,3,0)+30;w:Advance(40)
-H.Check('January 3 returns to War Room Classic while open',shownArt(c)=='' and dash.seasonHeight==0,shownArt(c))
+H.Check('open on December 31 at the default size: all five textures show',shownArt(c)==ALL,shownArt(c))
+w.now=at(2027,1,1,0)+30;w:Advance(40)
+H.Check('January 1 returns to War Room Classic while open',shownArt(c)=='' and dash.seasonHeight==0,shownArt(c))
 
 -- Switch, restoration and no side effects
 local function classic(c)
@@ -169,4 +169,14 @@ for _,name in ipairs({'FestiveTrogdor','HeaderGarland','FrostCornerLeft','FrostC
  end
 end
 H.Check('five 32-bit power-of-two textures ship with the add-on',files==5,files)
+-- The New Year season is scheduled and activates only with its artwork.
+do
+ local w,c,K=boot(at(2027,1,5));local V=K.WinterVeil
+ H.Check('New Year is on the calendar for January 1 to 14',V.SEASONS[2].first==20270101 and V.SEASONS[2].last==20270114 and not V.Active())
+ V.SEASONS[2].art=V.SEASONS[1].art;dashboard(w,K);w:Advance(2)
+ local wrong=false;for _,o in ipairs(c.allWidgets) do if o.kind=='Texture' and type(o.texture)=='string' and o.texture:find('WinterVeil\\',1,true) and visible(o) then wrong=true end end
+ H.Check('with art supplied it shows from its own folder, not the winter one',V.Active() and not V.Winter() and not wrong and #c.errors==0,c.errors[1])
+ w.now=at(2027,1,15,0)+30;w:Advance(40)
+ H.Check('and War Room Classic resumes on January 15',not V.Active() and #c.errors==0)
+end
 os.exit(H.Summary('winter_veil') and 0 or 1)

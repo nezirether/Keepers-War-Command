@@ -55,7 +55,8 @@ local CLASSIC_ICON={dashboard='iconShield',bounties='iconScroll',cta='iconSword'
  pvp='iconSkull',raids='iconCalendar',lfg='iconGroup',['officer-command']='iconCrown',records='iconFlag',
  services='iconAnvil',alerts='iconFlag',settings='iconGear'}
 local V3_NAV_ICON={dashboard='navDashboard',bounties='navBounty',cta='navCta',leaderboards='navLeaderboards',
- raids='navRaid',['officer-command']='navWarCouncil',services='navServices',alerts='navAlerts',settings='navSettings'}
+ raids='navRaid',['officer-command']='navWarCouncil',services='navServices',alerts='navAlerts',settings='navSettings',
+ pvp='navPvP',records='navRecords',lfg='navOperations'}
 local V3_PAGE_HEADER={dashboard='headerDashboard',bounties='headerBounty',cta='headerCta',
  leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil'}
 

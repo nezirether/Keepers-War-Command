@@ -104,11 +104,23 @@ local function renderSignups()
  local e=state.selected and findEvent(state.selected)
  if not e then st:Place(su.empty,40);return end
  su.head:Set(e.cancelled and 'Cancelled' or 'Guild raid',e.title..'\n'..S.Code('muted')..e.when..'|r');st:Place(su.banner,58,8);st:Place(su.head,nil,12)
- local groups={}
- for _,stt in ipairs(STATUSES) do groups[stt]={} end
- for name,r in pairs(RS().Responses(e.id)) do if groups[r.status] then table.insert(groups[r.status],P.Short(name)) end end
+ local groups,here={},{}
+ for _,stt in ipairs(STATUSES) do groups[stt],here[stt]={},0 end
+ for name,r in pairs(RS().Responses(e.id)) do
+  if groups[r.status] then
+   -- Offline names are dimmed; a status the roster cannot confirm stays plain.
+   local _,_,online=K.CurrentGuildMember(name)
+   local label=P.Short(name)
+   if online==true then here[r.status]=here[r.status]+1 elseif online==false then label=S.Code('faint')..label..'|r' end
+   table.insert(groups[r.status],{sort=P.Short(name),label=label})
+  end
+ end
  local lines={}
- for _,stt in ipairs(STATUSES) do table.sort(groups[stt]);lines[#lines+1]=S.Code(STATUS_TONE[stt])..stt..' ('..#groups[stt]..')|r  '..table.concat(groups[stt],', ') end
+ for _,stt in ipairs(STATUSES) do
+  local list_=groups[stt];table.sort(list_,function(a,b) return a.sort<b.sort end)
+  local names={};for _,m in ipairs(list_) do names[#names+1]=m.label end
+  lines[#lines+1]=S.Code(STATUS_TONE[stt])..stt..' ('..#names..(#names>0 and (', '..here[stt]..' online') or '')..')|r  '..table.concat(names,', ')
+ end
  su.roster:Set(table.concat(lines,'\n'));st:Place(su.roster,nil,14)
  if not e.cancelled then
   local mine=myStatus(e.id)
@@ -231,7 +243,8 @@ end
 function page.OnShow(self,arg)
  if type(arg)=='string' then state.tab='tools';state.tool=arg
  elseif type(arg)=='table' and arg.tab=='spoils' then state.tab='spoils'
- elseif type(arg)=='table' and arg.compose then state.tab='signups';state.mode='compose';su.filled=false end
+ elseif type(arg)=='table' and arg.compose then state.tab='signups';state.mode='compose';su.filled=false
+ elseif type(arg)=='table' and arg.select then state.tab='signups';state.selected=arg.select;state.mode='view' end
  if self.seg then self.seg:Update() end
 end
 function page.Update(self)

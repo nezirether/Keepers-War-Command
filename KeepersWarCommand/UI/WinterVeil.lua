@@ -1,20 +1,29 @@
--- Winter Veil 2026: temporary, static War Room decorations. Active by game date
--- from November 26, 2026 through January 2, 2027 unless switched off in Settings.
--- Presentation only: no timers, no network traffic, no mouse input. War Room
--- Classic artwork is never replaced, so hiding these textures restores it.
+-- Seasonal War Room decorations: temporary, static, active by game date unless
+-- switched off in Settings. Presentation only: no timers, no network traffic, no
+-- mouse input. War Room Classic artwork is never replaced, so hiding these
+-- textures restores it.
 local K=KWC
 local Kit,S=K.Kit,K.WarRoomSkin
 local OWNER=S.OWNER
-local V={FIRST=20261126,LAST=20270102};K.WinterVeil=V
-local DIR=Kit.MEDIA..'WinterVeil\\'
+local V={};K.WinterVeil=V
 -- file, visible area of the canvas, width / height of that area
-local ART={
+local WINTER={
  banner={'FestiveTrogdor',{3/1024,1019/1024,23/256,238/256},1016/215},
  garland={'HeaderGarland',{28/1024,1000/1024,0,116/128},972/116},
  cornerLeft={'FrostCornerLeft',{0,1,0,1},1},
  cornerRight={'FrostCornerRight',{0,1,0,1},1},
  emblem={'WinterVeilEmblem',{0,1,84/512,428/512},512/344},
 }
+-- The calendar. A season shows only once its artwork is listed here; until then
+-- its dates look like War Room Classic. Add art with the same five keys.
+V.SEASONS={
+ {key='winterveil',first=20261126,last=20261231,dir='WinterVeil\\',art=WINTER,
+  greeting='Happy Winter Veil, Keepers!',flavor='Burninating through the snow.',painting='Modernization\\31_WinterPanoramas\\DashboardWelcome'},
+ -- Waiting for the Horde and Trogdor New Year packets (NewYear\ folder).
+ {key='newyear',first=20270101,last=20270114,dir='NewYear\\',art=nil,
+  greeting='Burninate the New Year!',flavor='A fresh year of fire.',painting=nil},
+}
+V.FIRST,V.LAST=V.SEASONS[1].first,V.SEASONS[1].last
 local CARD_HEIGHT=84
 local corners,banner,card
 
@@ -38,24 +47,46 @@ function V.Today()
  local ok,now=pcall(date,'*t')
  if ok and type(now)=='table' then return dayNumber(now.year,now.month,now.day) end
 end
-function V.InSeason()
+-- The season whose dates and artwork are both available today.
+function V.Season()
  local today=V.Today()
- return today~=nil and today>=V.FIRST and today<=V.LAST
+ if not today then return end
+ for _,season in ipairs(V.SEASONS) do
+  if season.art and today>=season.first and today<=season.last then return season end
+ end
 end
+function V.InSeason() return V.Season()~=nil end
 function V.Enabled() return not (KWCDB and KWCDB.settings and KWCDB.settings.winterVeil==false) end
 function V.Active() return V.Enabled() and V.InSeason() end
+-- Winter paintings elsewhere (the tutorial card) belong to Winter Veil alone.
+function V.Winter() local s=V.Season();return V.Enabled() and s~=nil and s.key=='winterveil' end
 
+local made={}
+local function dress(t,key)
+ local season=V.Season()
+ if not season then return end
+ local art=season.art[key]
+ t:SetTexture(Kit.MEDIA..season.dir..art[1]);t:SetTexCoord(art[2][1],art[2][2],art[2][3],art[2][4])
+ made[t].season=season.key
+end
 local function texture(parent,key,layer,subLevel)
- local art=ART[key]
  local t=parent:CreateTexture(nil,layer or 'ARTWORK',nil,subLevel or 1)
- t:SetTexture(DIR..art[1]);t:SetTexCoord(art[2][1],art[2][2],art[2][3],art[2][4])
+ made[t]={key=key};dress(t,key)
  return t
 end
-local function sized(t,key,height) t:SetSize(math.floor(height*ART[key][3]+0.5),height) end
+-- A texture made in one season is repainted if a later one is showing.
+local function refresh()
+ local season=V.Season()
+ if not season then return end
+ for t,info in pairs(made) do if info.season~=season.key then dress(t,info.key) end end
+end
+local function aspect(key) local s=V.Season() or V.SEASONS[1];return s.art[key][3] end
+local function sized(t,key,height) t:SetSize(math.floor(height*aspect(key)+0.5),height) end
 
 -- Frosted lantern brackets that hug the outside of the window's top corners.
 function V.Window(window)
  local on=V.Active()
+ if on then refresh() end
  if on and not corners then
   corners=CreateFrame('Frame',nil,window)
   corners:SetAllPoints(window);corners:SetFrameLevel(window:GetFrameLevel()+25);corners:EnableMouse(false)
@@ -72,14 +103,14 @@ end
 function V.Header(strip,heraldry,width)
  local on=V.Active()
  local limit=heraldry and 596 or 430
- local height=math.min(64,math.floor((width-52-limit)/ART.banner[3]))
+ local height=math.min(64,math.floor((width-52-limit)/aspect('banner')))
  if not on or height<44 then
   if banner then banner:Hide() end
   return
  end
  if not banner then banner=texture(strip,'banner','ARTWORK',3);banner:SetPoint('RIGHT',strip,'RIGHT',-52,0) end
- sized(banner,'banner',height);banner:Show()
- return width-52-math.floor(height*ART.banner[3]+0.5)
+ refresh();sized(banner,'banner',height);banner:Show()
+ return width-52-math.floor(height*aspect('banner')+0.5)
 end
 
 -- Crop a wide painting to cover a region without stretching it.
@@ -108,23 +139,26 @@ function V.Dashboard(parent,width)
   Kit.Fill(card,OWNER,'surface');Kit.Border(card,OWNER,'lineSoft',1,0.9)
   -- Snowbound camp behind the greeting, darkened so the text stays readable.
   card.panorama=card:CreateTexture(nil,'BACKGROUND',nil,2);card.panorama:SetAllPoints(card)
-  card.panorama:SetTexture(Kit.MEDIA..'Modernization\\31_WinterPanoramas\\DashboardWelcome')
   card.shade=card:CreateTexture(nil,'BACKGROUND',nil,3);card.shade:SetAllPoints(card);card.shade:SetColorTexture(0.05,0.04,0.05,0.55)
   card.emblem=texture(card,'emblem','ARTWORK',2);sized(card.emblem,'emblem',72);card.emblem:SetPoint('LEFT',card,'LEFT',10,0)
   card.greeting=Kit.Text(card,OWNER,'display',20,'text')
-  card.greeting:SetPoint('TOPLEFT',card,'TOPLEFT',128,-22);card.greeting:SetText('Happy Winter Veil, Keepers!')
+  card.greeting:SetPoint('TOPLEFT',card,'TOPLEFT',128,-22)
   card.flavor=S.Text(card,'small','accentText')
-  card.flavor:SetPoint('TOPLEFT',card,'TOPLEFT',128,-50);card.flavor:SetText('Burninating through the snow.')
+  card.flavor:SetPoint('TOPLEFT',card,'TOPLEFT',128,-50)
   card.garland=texture(card,'garland','ARTWORK',1)
   card.garland:SetPoint('TOPRIGHT',card,'TOPRIGHT',-8,-1)
  end
+ local season=V.Season()
+ refresh()
+ card.greeting:SetText(season.greeting);card.flavor:SetText(season.flavor)
+ if season.painting then card.panorama:SetTexture(Kit.MEDIA..season.painting);card.panorama:Show() else card.panorama:Hide() end
  card:ClearAllPoints();card:SetPoint('TOPLEFT',parent,'TOPLEFT',0,0);card:SetSize(width,CARD_HEIGHT)
  V.Cover(card.panorama,width,CARD_HEIGHT,4,0.58)
  local textRight=width-12
  -- The garland hangs from the card's top edge when there is room beside the text.
  local garland=math.min(300,width-440)
  if garland>=160 then
-  card.garland:SetSize(garland,math.floor(garland/ART.garland[3]+0.5));card.garland:Show()
+  card.garland:SetSize(garland,math.floor(garland/aspect('garland')+0.5));card.garland:Show()
   textRight=width-garland-16
  else card.garland:Hide() end
  card.greeting:SetWidth(math.max(1,textRight-128));card.flavor:SetWidth(math.max(1,textRight-128))

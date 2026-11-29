@@ -1,7 +1,7 @@
 local F=CreateFrame('Frame')
-KWC={version='2.0.6',listeners={}};local K=KWC
+KWC={version='2.0.8',listeners={}};local K=KWC
 -- Stable release build identifier.
-K.build='2.0.6'
+K.build='2.0.8'
 -- Contract offered to officer companions, independent of the release version. Raise it
 -- only when an interface listed in tests/integration_contract.lua changes incompatibly.
 K.integrationVersion=1
@@ -280,9 +280,14 @@ function K.GuildDebug()
 end
 function K.Init()
  local fresh=KWCDB==nil
+ -- A new install has no settings yet. KWCDB itself may already exist, because
+ -- Raid Tools creates it while files load.
+ local newInstall=KWCDB==nil or KWCDB.settings==nil
  KWCDB=KWCDB or {};local d=KWCDB
  for _,key in ipairs({'history','roster','ops','bounties','pvp','settings','recruiter','responses','scoutReports','afterAction'}) do d[key]=d[key] or {} end
  if fresh then d.settings.tutorialFresh=true end
+ -- Location sharing defaults to on for new installs, once it has been disclosed.
+ if newInstall then d.settings.tacticalMap=d.settings.tacticalMap or {newInstall=true} end
  -- Default to enabled only when no explicit preference exists.
  if d.settings.autoScout==nil then d.settings.autoScout=true end
  if d.settings.autoGuildSync==nil then d.settings.autoGuildSync=true end

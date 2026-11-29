@@ -135,6 +135,31 @@ local function deaths(values)
  return {total=total,bg=bg,nonBG=total and bg and total-bg or nil,pvp=values[PVP_DEATHS],instance=values[321]}
 end
 function R.DeathStatistics() return deaths(scan(deathIDs)) end
+-- Exactly what the game returns for the death statistics, for checking what a
+-- character who has never died is shown. Reads only; changes nothing.
+function R.DeathStatisticsReport()
+ local order={TOTAL_DEATHS,PVP_DEATHS,321}
+ for _,id in ipairs(BG_DEATHS) do order[#order+1]=id end
+ local found={}
+ if type(GetStatistic)=='function' and type(GetStatisticsCategoryList)=='function' and type(GetCategoryNumAchievements)=='function' then
+  local ok,categories=pcall(GetStatisticsCategoryList)
+  for _,category in pairs(ok and type(categories)=='table' and categories or {}) do
+   local readable,size=pcall(GetCategoryNumAchievements,category)
+   if readable and type(size)=='number' and not (issecretvalue and issecretvalue(size)) then
+    for i=1,math.min(size,1000) do
+     local id,raw=statistic(category,i)
+     if id and deathIDs[id] then found[id]=type(raw)=='string' and ('"'..K.Clean(raw,40)..'"') or tostring(raw) end
+    end
+   end
+  end
+ end
+ local out={'KWC '..tostring(K.version)..' death statistics, as the game returns them'}
+ for _,id in ipairs(order) do
+  local count_=count(found[id] and found[id]:match('^"(.*)"$') or nil)
+  out[#out+1]=('statistic %d: %s%s'):format(id,found[id] or 'not found',count_~=nil and (' = '..count_) or '')
+ end
+ return table.concat(out,'\n')
+end
 function R.BattlegroundDeaths() return R.DeathStatistics().bg end
 function R.LifetimeDeathsExcludingBG() return R.DeathStatistics().nonBG end
 function R.PvPDeaths() return R.DeathStatistics().pvp end

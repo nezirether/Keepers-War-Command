@@ -1,13 +1,13 @@
-# Installing Keepers War Command 2.0.6
+# Installing Keepers War Command 2.0.8
 
 Requires World of Warcraft: Forever 1.60.1 (Interface 16001). Shared guild features require guild membership and compatible guildmates. Required libraries are included. Overlord and War Effort Scout are optional.
 
 1. Exit the game. If updating, back up the existing `KeepersWarCommand` folder and your WoW SavedVariables files.
 2. Delete the old `KeepersWarCommand` folder and put the one from the ZIP in its place. The final path is `Interface/AddOns/KeepersWarCommand/KeepersWarCommand.toc`. Keep your SavedVariables.
 3. Start Forever and enable the add-on in the AddOns list. Type `/kt`.
-4. Addon Checker should show version 2.0.6.
+4. Addon Checker should show version 2.0.8.
 
-Map sharing is off until you enable it under Settings, Tactical Map. `/kwcmap debug` opens a report you can copy if guildmates do not appear.
+Location sharing is on by default: new installs are told before anything is sent, and players who never chose are asked. Switch it off under Settings, Tactical Map. `/kwcmap debug` opens a report you can copy if guildmates do not appear.
 
 To roll back, exit the game, save a copy of the current data, and restore the previous add-on folder with its matching SavedVariables backup.
 

@@ -123,6 +123,8 @@ function page.Records()
   out[#out+1]={kind=kind,at=at,text=text,zone=zone,open=open,order=#out,count=count or 1}
  end
  local function pvp() W.Show('pvp') end
+ -- A named enemy opens their dossier; otherwise the activity page.
+ local function dossier(enemy) if not enemy then return pvp end;return function() W.Show('pvp',{enemy=enemy}) end end
  for _,r in ipairs(KWCDB.worldPvPKills or {}) do
   local count=tonumber(r.count or 1)
   -- A count of zero is a killing blow that earned no honor.
@@ -132,7 +134,7 @@ function page.Records()
    if count>1 then text=text..'  x'..count end
    local zone=known(r.zone)
    -- Unnamed kills cannot be told apart, so they are never merged.
-   add('kill',Kit.StampEpoch(r.at),text,zone,pvp,victim and (r.killer..'|'..victim..'|'..tostring(zone)..'|'..count),0,count)
+   add('kill',Kit.StampEpoch(r.at),text,zone,dossier(count==1 and victim or nil),victim and (r.killer..'|'..victim..'|'..tostring(zone)..'|'..count),0,count)
   end
  end
  for _,r in ipairs(KWCDB.worldPvPDeaths or {}) do
@@ -146,7 +148,7 @@ function page.Records()
    elseif suspected then text=text..' (suspected: '..suspected..')'
    elseif said:find('^Un') then text=text..' (attacker unidentified)'
    elseif named(said) then text=text..' (reported: '..said..')' end
-   add('death',r.epoch or Kit.StampEpoch(r.at),text,known(r.zone),pvp,r.victim,10)
+   add('death',r.epoch or Kit.StampEpoch(r.at),text,known(r.zone),dossier(confirmed),r.victim,10)
   end
  end
  for _,e in ipairs(KWCDB.ops or {}) do
@@ -356,15 +358,44 @@ local function spoilsItems()
  return items
 end
 
+-- Watched enemies with their latest guild report, most recent first.
+function page.Watched()
+ local out={}
+ local P_=K.PersonalPvP
+ if not P_ or not P_.Watchlist then return out end
+ local known_={}
+ for _,e in ipairs(P_.IntelligenceDossiers('',KWCDB,Kit.StampEpoch)) do known_[e.key]=e end
+ local list={}
+ for _,watched in ipairs(P_.Watchlist()) do list[#list+1]={name=watched.name,seen=known_[watched.key]} end
+ table.sort(list,function(a,b) local x,y=a.seen and a.seen.latest or 0,b.seen and b.seen.latest or 0;if x~=y then return x>y end;return a.name<b.name end)
+ for _,e in ipairs(list) do
+  local s=e.seen and e.seen.latest and e.seen.latest>0 and e.seen
+  local name=K.Clean(e.name,48)
+  out[#out+1]={text=name,meta=s and (K.Clean(s.zone or '?',30)..' '..Kit.Age(s.latest)) or 'No recent report',tone=s and 'warn' or 'faint',
+   open=function() W.Show('pvp',{enemy=name}) end}
+ end
+ return out
+end
+-- Online guildmates from the roster, and how many are on the Tactical Map.
+function page.Online()
+ local online=0
+ for i=1,(GetNumGuildMembers and GetNumGuildMembers() or 0) do
+  local _,_,_,_,_,_,_,_,here=GetGuildRosterInfo(i)
+  if here==true or here==1 then online=online+1 end
+ end
+ local mapped=K.TacticalMap and #K.TacticalMap.Snapshot() or 0
+ return online,mapped
+end
 function page.Build(self,host)
  local scroll,c=Kit.Scroll(host);scroll:SetAllPoints(host)
  self.content=c;self.scroll=scroll;self.host=host
  local defs={
-  {'cta','Calls to Arms','cta','iconSword'},
-  {'bounty','Open bounties','bounties','iconScroll'},
-  {'pvp','K : D reports','pvp','iconSkull'},
-  {'lfg','Guild groups','lfg','iconGroup'},
-  {'raid','Upcoming raids','raids','iconCalendar'},
+  {'cta','Calls to Arms','cta','navCta'},
+  {'bounty','Open bounties','bounties','navBounty'},
+  {'pvp','K : D reports','pvp','navPvP'},
+  {'lfg','Guild groups','lfg','navOperations'},
+  {'raid','Upcoming raids','raids','navRaid'},
+  {'online','Guildmates online','lfg','navRecords'},
  }
  for i,d in ipairs(defs) do
   local t=S.Stat(c,d[2],d[4]);t:SetHeight(78);t.page=d[3]
@@ -399,6 +430,7 @@ function page.Build(self,host)
   else page.sos.text:SetText(page.sosNarrow and 'Need backup' or 'Request Backup') end
  end
  cards.bounty=miniCard(c,'Bounty Board',4,'No open bounties','Enemy sightings and claims appear here.','bounties','The board')
+ cards.watch=miniCard(c,'Watched enemies',3,'No watched enemies','Watch an enemy from World PvP to see where they were last reported.','pvp','World PvP')
  cards.hot=hotCard(c);page.hot=cards.hot
  cards.activity=activityCard(c);page.activity=cards.activity
  cards.lfg=miniCard(c,'Groups forming',4,'No groups forming','Start a guild group and invite interested members.','lfg','Find a group')
@@ -438,7 +470,7 @@ function page.Layout(self)
  local gap=10
  local top=K.WinterVeil and K.WinterVeil.Dashboard(c,w) or 0
  self.seasonHeight=top
- local cols=w>=540 and 5 or 3
+ local cols=w>=660 and 6 or 3
  local tileHeight=62
  for i,tile in ipairs(tiles) do
   local slot=i-1
@@ -475,6 +507,9 @@ function page.Layout(self)
   y=y+h+gap
  end
  pair(cards.cta,cards.bounty)
+ local watchHeight=48+math.max(2,cards.watch.lineCount or #cards.watch.lines)*28
+ put(cards.watch,0,y,w,watchHeight,true)
+ y=y+watchHeight+gap
  local hot=cards.hot
  put(hot,0,y,w,hot:Height(),true)
  for _,row in ipairs(hot.rows) do row:SetWidth(w-28);row:FitColumns() end
@@ -540,15 +575,20 @@ function page.Update(self)
  items={}
  local rows=K.GuildLFG and K.GuildLFG.Browse and K.GuildLFG.Browse({}) or {}
  for _,r in ipairs(rows) do
-  items[#items+1]={text=r.activity..': '..r.name,meta='needs '..tostring(r.needed),tone='info',open=function() W.Show('lfg') end}
+  local id=r.id
+  items[#items+1]={text=r.activity..': '..r.name,meta='needs '..tostring(r.needed),tone='info',open=function() W.Show('lfg',{select=id}) end}
  end
  cards.lfg:Fill(items)
  items={}
  for _,e in ipairs(raids) do
-  if not e.cancelled then items[#items+1]={text=K.Clean(e.title,40),meta=K.Clean(e.when,22),tone='accent',open=function() W.Show('raids') end} end
+  local id=e.id
+  if not e.cancelled then items[#items+1]={text=K.Clean(e.title,40),meta=K.Clean(e.when,22),tone='accent',open=function() W.Show('raids',{select=id}) end} end
  end
  cards.raid:Fill(items)
  cards.spoils:Fill(spoilsItems())
+ cards.watch:Fill(page.Watched())
+ local online,mapped=page.Online()
+ tiles.online:Set(online,mapped>0 and (mapped..' on your map') or 'from the guild roster','good')
  -- The season can begin or end while the Dashboard stays open.
  if K.WinterVeil and K.WinterVeil.Active()~=((self.seasonHeight or 0)>0) then
   self.countsChanged=true;if K.WarRoom2.UpdateHeaderArtwork then K.WarRoom2.UpdateHeaderArtwork() end

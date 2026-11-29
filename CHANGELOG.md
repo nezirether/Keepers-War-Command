@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.8 (2026-11-28)
+
+- Guildmates using GuildMap, OpenMap, GuildMapLite, GuildMate's location or Guild Map can see War Command users who share, after a new disclosure.
+- Seasonal calendar: Winter Veil ends December 31; New Year season January 1-14 shows once its artwork exists.
+- Dashboard watched enemies, online count and contextual navigation; painted navigation emblems; online status in sign-ups and groups.
+
+## 2.0.7 (not released separately; included in 2.0.8)
+
+- Tactical Map location sharing defaults to on: disclosed on new installs, asked of existing players who never chose, explicit choices preserved.
+- OpenMap support (receive only, and correct marker placement on its continuous map).
+- Tactical Map settings and marker readability; enemy search and watchlist navigation; `/kt deathstats`.
+- Position reception no longer walks the guild roster.
+- See the [release notes](CURSEFORGE_CHANGELOG.md).
+
 ## 2.0.6 (2026-11-28)
 
 - Tactical Map: guildmates on the world map and minimap, opt-in location sharing, built-in receiving from supported guild map add-ons.
