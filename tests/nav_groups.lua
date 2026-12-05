@@ -5,6 +5,7 @@ w:AddMember({name='Grom Warcry',rank=1,guid='Player-1-0000000B'})
 local c=w:Client('Grom Warcry')
 w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(6)
 local W=c.env.KWC.WarRoom2
+c.env.KWC.V3.Shell.SetEnabled(false) -- covers 2.0 routing; the 3.0 routes are tested in tests/v3_*.lua
 -- Stand-in for the officer companion's page, registered the way it registers.
 local officer=true
 W.Register({id='officer-command',title='War Council',group='guild',CanShow=function() return officer end,Build=function() end})
