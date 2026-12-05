@@ -46,3 +46,17 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Exact QA** — Claude approved PR #13 head `fabf7e500b3091533f7c6ace9836d7f907400d7c`; real Lua 5.1.5 and LuaJIT 2.1 both passed the then-current 50-suite gate.
 - **Follow-up changes** — Added `guild_sync_audit`, `guild_sync_security`, `components`, `dev20_ui`, `dev37_ui`, and `battle_res`; the gate now contains 56 suites. Reset test arguments inside the per-runtime loop to prevent duplicate `--public-only` arguments. The earlier handoff claim that the PR diff changed the audit and visual spec was inaccurate; those changes are not in PR #13.
 - **Next action** — Request exact-head Claude QA for the updated PR #13 before merging into `kwc3/integration`.
+
+## 2026-12-05 — E2 root schema migration (Codex)
+
+- **Scope and base** — E2 on `kwc3/e2-schema-migration`, originally based on `kwc3/integration` at `9e7545229c0e3f28d457cc95141fa0468d0bcd39`. E0 PR #13's lint fix and expanded gate are included in the rebased candidate.
+- **Changes** — Added `KWCDB.schemaVersion=1` with ordered migration registry, migration ledger, compact pre-step metadata backups, idempotent upgrade behavior and a fail-closed read-only mode for malformed or newer schemas. Added the schema module after Core in the TOC and gated Core guild rebinding/event listeners while the root is unsupported. Existing 2.0.8 records and guild partition behavior are preserved; no data is deleted or merged. Added `tests/schema_migration.lua` and registered it in the current baseline gate.
+- **Validation** — Built Lua 5.1.5/luac in `/tmp`. Syntax checks and `bash -n tests/run_all.sh` pass. `schema_migration.lua` passes 9 assertions; `kwc_load.lua` passes 43; `identity_rename.lua` passes 27; `git diff --check` passes. The full baseline gate runs all current selected suites but exits `GATE: FAIL` at the known E0 false positive: `KeepersWarCommand/UI/TacticalMap.lua SETGLOBAL SLASH_KWCTACTICALMAP1`; this will clear when PR #13 integrates. LuaJIT is unavailable.
+- **Migration/rollback evidence** — Synthetic legacy and partitioned fixtures remain intact; the future-schema fixture is unchanged and enters read-only mode. The compact metadata backup can restore the previous root marker while the 2.0.8 record layout remains readable. A sanitized real SavedVariables copy and actual in-game reload/rollback remain unavailable in this environment.
+- **Next action** — Exact-head independent QA on the rebased candidate, then integration only if approved. No main merge, package or release.
+
+## 2026-12-05 — PR #13 integration and E2 rebase (Codex)
+
+- **Integration** — Claude's exact-head GO covered #13 head `be229c0ddf76c1e19f0e1ddfdd6ddf72f952a63b`, with 56/56 suites passing on Lua 5.1 and LuaJIT. Merged PR #13 into `kwc3/integration` only as merge commit `285113b682b796cfdc2fcce9f3f2ab7bce18910c`; `main` was not changed.
+- **Rebase/conflicts** — Rebased E2 commit onto the updated integration branch. Resolved `tests/run_all.sh` by retaining the complete 56-suite gate and adding `tests/schema_migration.lua` after `tests/kwc_load.lua` (57 suites). Resolved `docs/HANDOFF.md` by retaining both E0 and E2 records and updating the E2 base/next-action details.
+- **Validation and next action** — Run the full 57-suite gate, Lua syntax/TOC checks, then request Claude exact-head QA. Keep #14 unmerged pending QA.

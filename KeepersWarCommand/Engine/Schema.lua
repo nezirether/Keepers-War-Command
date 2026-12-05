@@ -1,0 +1,60 @@
+-- Root KWCDB schema marker and forward-only, additive migration framework.
+-- Migrations never delete records or move guild/personal data; rollback clients
+-- continue reading the existing 2.0.8 fields.
+local K=KWC
+local Schema={CURRENT=1,migrations={}}
+K.Schema=Schema
+
+-- Version 0 represents every pre-E2 KWCDB root, including 2.0.8 SavedVariables.
+-- Version 1 only adds the migration ledger and preserves all existing fields.
+Schema.migrations[1]=function(db)
+ if type(db.migrations)~='table' then db.migrations={} end
+ db.migrations.rootSchema=1
+end
+
+local function copy(value,seen)
+ if type(value)~='table' then return value end
+ seen=seen or {};if seen[value] then return seen[value] end
+ local result={};seen[value]=result
+ for key,item in pairs(value) do result[copy(key,seen)]=copy(item,seen) end
+ return result
+end
+
+function Schema.Migrate(db)
+ if type(db)~='table' then return false,'database is not a table' end
+ local version=db.schemaVersion
+ if version==nil then version=0 end
+ if type(version)~='number' or version<0 or version%1~=0 then
+  return false,'invalid schema version',version
+ end
+ if version>Schema.CURRENT then return false,'newer schema requires a newer client',version end
+ for nextVersion=version+1,Schema.CURRENT do
+  local migrate=Schema.migrations[nextVersion]
+  if type(migrate)~='function' then return false,'missing migration '..nextVersion,version end
+  -- Keep a compact undo record for the root metadata this migration can touch.
+  -- This avoids duplicating large personal PvP history or guild partitions.
+  db.schemaBackups=db.schemaBackups or {}
+  if db.schemaBackups[tostring(nextVersion)]==nil then
+   db.schemaBackups[tostring(nextVersion)]={schemaVersion=db.schemaVersion,migrations=copy(db.migrations)}
+  end
+  local ok,err=pcall(migrate,db)
+  if not ok then return false,'migration '..nextVersion..' failed: '..tostring(err),version end
+  db.schemaVersion=nextVersion
+ end
+ return true,nil,db.schemaVersion
+end
+
+function Schema.Initialize()
+ local db=KWCDB
+ if db==nil then db={} end
+ if type(db)~='table' then
+  Schema.readOnly=true;Schema.reason='KWCDB is not a table';return false,Schema.reason
+ end
+ local ok,reason,version=Schema.Migrate(db)
+ if not ok then
+  Schema.readOnly=true;Schema.reason=reason;Schema.version=version
+  return false,reason
+ end
+ KWCDB=db;Schema.readOnly=false;Schema.reason=nil;Schema.version=version
+ return true,version
+end
