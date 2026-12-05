@@ -1,7 +1,7 @@
 local F=CreateFrame('Frame')
-KWC={version='2.0.8',listeners={}};local K=KWC
--- Stable release build identifier.
-K.build='2.0.8'
+KWC={version='3.0.0-dev.1',listeners={}};local K=KWC
+-- Development build identifier (internal; not a release).
+K.build='3.0.0-dev.1'
 -- Contract offered to officer companions, independent of the release version. Raise it
 -- only when an interface listed in tests/integration_contract.lua changes incompatibly.
 K.integrationVersion=1
