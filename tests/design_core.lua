@@ -47,6 +47,20 @@ H.Check('race art stays off until the icon probe',P.Resolve('Human','MAGE').race
 P.raceArt=true
 H.Check('race coords appear only when enabled',P.Resolve('Orc','MAGE').raceCoords~=nil)
 P.raceArt=false
+-- atlas race faces (client-provided, verified at runtime)
+H.Check('no atlas API -> no atlas face',P.Resolve('Orc','MAGE','male').raceAtlas==nil)
+c.env.C_Texture={GetAtlasInfo=function(n) if n=='raceicon128-orc-male' or n=='raceicon128-nightelf-female' or n=='raceicon128-undead-male' then return {width=128} end end}
+local ra=P.Resolve('Orc','ROGUE',2)
+H.Check('atlas face used when the client has it and sex is known',ra.raceAtlas=='raceicon128-orc-male' and ra.sexKnown==true)
+H.Check('night elf and undead atlas names',P.Resolve('Night Elf','MAGE','female').raceAtlas=='raceicon128-nightelf-female' and P.Resolve('Scourge','MAGE',2).raceAtlas=='raceicon128-undead-male')
+H.Check('missing atlas falls back (no coords while raceArt off)',P.Resolve('Orc','ROGUE','female').raceAtlas==nil and P.Resolve('Orc','ROGUE','female').raceCoords==nil)
+local un=P.Resolve('Orc','ROGUE',nil)
+H.Check('unknown sex uses configured face but reports sexKnown=false',un.raceAtlas=='raceicon128-orc-male' and un.sexKnown==false)
+P.unknownSexFace=nil
+H.Check('unknown sex face can be disabled',P.Resolve('Orc','ROGUE',nil).raceAtlas==nil)
+P.unknownSexFace='male'
+H.Check('unknown race never gets an atlas',P.Resolve('Draenei','MAGE','male').raceAtlas==nil)
+c.env.C_Texture=nil
 H.Check('describe text',P.Describe('Night Elf','ROGUE')=='Night Elf Rogue' and P.Describe('Orc',nil)=='Orc' and P.Describe(nil,'MAGE')=='Mage' and P.Describe(nil,nil)=='Unknown')
 
 -- branding

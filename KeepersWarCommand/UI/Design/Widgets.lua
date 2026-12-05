@@ -176,11 +176,14 @@ function W.Portrait(parent,sizeKey)
  f.badge.bg=fill(f.badge,'row','BACKGROUND');f.badge.bg:SetAllPoints(f.badge)
  f.badge.icon=f.badge:CreateTexture(nil,'ARTWORK');f.badge.icon:SetAllPoints(f.badge)
  f.badge.letter=text(f.badge,math.max(8,math.floor(bp*0.62)),'ink','body');f.badge.letter:SetPoint('CENTER')
- function f:Set(race,class)
-  local r=D.Portrait.Resolve(race,class)
+ function f:Set(race,class,sex)
+  local r=D.Portrait.Resolve(race,class,sex)
   self.state={race=r.race,class=r.class,abbr=r.raceAbbr,classAbbr=r.classAbbr,complete=r.complete,
-   raceArt=r.raceCoords~=nil,classArt=r.classCoords~=nil,classColor=r.classColor,describe=D.Portrait.Describe(race,class)}
-  if r.raceCoords then
+   raceAtlas=r.raceAtlas,sexKnown=r.sexKnown,raceArt=(r.raceCoords~=nil or r.raceAtlas~=nil),classArt=r.classCoords~=nil,classColor=r.classColor,describe=D.Portrait.Describe(race,class)}
+  if r.raceAtlas then
+   self.race:SetAtlas(r.raceAtlas);self.race:SetTexCoord(0,1,0,1)
+   self.race:Show();self.abbr:Hide()
+  elseif r.raceCoords then
    self.race:SetTexture(D.Portrait.raceTexture);self.race:SetTexCoord(r.raceCoords[1],r.raceCoords[2],r.raceCoords[3],r.raceCoords[4])
    self.race:Show();self.abbr:Hide()
   else
@@ -239,7 +242,7 @@ function W.LeaderRow(parent,width)
   self:SetHeight(top1 and D.size.rowHeightTop or D.size.rowHeight)
   self.mark:SetText('#'..tostring(position or '?'))
   local c=style.accent;if self.mark.SetTextColor then self.mark:SetTextColor(c[1],c[2],c[3],1) end
-  self.portrait:Set(entry.race,entry.class)
+  self.portrait:Set(entry.race,entry.class,entry.sex)
   self.name:SetText(entry.name or 'Unknown')
   self.rank:Set(entry.rank,entry.faction,entry.race)
   self.value:SetText(D.Number(entry.value))
@@ -278,7 +281,7 @@ function W.PlayerDetail(parent,width,handlers)
    self.name:SetText('');self.who:SetText('');return
   end
   self.empty:Hide();self.post:Show()
-  self.portrait:Set(entry.race,entry.class)
+  self.portrait:Set(entry.race,entry.class,entry.sex)
   self.name:SetText(entry.name or 'Unknown')
   local level=tonumber(entry.level)
   self.who:SetText(D.Portrait.Describe(entry.race,entry.class)..(level and (' · '..level) or ''))
@@ -317,7 +320,7 @@ function W.BountyPoster(parent)
   self.frameArt.kwcKey=key
   if path then self.frameArt:SetTexture(path);self.frameArt.kwcPath=path;self.frameArt.kwcFlat=nil
   else paintTex(self.frameArt,D.Tier(tier).edge);self.frameArt.kwcPath=nil;self.frameArt.kwcFlat=tier end
-  self.portrait:Set(b.race,b.class)
+  self.portrait:Set(b.race,b.class,b.sex)
   self.name:SetText(b.target or 'Unknown')
   local level=tonumber(b.level)
   self.who:SetText(D.Portrait.Describe(b.race,b.class)..(level and (' · '..level) or ''))
@@ -342,7 +345,7 @@ function W.BountyListRow(parent,width)
  f.stamp=text(f,D.type.kicker,'success','narrow');f.stamp:SetPoint('RIGHT',f,'RIGHT',-12,0)
  function f:Set(b,selected)
   b=b or {}
-  self.portrait:Set(b.race,b.class)
+  self.portrait:Set(b.race,b.class,b.sex)
   self.name:SetText(b.target or 'Unknown')
   local level=tonumber(b.level)
   local where=D.Portrait.Describe(b.race,b.class)..(level and (' · '..level) or '')

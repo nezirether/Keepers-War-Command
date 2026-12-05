@@ -7,10 +7,17 @@ D.Portrait=P
 
 P.classTexture='Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes'
 P.raceTexture='Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Races'
--- Class icons are long-standing in the client; race icons are not yet confirmed
--- in WoW Forever, so they stay off until the E1b icon probe flips this flag.
+-- Class icons are long-standing in the client. Round race faces come from the
+-- client's own atlas (checked at runtime, so a missing atlas just falls back).
+-- The legacy sheet is only used when raceArt is switched on by the icon probe.
 P.classArt=true
 P.raceArt=false
+P.raceAtlas=true
+-- Race faces are per-sex. KWC does not store sex yet (E8d), so an unknown sex
+-- shows the male face and reports state.sexKnown=false; set nil to show the
+-- letter fallback instead.
+P.unknownSexFace='male'
+local atlasRace={NightElf='nightelf'}
 
 -- key -> {label, abbr, faction, coords (male atlas cell)}
 P.races={
@@ -54,8 +61,29 @@ function P.ClassKey(class)
  for key,info in pairs(P.classes) do if info.label:upper()==s then return key end end
 end
 
+-- 2/'male'/'m' -> 'male', 3/'female'/'f' -> 'female'; anything else -> nil.
+function P.SexKey(sex)
+ local s=tostring(sex or ''):lower()
+ if s=='2' or s=='male' or s=='m' then return 'male' end
+ if s=='3' or s=='female' or s=='f' then return 'female' end
+end
+
+local function atlasExists(name)
+ local api=_G.C_Texture
+ if not (api and api.GetAtlasInfo) then return false end
+ local ok,info=pcall(api.GetAtlasInfo,name)
+ return ok and info~=nil and info~=false
+end
+
+-- Atlas name for a race face, or nil when the client does not ship it.
+function P.RaceAtlas(raceKey,sexKey)
+ if not (P.raceAtlas and raceKey and sexKey) then return nil end
+ local name='raceicon128-'..(atlasRace[raceKey] or raceKey:lower())..'-'..sexKey
+ if atlasExists(name) then return name end
+end
+
 -- Returns a plain table; fields are nil when the input is unknown.
-function P.Resolve(race,class)
+function P.Resolve(race,class,sex)
  local rk,ck=P.RaceKey(race),P.ClassKey(class)
  local r,c=rk and P.races[rk],ck and P.classes[ck]
  local out={race=rk,class=ck,
@@ -66,7 +94,10 @@ function P.Resolve(race,class)
  -- Prefer the client's own class atlas table when present.
  local tc=ck and _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[ck]
  out.classCoords=P.classArt and ck and (tc and {tc[1],tc[2],tc[3],tc[4]} or c.coords) or nil
- out.raceCoords=P.raceArt and r and r.coords or nil
+ local sk=P.SexKey(sex)
+ out.sexKnown=sk~=nil
+ out.raceAtlas=rk and P.RaceAtlas(rk,sk or P.SexKey(P.unknownSexFace)) or nil
+ out.raceCoords=(not out.raceAtlas) and P.raceArt and r and r.coords or nil
  return out
 end
 

@@ -29,6 +29,12 @@ p:Set(nil,nil)
 H.Check('unknown portrait shows ? and no guessed class',p.state.race==nil and p.state.abbr=='?' and p.state.class==nil and p.state.complete==false)
 D.Portrait.raceArt=true;p:Set('Troll','MAGE')
 H.Check('race art path used when enabled',p.state.raceArt==true and p.race.shown~=false);D.Portrait.raceArt=false
+c.env.C_Texture={GetAtlasInfo=function(n) if n=='raceicon128-orc-female' then return {} end end}
+p:Set('Orc','WARRIOR','female')
+H.Check('portrait uses client race atlas, hides letters',p.state.raceAtlas=='raceicon128-orc-female' and p.state.sexKnown==true and p.race.atlas=='raceicon128-orc-female' and p.abbr.shown==false)
+p:Set('Troll','MAGE','female')
+H.Check('missing atlas falls back to letters',p.state.raceAtlas==nil and p.state.raceArt==false and p.abbr.shown~=false)
+c.env.C_Texture=nil
 local sizes={}
 for _,k in ipairs({'s','m','l'}) do sizes[k]=W.Portrait(root,k):GetWidth() end
 H.Check('portrait sizes 20/34/56',sizes.s==20 and sizes.m==34 and sizes.l==56)
