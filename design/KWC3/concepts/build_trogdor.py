@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Trogdor-pack concepts built from the REAL 2.0.8 textures in KeepersWarCommand/Media (converted to PNG at build time).
+Layout/hierarchy are KWC 3.0 concepts; the art is the shipped Trogdor art. Not in-game screenshots."""
+import os,glob,sys
+from PIL import Image
+sys.argv=[sys.argv[0]]
+from build_concepts import CSS,rc
+HERE=os.path.dirname(os.path.abspath(__file__));ASSETS=os.path.join(HERE,'trogdor-assets')
+SRC=os.path.join(HERE,'..','..','..','KeepersWarCommand','Media','WarRoomClassic')
+os.makedirs(ASSETS,exist_ok=True)
+for f in glob.glob(SRC+'/*.tga')+glob.glob(SRC+'/WorldPvP/*.tga'):
+    Image.open(f).convert('RGBA').save(os.path.join(ASSETS,os.path.basename(f)[:-4]+'.png'))
+A=lambda n:'trogdor-assets/'+n+'.png'
+T=CSS+"""
+.win{background:#070707}.win:before,.win:after{display:none}
+.corner{position:absolute;width:56px;height:56px;z-index:7;background-size:100%% 100%%}
+.plate{height:64px;padding:0 74px;border:0;background:none;border-image:url(%s) 0 140 0 140 fill/0 70px 0 70px stretch;box-shadow:none}
+.plate .pc{display:none}.plate .x{display:none}
+.plate.bnt{border-image-source:url(%s)}
+.nav.on{background:url(%s) 0 0/100%% 100%% no-repeat;border:0;padding:9px 10px}
+.nav i{border:0;background:center/contain no-repeat;width:20px;height:20px;border-radius:0}
+.tier{border:0;background:var(--rowimg) 0 0/100%% 100%% no-repeat;height:54px}.tier:after{display:none}.tier.t1{height:62px}
+.row.sel{background:url(%s) 0 0/100%% 100%% no-repeat}
+.wood{background:url(%s) 0 0/100%% 100%%;border:0;height:30px;color:#2a1a08}
+.pill.on{background:url(%s) 0 0/100%% 100%% no-repeat;border:0;padding:5px 14px;color:#fff}
+.btn{background:url(%s) 0 0/100%% 100%% no-repeat;border:0;padding:8px 18px}
+.btn.sec{background:url(%s) 0 0/100%% 100%% no-repeat;color:var(--parch)}
+.tag{font-size:9px;color:var(--c);letter-spacing:.06em}
+.pf{position:relative;width:104px;height:104px;margin:0 auto}.pf img{position:absolute;inset:0;width:100%%;height:100%%}.pf .rc{position:absolute;left:24px;top:30px}
+.crest.tab{background:url(%s) center/62%% no-repeat,var(--bc,#8a1d18)}.crest.tab:after{content:none}
+""" % (A('Header_Leaderboards'),A('Header_Bounty'),A('ClassicNavActive'),A('RowSelected'),A('ClassicTableHeader'),A('Tab_Selected'),A('ConceptPrimaryNormal'),A('ConceptSecondaryNormal'),A('Crest_SmallMark'))
+ICON={'Dashboard':'Nav_Dashboard','Leaderboards':'Nav_Leaderboards','World PvP':'Nav_Operations','Bounty Board':'Nav_Bounty','Calls to Arms':'Nav_CTA','Guild Records':'Nav_Services','Guild Hall':'Nav_Services','Raids':'Nav_Raid','Tactical Map':'Nav_Sync','Alerts':'Nav_Alerts','Settings':'Nav_Settings'}
+NAV=[('War Room',['Dashboard','Leaderboards','World PvP','Bounty Board','Calls to Arms','Guild Records']),('Guild Support',['Guild Hall','Raids','Tactical Map']),('Advanced',['Alerts','Settings'])]
+def nav(active):
+    h=''
+    for g,items in NAV:
+        h+=f'<div class="grp">{g.upper()}</div>'
+        for n in items:
+            b='<em>21</em>' if n=='Bounty Board' else ''
+            h+=f'<div class="nav {"on" if n==active else ""}"><i style="background-image:url({A(ICON[n])})"></i>{n}{b}</div>'
+    return h
+def shell(sid,active,title,sub,body,plate_cls=''):
+    corners=''.join(f'<i class="corner" style="{p};background-image:url({A("ConceptCorner"+k)})"></i>' for k,p in [('TL','left:-6px;top:-6px'),('TR','right:-6px;top:-6px'),('BL','left:-6px;bottom:-6px'),('BR','right:-6px;bottom:-6px')])
+    return f'''<section class="screen" id="{sid}"><div class="win" style="overflow:visible">{corners}<div class="left"><div class="brand"><div class="crest tab" style="--bc:#7a1d12"></div><div><small>Keepers of Trogdor</small><b>War Room</b></div></div>{nav(active)}<div class="help">/kt help</div></div><div class="right"><div class="plate {plate_cls}"><div><h1>{title}</h1><p>{sub}</p></div></div>{body}</div></div><div class="wm">CONCEPT · TROGDOR ART PACK = REAL 2.0.8 TEXTURES · NOT AN IN-GAME SCREENSHOT</div></section>'''
+W=('W','#C79C6E');M=('M','#69CCF0');D=('D','#FF7D0A');SH=('S','#0070DE');R=('R','#FFF569');WL=('Wl','#9482C9')
+rows=[(1,'Gorehowl',(14,'High Warlord'),'12,480','Or',W,'Legendary','#ffc83d'),(2,'Frostwyrm',(13,'Warlord'),'9,114','Tr',M,'Epic','#b07cff'),(3,'Thornclaw',(12,'General'),'8,702','Ta',D,'Epic','#b07cff'),(4,'Lightbrand',(10,'Champion'),'2,310','Ta',SH,'Elite','#6fb4ff'),(5,'Deathmark',(9,'Centurion'),'2,044','Or',WL,'Elite','#6fb4ff'),(6,'Shadowstep',(5,'First Sergeant'),'1,320','Ud',R,'Standard','#b3a58a'),(7,'Stormcall',(3,'Sergeant'),'1,102','Or',SH,'Standard','#b3a58a'),(8,'Hexweaver',(0,'Unranked'),'998','Ud',WL,'Standard','#b3a58a')]
+def lrow(r,n,rk,v,race,cl,tier,c):
+    h=62 if r==1 else 54 if r<6 else 46
+    emb=f'<img src="{A("Emblem_"+tier)}" style="width:34px;height:34px">' if r<6 else f'<b style="width:34px;color:var(--t2);text-align:center">#{r}</b>'
+    return f'<div class="tier" style="--rowimg:url({A("Row_"+tier)});height:{h}px"><div>{emb}{rc(race,cl[0],cl[1],"m")}<div><span class="ser" style="font-size:{16 if r==1 else 13}px">{n}</span><small class="tag" style="--c:{c}"><span class="rk">{rk[0]}</span>{rk[1]}</small></div><span class="num ser" style="font-size:{23 if r==1 else 17}px">{v}</span></div></div>'
+lb=''.join(lrow(*r) for r in rows)
+S=[]
+S.append(shell('s01','Leaderboards','Leaderboards','Honorable kills by guildmate — world PvP first.',f'''
+<div style="display:flex;gap:8px;align-items:center"><span class="pill on">⚔ World PvP</span><span class="pill">Battlegrounds</span><span class="pill">Lifetime HKs</span><span class="pill" style="margin-left:auto">🔍 Find a guildmate</span><span class="pill">Show my rank</span><span class="btn">Refresh my stats</span></div>
+<div style="display:flex;gap:10px;flex:1;min-height:0"><div style="flex:1.75;display:flex;flex-direction:column"><div class="wood">WORLD PVP HONORABLE KILLS · BGs EXCLUDED<span class="r">1–8 / 111</span><span class="nv">‹</span><span class="nv">›</span></div><div class="list" style="flex:1;overflow:hidden">{lb}</div></div>
+<div class="card" style="flex:1"><h3>GOREHOWL</h3><div style="display:flex;gap:12px;align-items:center"><div class="pf"><img src="{A('Bounty_Legendary')}">{rc('Or','W','#C79C6E','l')}</div><div><div class="ser" style="font-size:15px">Orc Warrior · 60</div><div class="sub"><span class="rk">14</span>High Warlord · #1 of 111</div></div></div>
+<div class="grid" style="grid-template-columns:repeat(3,1fr);margin:8px 0;gap:6px;text-align:center"><div><div class="stat" style="font-size:16px">12,480</div><div class="sub">WORLD HK</div></div><div><div class="stat" style="font-size:16px">+210</div><div class="sub">THIS WEEK</div></div><div><div class="stat" style="font-size:16px">#1</div><div class="sub">OF 111</div></div></div>
+<div class="bar"><i style="width:92%"></i></div><div class="sub" style="margin:3px 0 8px">520 HK to next title</div><div class="tl"><div><b>2m</b> killed Jainax</div><div><b>3h</b> fell to Arthasx</div></div><div style="margin-top:6px"><span class="btn">Post bounty</span> <span class="btn sec">Watch</span></div></div></div>
+'''))
+def poster(n,cls,z,g,r,tier,race,cl,col,stamp='ACTIVE',k='',sel=False):
+    o='outline:2px solid var(--gold);outline-offset:3px;' if sel else ''
+    ic=rc(race,cl,col,"l").replace("<span class=",'<span style="left:15px;top:20px" class=',1)
+    fr=A("Bounty_"+tier)
+    return (f'<div class="poster" style="--r:{r}deg;{o}height:196px"><i class="pin"></i><div class="w">WANTED</div>'
+            f'<div class="pf" style="width:78px;height:78px;margin-top:-4px"><img src="{fr}">{ic}</div>'
+            f'<div class="nm">{n}</div><div class="sm">{cls}</div><div class="sm">{z}</div><div class="rw">{g}</div><span class="st {k}">{stamp}</span></div>')
+P=''.join([poster('Arthasx','Human Warrior · 60 · R9','Hillsbrad · 4m','500g',-2,'Legendary','Hu','W','#C79C6E',sel=True),poster('Sylwind','Night Elf Rogue · 58','Arathi · 1h','250g',1.5,'Epic','NE','R','#FFF569'),poster('Jainax','Human Mage · 60','STV · 3h','120g',-1,'Epic','Hu','M','#69CCF0','CLAIMED','cl'),poster('Brakka','Dwarf Hunter · 57','Arathi · 5h','90g',1,'Standard','Dw','H','#ABD473'),poster('Mordain','Dwarf Priest · 60','Barrens · 1d','60g',-1.5,'Standard','Dw','P','#FFFFFF'),poster('Momo','Night Elf Druid · 60','Badlands · 13m','—',2,'Standard','NE','D','#FF7D0A')])
+S.append(shell('s02','Bounty Board','Bounty Board','Mark enemies, report sightings, claim the kill.',plate_cls='bnt',body=f'''
+<div style="display:flex;gap:8px;align-items:center"><span class="pill">🔍 Search targets or zones</span><span class="pill on">Active</span><span class="pill">Closed</span><span class="pill">All</span><span class="pill on" style="margin-left:12px">▦ Board</span><span class="pill">☰ List</span><span class="btn" style="margin-left:auto">New bounty</span></div>
+<div style="display:flex;gap:12px;flex:1;min-height:0"><div style="flex:1.45;display:flex;flex-direction:column"><div class="wood">ACTIVE BOUNTIES · SORT: REWARD ▾<span class="r">1–6 / 21</span><span class="nv">‹</span><span class="nv">›</span></div><div style="display:grid;grid-template-columns:repeat(3,142px);gap:14px 12px;padding:10px 8px;background:var(--panel);border:1px solid #3a2c1a;flex:1;align-content:start;justify-content:center;overflow:hidden">{P}</div></div>
+<div class="card" style="flex:1"><h3>ARTHASX — WANTED</h3><div class="sub" style="margin-bottom:6px">Posted by Vol · "camps our flight path"</div><div class="tl"><div><b>4m</b> Seen @ Hillsbrad (Vol)</div><div><b>1h</b> Seen @ Arathi (Gromma)</div></div>
+<div style="margin:6px 0"><b class="ser">Pot: 500g · 4 guildmates</b> <span class="pill">honor system</span></div><div class="tl" style="margin-bottom:6px"><div><b>250g</b> Vol (poster)</div><div><b>150g</b> Thrall</div><div><b>70g</b> Gromma</div><div><b>30g</b> You</div></div><div class="sub">Pledged → Claimed → Confirmed → Paid → Received</div>
+<div style="margin-top:8px"><span class="btn">Report sighting</span> <span class="btn sec">Add to the pot</span></div><div class="sub" style="margin-top:6px">Frame tier by pot: Legendary ≥500g · Epic ≥100g · Standard. Evidence: self-reported.</div></div></div>'''))
+S.append(shell('s03','Dashboard','Dashboard','The state of the war at a glance.',f'''
+<div class="grid" style="grid-template-columns:1.5fr 1fr"><div class="card" style="border-color:var(--gold2);background:linear-gradient(#3a1210,#0e0c0b)"><h3 style="color:#ff9a8a">⚑ ACTIVE CALL TO ARMS — URGENT</h3><div class="ser" style="font-size:19px">Defend Tarren Mill</div><div class="sub" style="margin:3px 0 8px">Commander Gromma · 9 responded · 4 min ago</div><span class="btn">Join the Fight</span> <span class="btn sec">Details</span></div>
+<div class="card"><h3>YOUR STANDING</h3><div style="display:flex;gap:16px;align-items:center"><img src="{A('Emblem_Elite')}" style="width:52px"><div><div class="stat">#4</div><div class="sub">World PvP rank · <span class="rk">10</span>Champion</div></div><div><div class="stat" style="font-size:19px">2,310</div><div class="sub">World HK <span class="up">▲37 wk</span></div></div></div></div></div>
+<div class="grid" style="grid-template-columns:1.6fr 1fr;flex:1;min-height:0;overflow:hidden"><div class="card"><h3>TOP BOUNTIES</h3><div style="display:flex;gap:8px;padding-top:4px;transform:scale(.9);transform-origin:0 0">{poster('Arthasx','Human Warrior · 60','Hillsbrad · 4m','500g',-2,'Legendary','Hu','W','#C79C6E')}{poster('Sylwind','Night Elf Rogue · 58','Arathi · 1h','250g',1.5,'Epic','NE','R','#FFF569')}{poster('Jainax','Human Mage · 60','STV · 3h','120g',-1,'Epic','Hu','M','#69CCF0','CLAIMED','cl')}{poster('Brakka','Dwarf Hunter · 57','Arathi · 5h','90g',1,'Standard','Dw','H','#ABD473')}</div><div class="sub" style="margin-top:8px">+4 more · <b style="color:var(--gold)">Open Bounty Board →</b></div></div>
+<div class="card"><h3>WAR LOG</h3><div class="tl"><div><b>Thrall</b> killed Jainax @ STV</div><div><b>Gromma</b> opened Call to Arms</div><div><b>Vol</b> spotted Sylwind @ Hillsbrad</div><div><b>Bob</b> fell to Arthasx @ Arathi</div><div><b>Pledge</b> 250g on Sylwind</div><div><b>Thrall</b> confirmed kill on Jainax</div></div></div></div>'''))
+open(os.path.join(HERE,'concepts-trogdor.html'),'w').write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>KWC 3.0 Trogdor pack concepts</title><style>'+T+'</style></head><body>'+''.join(S)+'</body></html>')
