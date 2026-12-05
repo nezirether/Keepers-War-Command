@@ -20,13 +20,24 @@ local function v3page(page)
  return key
 end
 
+-- Retired modules (E12) never reach the 3.0 shell; the adapter prints the notice.
+local RETIRED={lfg=true,['looking for group']=true,['guild lfg']=true,raid=true,raids=true,['raid tools']=true,
+ ['raid spoils']=true,['war spoils']=true,warspoils=true,spoils=true}
+local function retired(page)
+ if type(page)~='string' then return false end
+ local k=page:lower()
+ return RETIRED[k] or k:match('^raid tools: ')~=nil
+end
+
 function U.Toggle(page)
+ if retired(page) then return legacyToggle(page) end
  if not Sh.Enabled() then return legacyToggle(page) end
  local key=v3page(page)
  if key and not Sh.Implements(key) then return legacyToggle(page) end
  Sh.Toggle(key)
 end
 function U.Open(page,arg)
+ if retired(page) then return legacyOpen(page,arg) end
  if not Sh.Enabled() then return legacyOpen(page,arg) end
  local key=v3page(page)
  if key and Sh.Implements(key) then
@@ -37,7 +48,7 @@ function U.Open(page,arg)
  return legacyOpen(page,arg)
 end
 function U.Refresh() legacyRefresh();Sh.Refresh() end
-U.RaidRefresh,U.LFGRefresh,U.GuildRecordsRefresh,U.CheckerRefresh=U.Refresh,U.Refresh,U.Refresh,U.Refresh
+U.GuildRecordsRefresh,U.CheckerRefresh=U.Refresh,U.Refresh
 
 local C=K.Commands
 local run=C.Run

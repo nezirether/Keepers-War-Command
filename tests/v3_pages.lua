@@ -66,6 +66,14 @@ V.Shell.SetEnabled(false)
 H.Check('flag off returns to the 2.0 router',V.Shell.Enabled()==false)
 V.Shell.SetEnabled(true)
 
+-- retired features: no nav entry, no 3.0 page, notice instead of a window
+local keys={};for _,r in ipairs(D.Nav.Rows('dashboard')) do if r.key then keys[r.key]=true end end
+H.Check('3.0 nav has no LFG or raid entries',not keys.lfg and not keys.raids and keys.services)
+V.Shell.Frame():Hide()
+c.printed={};K.UI.Open('Guild LFG');K.UI.Toggle('raids');K.Commands.Run('lfg')
+H.Check('retired names print the notice and open nothing',not V.Shell.IsShown() and not (K.WarRoom2.IsShown and K.WarRoom2.IsShown()))
+H.Check('3.0 pages table has no retired pages',V.Shell.pages.lfg==nil and V.Shell.pages.raids==nil)
+
 -- branding
 c.env.KWCDB.settings.ui3Skin='neutral';V.Shell.ApplyBrand()
 H.Check('skin override applies',D.CurrentSkin and D.CurrentSkin()=='neutral' or V.Shell.brand.skin=='neutral')
