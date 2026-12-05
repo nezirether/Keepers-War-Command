@@ -143,3 +143,44 @@ function Data.Enemies(query)
  local ok,list=pcall(K.PersonalPvP.IntelligenceDossiers,query or '',KWCDB,K.Kit and K.Kit.StampEpoch)
  return ok and type(list)=='table' and list or {}
 end
+
+------------------------------------------------------------ Calls to Arms
+local CTA_STATUS={ACTIVE='active',RESOLVED='resolved',CANCELLED='cancelled'}
+local function ctaPriority(e)
+ local d=e.details
+ if d and d.priority then return d.priority end
+ return tostring(e.text or ''):match('^%[(%u+)%]') or 'NORMAL'
+end
+local function ctaHeadline(e)
+ local d=e.details
+ if d and d.zone and d.objective then return d.zone..' - '..d.objective end
+ return (tostring(e.text or ''):gsub('^%[%a+%]%s*',''))
+end
+-- filter 'ACTIVE'|'ALL'|'CLOSED'. Rows carry response counts and my own response.
+function Data.CTAs(filter,query)
+ local out={}
+ local q=query and query~='' and tostring(query):lower() or nil
+ local me=K.LocalGuildMember and select(1,K.LocalGuildMember()) or nil
+ for _,e in ipairs((KWCDB and KWCDB.ops) or {}) do
+  local st=e.status or 'ACTIVE'
+  local keep=filter=='ALL' or (filter=='ACTIVE' and st=='ACTIVE') or (filter=='CLOSED' and st~='ACTIVE')
+  local head=ctaHeadline(e)
+  if keep and (not q or (head..' '..tostring(e.author)):lower():find(q,1,true)) then
+   local c,m,b=0,0,0
+   local mine
+   for who,r in pairs((KWCDB.responses or {})[e.id] or {}) do
+    if r=='Coming' then c=c+1 elseif r=='Maybe' then m=m+1 elseif r=='Busy' then b=b+1 end
+    if me and who==me then mine=r end
+   end
+   out[#out+1]={id=e.id,headline=head,priority=ctaPriority(e),author=e.author,created=e.created or 0,
+    status=CTA_STATUS[st] or 'closed',coming=c,maybe=m,busy=b,mine=mine,sos=K.Operations and K.Operations.IsSOS and K.Operations.IsSOS(e) or false,
+    horde=e.details and tonumber(e.details.horde),alliance=e.details and tonumber(e.details.alliance),notes=e.details and e.details.notes}
+  end
+ end
+ table.sort(out,function(a,b)
+  local aa,bb=a.status=='active',b.status=='active'
+  if aa~=bb then return aa end
+  return a.created>b.created
+ end)
+ return out
+end

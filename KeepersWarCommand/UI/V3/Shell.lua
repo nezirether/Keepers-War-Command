@@ -71,6 +71,11 @@ function S.Current() return current end
 
 local TITLES={dashboard={'War Room','Your guild at a glance.'},leaderboards={'Leaderboards','Honorable kills by guildmate.'},
  bounties={'Bounty Board','Mark enemies, report sightings, claim the kill.'},
+ records={'Deaths & Guild Records','Game death totals across the guild.'},
+ services={'Guild Services','Find a guild crafter or search shared recipes.'},
+ cta={'Calls to Arms','Rally guildmates for World PvP.'},
+ settings={'Settings','Search and change any setting.'},
+ alerts={'Alerts','Popups, sounds and previews.'},
  pvp={'World PvP','Open-world kills, guildmate deaths and enemy dossiers.'},
  rivalries={'Guild Rivalries','Enemy guilds you have fought in the open world.'}}
 
