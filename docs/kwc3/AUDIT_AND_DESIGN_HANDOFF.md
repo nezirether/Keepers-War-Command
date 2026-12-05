@@ -5,7 +5,7 @@ Audit method: full read of manifest, load order, Core/Identity/Network/Operation
 
 ## 0. Blocking finding — KWCC source is not in this repository
 
-- `KeepersWarCommand_Command` (KWCC) exists on **no** remote branch (`main`, `dev/ui-2.0`, `work-laptop/development`, `release/*`, `codex/*`). `git log --all` shows no history for it. The 2020-11-24 handoff says the public branch "excludes the officer companion implementation".
+- `KeepersWarCommand_Command` (KWCC) exists on **no** remote branch (`main`, `dev/ui-2.0`, `work-laptop/development`, `release/*`, `codex/*`). `git log --all` shows no history for it. The 2026-11-24 handoff says the public branch "excludes the officer companion implementation".
 - `tools/package.py`, `tests/run_all.sh` (non `--public-only`) and `tests/kwcc_security.lua` expect it; KWCC saved variable is `KWCCDB`.
 - **I cannot audit or redesign KWCC from this repo.** I audited it only through the contract KWC exposes to it (`K.Officer`, `K.integrationVersion=1`, `tests/integration_contract.lua`, `UI/OfficerBroadcast.lua`, `UI/Adapter.lua`).
 - **Action for Dot/owner:** push KWCC source (home PC) to a branch, or a private repo this session can read, before E9 starts. Recruitment, DNC/cooldown and officer-notice behaviour cannot be verified until then.
