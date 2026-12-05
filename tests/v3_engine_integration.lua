@@ -41,3 +41,9 @@ Sh.Show('rivalries');Sh.Update()
 local R=V.Pages.Rivalries
 H.Check('rivalries page is live on the real engine',R.state.ok==true and R.state.total==1)
 H.Check('page selects the real rival dossier',R.state.selected=='enemy guild' and R.state.kills==1 and R.state.members==1)
+
+Sh.Show('leaderboards');V.Pages.Leaderboards.board='weekly';Sh.Update()
+local LBp=V.Pages.Leaderboards
+H.Check('weekly tab is live on the real engine without inventing scores',LBp.tabs[2]:IsShown()==true and LBp.state.board=='weekly' and LBp.state.total>=1 and LBp.state.ranked==0 and LBp.note:GetText():find('NOT BACKFILLED',1,true)~=nil)
+H.Check('no Lua errors',#grom.errors==0 and #ash.errors==0,tostring(grom.errors[1] or ash.errors[1]))
+os.exit(H.Summary('v3_engine_integration') and 0 or 1)

@@ -82,6 +82,8 @@ c.env.KWCDB.settings.ui3Skin=nil
 
 -- weekly tab: hidden without the engine, honest note and rows with it
 V.Shell.Show('leaderboards')
+local realWR,realWI=K.PvP.WeeklyRankings,K.PvP.WeeklyInfo
+K.PvP.WeeklyRankings=nil;K.PvP.WeeklyInfo=nil -- simulate an engine without weekly support
 LB.board='weekly';V.Shell.Update()
 H.Check('weekly tab hidden and board falls back without the engine',LB.board=='world' and LB.tabs[2]:IsShown()==false)
 local realRank=K.PvP.Rankings
@@ -93,6 +95,6 @@ H.Check('weekly tab shows with the engine and lists weekly rows',LB.tabs[2]:IsSh
 H.Check('weekly note is explicit about scope and partial data',LB.note:GetText():find('WORLD PVP HKS ONLY',1,true)~=nil and LB.note:GetText():find('PARTIAL',1,true)~=nil and LB.note:GetText():find('2026-W49',1,true)~=nil)
 LB.board='world';V.Shell.Update()
 H.Check('note clears on other boards',LB.note:GetText()=='')
-K.PvP.Rankings=realRank;K.PvP.WeeklyRankings=nil;K.PvP.WeeklyInfo=nil
+K.PvP.Rankings=realRank;K.PvP.WeeklyRankings=realWR;K.PvP.WeeklyInfo=realWI
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('v3_pages') and 0 or 1)
