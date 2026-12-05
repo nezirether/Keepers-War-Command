@@ -2,7 +2,9 @@
 -- responses per request, <= 100 board packets and <= 15 KB over 120 seconds,
 -- no queue drops, and both records recovered when an eligible holder exists.
 local network, packet, find = assert(loadfile("tests/guild_sync_audit.lua"))("fixtures")
-for _,size in ipairs({2,5,10,25,50}) do
+local sizes={2,5,10}
+if os.getenv('KWC_EXTENDED_PERF')=='1' then sizes={2,5,10,25,50} end
+for _,size in ipairs(sizes) do
     -- The 2-online-client case needs a third character: the offline creator.
     local count=math.max(3,size)
     local n=network(count,true)

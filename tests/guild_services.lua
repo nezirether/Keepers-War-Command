@@ -13,7 +13,9 @@ local function setup(c)
  }
  return e.KWC.GuildServices
 end
-for _,size in ipairs({2,5,10,25,50}) do
+local sizes={2,5,10}
+if os.getenv('KWC_EXTENDED_PERF')=='1' then sizes={2,5,10,25,50} end
+for _,size in ipairs(sizes) do
  local n=network(math.max(3,size),true)
  local a,b,c
  for i=1,math.max(3,size) do
