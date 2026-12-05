@@ -9,7 +9,7 @@ for vm in luajit lua5.1; do command -v "$vm" >/dev/null 2>&1 && vms+=("$vm") || 
 for f in KeepersWarCommand/UI/Design/*.lua KeepersWarCommand/UI/V3/*.lua; do luac5.1 -p "$f" || fail=1; done
 g=$(for f in KeepersWarCommand/UI/Design/*.lua KeepersWarCommand/UI/V3/*.lua; do luac5.1 -l -p "$f" | grep SETGLOBAL | grep -v -E '; (KWC|KWCDB)$' | sed "s#^#$f #"; done)
 [ -z "$g" ] && echo "no unexpected global writes" || { echo "$g"; fail=1; }
-for t in tests/design_core.lua tests/design_widgets.lua tests/design_assets.lua tests/v3_pages.lua tests/v3_rivalries.lua tests/v3_worldpvp.lua tests/v3_settings.lua tests/v3_cta.lua tests/v3_records_services.lua tests/v3_ledger.lua tests/v3_engine_integration.lua; do
+for t in tests/design_core.lua tests/design_widgets.lua tests/design_assets.lua tests/v3_pages.lua tests/v3_rivalries.lua tests/v3_worldpvp.lua tests/v3_settings.lua tests/v3_cta.lua tests/v3_records_services.lua tests/v3_ledger.lua tests/v3_engine_integration.lua tests/v3_isolation.lua; do
  for vm in "${vms[@]}"; do
   out=$($vm "$t" 2>&1); rc=$?
   echo "$(echo "$out" | tail -1)  [$vm]"

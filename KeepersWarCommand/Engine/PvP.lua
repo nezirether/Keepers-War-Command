@@ -223,7 +223,13 @@ end
 function K.PvP.PeerCanonical(sender) return peerCanonical(sender) end
 -- Week keys are UTC Monday weeks so members in different local timezones rank
 -- against the same boundary. Weekly values are observed deltas, never backfills.
-local function week() return date('!%Y-W%W') end
+-- The key is derived from the UTC Monday that starts the current week, so a
+-- Mon-Sun week never splits at a year boundary (a plain %W key would).
+local WEEK_ANCHOR=1767571200 -- Monday 2026-01-05 00:00:00 UTC
+local function week()
+ local now=time()
+ return date('!%Y-W%W',now-((now-WEEK_ANCHOR)%604800))
+end
 local function day() return date('%Y-%m-%d') end
 local function trimWeeklyWorld(record)
  local weeks=record.weeklyWorld
