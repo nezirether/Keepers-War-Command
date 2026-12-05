@@ -1,17 +1,20 @@
 # KWC project state
 
-## USB baseline and branch roles
+## Integrated baseline and branch roles
 
-The secondary checkout at `D:\AI-DEV\Projects\KeepersWarCommand` is based on `e5afb94` (KWC `1.7.0`, UI 2.0 private testing). GitHub is the shared exchange point, `main` is the integrated branch, and `work-laptop/development` is this laptop's only writable branch. The home PC's unpushed state is unknown. Its `dev/ui-2.0` and other branches may be active and newer than this baseline.
+The public repository is integrated on `main`; release 2.0.8 is at `9e7545229c0e3f28d457cc95141fa0468d0bcd39` (Interface 16001). KWC 3.0 work uses `kwc3/<task>` branches targeting `kwc3/integration`; do not target `main` or publish without owner acceptance. Preserve existing home-only branches and unpushed work.
+
+## Product scope and distribution
+
+KWC 3.0 is a World PvP and guild management platform. Preserve the War Room, lifetime World PvP HK leaderboard (excluding battleground kills), bounties, alerts and sounds, tactical intelligence, calls to arms/SOS, guild services, guild records, and guild sync. Raid Tools and raid-specific scheduling, command, and spoils features are sidelined for future work. Preserve their source/history and all existing SavedVariables; do not ship Raid Tools in the active 3.0 product. Keep public KWC and restricted KWCC distributions separate. KWCC source is not present in this public repository; do not add it here.
 
 ## Runtime and repository map
 
-- The [manifest](../KeepersWarCommand/KeepersWarCommand.toc) declares Interface `16001` for WoW Forever 1.60.1 and defines Lua load order, SavedVariables, and optional dependencies. Required libraries are bundled. Overlord and War Effort Scout are optional.
-- [KeepersWarCommand/](../KeepersWarCommand/) is the installable addon. `Core.lua` handles startup, events, and guild identity. `Network.lua` queues addon messages, `Sync.lua` handles guild sync, and `UI.lua` and `UITheme.lua` provide the main UI. Raid Tools are embedded under `Modules/RaidTools/`.
-- [tests/](../tests/) contains 20 standalone Lua scripts at this baseline. [development/](../development/) contains implementation and verification notes. [design/UI2/](../design/UI2/) contains the reference art and static design board.
+- [Manifest](../KeepersWarCommand/KeepersWarCommand.toc): WoW Forever 1.60.1, Interface 16001, release 2.0.8. It currently lists KRT/Raid Tools source pending the 3.0 packaging and load-order task.
+- [KeepersWarCommand/](../KeepersWarCommand/) is the public addon. `Engine/` contains PvP, identity, guild, operations, alert, and tactical systems; `UI/` contains the War Room and pages. Embedded Raid Tools source is retained pending an explicit non-shipping/archive implementation.
+- [tests/](../tests/) contains standalone Lua suites driven by the simulated WoW client in `tests/harness/wow.lua`. `tests/run_all.sh --public-only` is the public KWC gate.
+- [docs/kwc3/](kwc3/) contains the audit, product scope, design and engineering handoffs.
 
 ## Compatibility and validation limits
 
-Keep Lua 5.1 compatibility. [ForeverCompat.lua](../KeepersWarCommand/Modules/RaidTools/ForeverCompat.lua) requires addon-local helpers because earlier writes to Blizzard's global `C_Spell` tainted protected UI. Shared guild features require guild membership, verified guild identity, and compatible clients.
-
-The [installation guide](../INSTALLATION.md) and [CurseForge upload notes](../CURSEFORGE_UPLOAD_INFO.md) still reference `1.6.0-alpha.1`. Use the manifest at the selected commit and that revision's package evidence for version and artifact details. Lua tests simulate client behavior. Native layout, scale, clipping, combat behavior, persistence across reloads, and multiplayer sync require checks in Forever. See the [UI 2.0 verification notes](../development/UI2_Implementation_Plan.md).
+Keep Lua 5.1 compatibility and target Forever 1.60.1. Keep compatibility helpers addon-local; never write to Blizzard's global `C_Spell`. Guild authorization must fail closed, and data partitioning must preserve existing SavedVariables and personal history. Automated tests simulate client behavior; native layout, scale, combat behavior, persistence across reloads, performance, and multiplayer sync require in-game verification. See [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md) and the current [handoff log](HANDOFF.md).

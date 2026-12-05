@@ -6,7 +6,7 @@ fail=0
 public_only=0
 [ "${1:-}" = "--public-only" ] && public_only=1
 addons="KeepersWarCommand"
-suites="tests/kwc_load.lua tests/integration_contract.lua tests/identity_rename.lua tests/board_sync.lua tests/alerts.lua tests/killing_blows.lua tests/ui_layout.lua tests/public_features.lua tests/warspoils.lua tests/phoenix_integration.lua tests/historical_deaths.lua tests/appearance_gallery.lua tests/name_echo.lua tests/celebrations.lua tests/alert_art.lua tests/alert_layout.lua"
+suites="tests/kwc_load.lua tests/integration_contract.lua tests/identity_rename.lua tests/board_sync.lua tests/alerts.lua tests/killing_blows.lua tests/ui_layout.lua tests/public_features.lua tests/phoenix_integration.lua tests/historical_deaths.lua tests/appearance_gallery.lua tests/name_echo.lua tests/celebrations.lua tests/alert_art.lua tests/alert_layout.lua tests/alert_overview.lua tests/alert_placement.lua tests/activity_feed.lua tests/bounty_menu.lua tests/guild_lfg_model.lua tests/guild_lfg_runtime.lua tests/guild_services.lua tests/guild_sos.lua tests/guild_sync_audit.lua tests/guild_sync_health.lua tests/guild_sync_release_gate.lua tests/guild_sync_security.lua tests/guild_sync_targeted.lua tests/hot_zones.lua tests/minimap_launcher.lua tests/nav_groups.lua tests/pages_dev15.lua tests/pages_dev16.lua tests/pages_dev17.lua tests/pages_dev18.lua tests/pages_dev19.lua tests/dev20_ui.lua tests/dev37_ui.lua tests/components.lua tests/battle_res.lua tests/perf_map.lua tests/personal_failure.lua tests/pvp_leaderboard.lua tests/sos_absent.lua tests/sos_lifecycle.lua tests/sos_priority.lua tests/tactical_compat.lua tests/tactical_consent.lua tests/tactical_interop.lua tests/tactical_live.lua tests/tactical_map.lua tests/tactical_openmap.lua tests/trust_boundaries.lua tests/watchlist.lua tests/winter_veil.lua tests/world_pvp_board.lua"
 if [ $public_only -eq 0 ]; then
  addons="$addons KeepersWarCommand_Command"
  suites="$suites tests/kwcc_security.lua"
@@ -29,11 +29,16 @@ if [ $public_only -eq 0 ]; then
 grep -q '^## Dependencies: KeepersWarCommand$' KeepersWarCommand_Command/KeepersWarCommand_Command.toc && echo "KWCC requires KWC: yes" || { echo "FAIL KWCC dependency"; fail=1; }
 fi
 echo "== Global-write lint (own files) =="
-g=$(for f in $(find KeepersWarCommand/UI KeepersWarCommand/Engine -maxdepth 1 -name '*.lua'; find KeepersWarCommand/UI/Pages ${addons#KeepersWarCommand} -name '*.lua'); do luac5.1 -l -p "$f" | grep SETGLOBAL | grep -v -E '; (KWC|KWCDB|KWCC|KWCCDB|SLASH_KEEPERSWARCOMMAND[0-9]|KeepersRaidTools[A-Za-z]*|KRTForeverNotesDB)$' | sed "s#^#$f #"; done)
+g=$(for f in $(find KeepersWarCommand/UI KeepersWarCommand/Engine -maxdepth 1 -name '*.lua'; find KeepersWarCommand/UI/Pages ${addons#KeepersWarCommand} -name '*.lua'); do luac5.1 -l -p "$f" | grep SETGLOBAL | grep -v -E '; (KWC|KWCDB|KWCC|KWCCDB|SLASH_KEEPERSWARCOMMAND[0-9]|SLASH_KWCTACTICALMAP1|KeepersRaidTools[A-Za-z]*|KRTForeverNotesDB)$' | sed "s#^#$f #"; done)
 [ -z "$g" ] && echo "no unexpected global writes" || { echo "$g"; fail=1; }
 echo "== Suites (LuaJIT and Lua 5.1) =="
+vms=()
+for vm in luajit lua5.1; do
+  if command -v "$vm" >/dev/null 2>&1; then vms+=("$vm"); else echo "SKIP: $vm unavailable"; fi
+done
+[ ${#vms[@]} -gt 0 ] || { echo "GATE: FAIL (no Lua runtimes available)"; exit 1; }
 for t in $suites; do
-  for vm in luajit lua5.1; do
+  for vm in "${vms[@]}"; do
     args=()
     if [ $public_only -eq 1 ] && [ "$t" = tests/board_sync.lua ]; then args+=(--public-only); fi
     out=$($vm "$t" "${args[@]}" 2>&1); rc=$?
