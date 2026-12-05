@@ -794,6 +794,190 @@ function O.ClaimBounty(id)
  K.Say('Claim submitted. Poster or officer must confirm completion.')
  K.UI.Refresh()
 end
+-- Guild bounty pot. These are player-reported pledges and payment receipts;
+-- the addon never moves or verifies currency. Amounts are integer copper.
+local LEDGER_MAX_COPPER=2147483647
+local LEDGER_MAX_PLEDGES,LEDGER_MAX_EVENTS=500,500
+local paymentSerial=0
+local function ledgerActor(name)
+ if not name or not K.CurrentGuildMember then return nil end
+ local identity=K.CurrentGuildMember(name)
+ if not identity then return nil end
+ local display=K.CharacterDisplayName and K.CharacterDisplayName(name) or name
+ return identity,display
+end
+local function validCopper(value,allowZero)
+ return not (issecretvalue and issecretvalue(value)) and type(value)=='number' and value==value and value%1==0
+  and value>=(allowZero and 0 or 1) and value<=LEDGER_MAX_COPPER
+end
+local function ledgerSum(pledges)
+ local total=0
+ if pledges~=nil and type(pledges)~='table' then return nil end
+ for _,row in pairs(pledges or {}) do
+  if type(row)~='table' or not validCopper(row.amountCopper,true) then return nil end
+  total=total+row.amountCopper
+  if total>LEDGER_MAX_COPPER then return nil end
+ end
+ return total
+end
+local function ledgerNote(note)
+ if issecretvalue and issecretvalue(note) then return '' end
+ note=K.Clean(note or '',32):gsub('[%c|;]',' '):match('^%s*(.-)%s*$')
+ return note
+end
+local function canRecordLedger(e,who)
+ return e and e.id and K.GuildScope and K.GuildScope() and not (K.Schema and K.Schema.readOnly)
+  and ledgerActor(who)~=nil and (K.SameGuildMember(e.author,who) or (K.IsOfficer and K.IsOfficer()))
+end
+local function authorizedLedgerActor(e,who)
+ return e and who and (K.SameGuildMember(e.author,who)
+  or (K.IsSenderOfficer and K.IsSenderOfficer(who)))
+end
+function O.ApplyBountyPledge(e,who,revision,amount,note,receivedAt,recovered)
+ if not e or not e.id or ((e.status or 'ACTIVE')~='ACTIVE' and not recovered)
+  or (K.Schema and K.Schema.readOnly) then return false,'Bounty is not active.' end
+ local identity,display=ledgerActor(who)
+ if not identity or not validCopper(amount,true) or not validCopper(revision,false)
+  or revision>(time()+300) or revision<1500000000 then return false,'Invalid pledge update.' end
+ note=ledgerNote(note)
+ e.pledges=e.pledges or {};e.pledgeEvents=e.pledgeEvents or {}
+ if type(e.pledges)~='table' or type(e.pledgeEvents)~='table' then return false,'Stored pledge data is invalid.' end
+ local old=e.pledges[identity]
+ if old~=nil and (type(old)~='table' or not validCopper(old.amountCopper,true) or not validCopper(old.revision,false)) then
+  return false,'Stored pledge data is invalid.'
+ end
+ if old and revision<=old.revision then return false,'Stale or duplicate pledge update.' end
+ if not old then
+  local members=0;for _ in pairs(e.pledges) do members=members+1 end
+  if members>=LEDGER_MAX_PLEDGES then return false,'Pledge list is full.' end
+ end
+ local count=0;for _ in pairs(e.pledgeEvents) do count=count+1 end
+ if count>=LEDGER_MAX_EVENTS then return false,'Pledge history is full.' end
+ local total=ledgerSum(e.pledges)
+ if not total then return false,'Stored pledge total is invalid.' end
+ local nextTotal=total-(old and old.amountCopper or 0)+amount
+ local paid=0
+ if e.payments~=nil and type(e.payments)~='table' then return false,'Stored payment data is invalid.' end
+ for _,payment in pairs(e.payments or {}) do
+  if type(payment)~='table' or not validCopper(payment.amountCopper,false) then return false,'Stored payment data is invalid.' end
+  paid=paid+payment.amountCopper
+ end
+ if nextTotal>LEDGER_MAX_COPPER or nextTotal<paid then return false,'Pledge total cannot be lower than recorded payments.' end
+ local eventID=identity..':'..tostring(revision)
+ if e.pledgeEvents[eventID] then return false,'Duplicate pledge event.' end
+ local row={id=eventID,member=display,amountCopper=amount,revision=revision,updatedAt=revision,note=note}
+ e.pledgeEvents[eventID]=row;e.pledges[identity]=row
+ return true,row
+end
+function O.ApplyBountyPayment(e,who,eventID,claimant,amount,note,stamp)
+ if not e or not e.id or (e.status or 'ACTIVE')~='COMPLETED' or (K.Schema and K.Schema.readOnly) then return false,'Complete the bounty before recording payment.' end
+ local actor,actorDisplay=ledgerActor(who);local claimantID,claimantDisplay=ledgerActor(claimant)
+ if not actor or not claimantID or not authorizedLedgerActor(e,who) then return false,'Payment recorder is not an authorized poster or officer.' end
+ if type(eventID)~='string' or #eventID<3 or #eventID>96 or not eventID:match('^[%w%-]+$')
+  or not validCopper(amount,false) or not validCopper(stamp,false) or stamp>time()+300 or stamp<1500000000 then
+  return false,'Invalid payment receipt.'
+ end
+ if e.claims~=nil and type(e.claims)~='table' then return false,'Stored claim data is invalid.' end
+ local claimed=false
+ for name in pairs(e.claims or {}) do if K.SameGuildMember(name,claimantID) then claimed=true;break end end
+ if not claimed then return false,'Payment recipient has no claim on this bounty.' end
+ note=ledgerNote(note)
+ e.payments=e.payments or {}
+ if type(e.payments)~='table' then return false,'Stored payment data is invalid.' end
+ if e.pledges~=nil and type(e.pledges)~='table' then return false,'Stored pledge data is invalid.' end
+ if e.payments[eventID] then return false,'Duplicate payment receipt.' end
+ local count,total=0,0
+ for _,payment in pairs(e.payments) do
+  count=count+1
+  if type(payment)~='table' or not validCopper(payment.amountCopper,false) then return false,'Stored payment data is invalid.' end
+  total=total+payment.amountCopper
+ end
+ local pledged=ledgerSum(e.pledges)
+ if not pledged then return false,'Stored pledge data is invalid.' end
+ if pledged>0 and total+amount>pledged then return false,'Recorded payments cannot exceed the pledged pot.' end
+ if count>=LEDGER_MAX_EVENTS or total+amount>LEDGER_MAX_COPPER then return false,'Payment ledger is full.' end
+ local row={id=eventID,claimant=claimantDisplay,amountCopper=amount,at=stamp,recordedBy=actorDisplay,note=note}
+ e.payments[eventID]=row
+ return true,row
+end
+function O.BountyLedger(id)
+ if not K.GuildScope or not K.GuildScope() then return nil,'Guild scope is not ready.' end
+ local e=findEntry('BOUNTY',id);if not e then return nil,'Bounty not found.' end
+ if (e.pledges~=nil and type(e.pledges)~='table') or (e.payments~=nil and type(e.payments)~='table')
+  or (e.pledgeEvents~=nil and type(e.pledgeEvents)~='table') then
+  return nil,'Stored bounty ledger data is invalid.'
+ end
+ local pledges,payments={},{}
+ local pledgedCopper=0
+ for identity,row in pairs(e.pledges or {}) do
+  if type(row)~='table' or not validCopper(row.amountCopper,true) then return nil,'Stored pledge data is invalid.' end
+  if row.amountCopper>0 then
+   pledgedCopper=pledgedCopper+row.amountCopper
+   pledges[#pledges+1]={member=row.member or identity,amountCopper=row.amountCopper,updatedAt=row.updatedAt,note=row.note or ''}
+  end
+ end
+ local paidCopper=0
+ for _,row in pairs(e.payments or {}) do
+  if type(row)~='table' or not validCopper(row.amountCopper,false) or type(row.id)~='string'
+   or type(row.claimant)~='string' or type(row.recordedBy)~='string' or not validCopper(row.at,false) then
+   return nil,'Stored payment data is invalid.'
+  end
+  paidCopper=paidCopper+row.amountCopper
+  payments[#payments+1]={id=row.id,claimant=row.claimant,amountCopper=row.amountCopper,at=row.at,
+   recordedBy=row.recordedBy,note=row.note or ''}
+ end
+ if pledgedCopper>LEDGER_MAX_COPPER or paidCopper>LEDGER_MAX_COPPER then return nil,'Stored bounty totals exceed safe limits.' end
+ table.sort(pledges,function(a,b) return string.lower(a.member)<string.lower(b.member) end)
+ table.sort(payments,function(a,b) if a.at~=b.at then return a.at<b.at end;return a.id<b.id end)
+ return {pledgedCopper=pledgedCopper,paidCopper=paidCopper,outstandingCopper=math.max(0,pledgedCopper-paidCopper),
+  overpaidCopper=math.max(0,paidCopper-pledgedCopper),
+  pledges=pledges,payments=payments,manual=true,verified=false}
+end
+function O.PledgeBounty(id,amountCopper,note)
+ if not validCopper(amountCopper,true) then return false,'Enter a valid whole-copper amount.' end
+ local e=findEntry('BOUNTY',id)
+ if not e or (e.status or 'ACTIVE')~='ACTIVE' then return false,'Active bounty not found.' end
+ local who=K.LocalGuildMember and K.LocalGuildMember()
+ if not who or not K.GuildScope or not K.GuildScope() or (K.Schema and K.Schema.readOnly) then
+  return false,'Verified guild identity is required.'
+ end
+ local identity=K.CurrentGuildMember(who);if not identity then return false,'Verified guild identity is required.' end
+ if e.pledges~=nil and type(e.pledges)~='table' then return false,'Stored pledge data is invalid.' end
+ local previous=e.pledges and e.pledges[identity]
+ local revision=math.max(time(),((type(previous)=='table' and tonumber(previous.revision)) or 0)+1)
+ local ok,row=O.ApplyBountyPledge(e,who,revision,amountCopper,note)
+ if not ok then return false,row end
+ local value=table.concat({'1',tostring(revision),tostring(amountCopper),ledgerNote(note)},':')
+ if K.Sync and K.Sync.BroadcastBountyActivity then K.Sync.BroadcastBountyActivity(e,'P',who,revision,value) end
+ if K.UI and K.UI.Refresh then K.UI.Refresh() end
+ return true,row
+end
+function O.RecordBountyPayment(id,claimant,amountCopper,note)
+ if not validCopper(amountCopper,false) then return false,'Enter a valid whole-copper amount.' end
+ local e=findEntry('BOUNTY',id)
+ if not e then return false,'Bounty not found.' end
+ if (e.status or 'ACTIVE')~='COMPLETED' then return false,'Complete the bounty before recording payment.' end
+ local who=K.LocalGuildMember and K.LocalGuildMember()
+ if not who or not canRecordLedger(e,who) then return false,'Only the verified poster or an officer can record payment.' end
+ paymentSerial=paymentSerial+1
+ local stamp=time()
+ local senderGUID
+ if UnitGUID then
+  local ok,value=pcall(UnitGUID,'player')
+  if ok and not (issecretvalue and issecretvalue(value)) and type(value)=='string'
+   and value:match('^Player%-%w+%-%w+$') then senderGUID=value end
+ end
+ if not senderGUID then
+  senderGUID=tostring(K.CurrentGuildMember(who) or who):gsub('[^%w%-]','')
+ end
+ local eventID=table.concat({senderGUID,tostring(stamp),tostring(paymentSerial),tostring(math.random(100000,999999))},'-')
+ local ok,row=O.ApplyBountyPayment(e,who,eventID,claimant,amountCopper,note,stamp)
+ if not ok then return false,row end
+ local value=table.concat({'1',eventID,row.claimant,tostring(amountCopper),ledgerNote(note)},':')
+ if K.Sync and K.Sync.BroadcastBountyActivity then K.Sync.BroadcastBountyActivity(e,'M',who,stamp,value) end
+ if K.UI and K.UI.Refresh then K.UI.Refresh() end
+ return true,row
+end
 -- Preserve the counts, while visually identifying which faction has the advantage.
 function O.FactionText(e)
  local raw=tostring(e and e.text or '')

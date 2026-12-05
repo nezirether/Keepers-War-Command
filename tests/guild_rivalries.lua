@@ -17,7 +17,7 @@ target(grom,'Enemy Rogue','Enemy Guild')
 local GR=grom.env.KWC.Rivalries
 H.Check('contract reports available for a bound guild',GR.Status().available==true)
 H.Check('observed kill is recorded and queued once',GR.Record('K','Enemy Rogue','Hillsbrad Foothills',1))
-w:Advance(3)
+w:Advance(12)
 local localRows=GR.List('lifetime','')
 local remote=grom.env.KWCDB.guildRivalries
 local receiver=ash.env.KWC.Rivalries
@@ -35,20 +35,20 @@ H.Check('persistent receipt rejects the same event identity',GR.Dossier('enemy g
 
 target(grom,'Enemy Rogue','Enemy Guild')
 H.Check('confirmed death is recorded against the event-time guild',GR.Record('D','Enemy Rogue','Hillsbrad Foothills',1))
-w:Advance(3)
+w:Advance(12)
 local dossier=receiver.Dossier('enemy guild','lifetime')
 H.Check('KD, member totals and contested-zone totals update',dossier.kills==1 and dossier.deaths==1 and dossier.kd==1 and dossier.members[1].deaths==1 and dossier.zones[1].count==2)
 
 target(grom,'Unidentified Rogue',nil)
 H.Check('unknown affiliation is retained separately',GR.Record('D','Unidentified Rogue','Arathi Highlands',1))
-w:Advance(3)
+w:Advance(12)
 local unknown=receiver.UnknownTotals('lifetime')
 H.Check('unknown enemy is never assigned to a guild',unknown.kills==0 and unknown.deaths==1 and receiver.Dossier('enemy guild','lifetime').deaths==1,
  tostring(unknown.kills)..'/'..tostring(unknown.deaths)..' known='..tostring(receiver.Dossier('enemy guild','lifetime').deaths))
 
 local updated,why=GR.SetPriority('enemy guild',true)
 H.Check('verified officer can designate a priority rival',updated,why)
-w:Advance(3)
+w:Advance(12)
 H.Check('priority update synchronizes within the guild',receiver.List('lifetime','')[1].priority==true)
 local denied,reason=receiver.SetPriority('enemy guild',false)
 H.Check('non-officer cannot change rival priority',not denied and reason:find('officer',1,true)~=nil)

@@ -18,10 +18,10 @@ end
 
 local function client(player, saved)
     local handlers, packets, timers = {}, {}, {}
-    local c = {now=epoch, world="--", bg="--", lifetime=123, refreshes=0, slots={381,382,399}}
+    local c = {now=epoch, world="10", bg="--", lifetime=123, refreshes=0, slots={381,382,399}}
     local env = setmetatable({
         KWCDB=saved or {pvp={},roster=roster,guildPartitionBound="4242"},
-        date=os.date, time=function() return c.now end,
+        date=function(fmt,stamp) return os.date(fmt,stamp or c.now) end, time=function() return c.now end,
         UnitFullName=function() return player end,
         UnitName=function() return player end,
         IsInGuild=function() return true end,
@@ -103,11 +103,21 @@ end
 local alpha=client("Alpha One")
 alpha.fire("PLAYER_ENTERING_WORLD")
 assert(alpha.score("Alpha One","lifetime")==123)
-assert(#alpha.scored("world")==0 and #alpha.scored("battleground")==0)
-assert(not alpha.last("HKAREA"))
+assert(#alpha.scored("world")==1 and alpha.score("Alpha One","world")==10
+ and #alpha.scored("battleground")==0)
+assert(alpha.count("HKAREA")==1)
+local weekInfo=alpha.pvp.WeeklyInfo()
+local initialWeekly=alpha.pvp.WeeklyRankings()
+assert(weekInfo.boundary=='UTC Monday 00:00' and weekInfo.backfill==false and weekInfo.complete==false)
+assert(#initialWeekly>0 and initialWeekly[1].name=='Alpha One' and initialWeekly[1].value==0
+ and initialWeekly[1].status=='Partial' and initialWeekly[1].baselineAt==epoch)
 alpha.world,alpha.bg="19","0"
 alpha.fire("PLAYER_PVP_KILLS_CHANGED")
 assert(alpha.score("Alpha One","world")==19 and alpha.score("Alpha One","battleground")==0)
+alpha.now=epoch+10;alpha.lifetime=125;alpha.world="19";alpha.fire('PLAYER_PVP_KILLS_CHANGED')
+local duringWeek=alpha.pvp.WeeklyRankings()
+assert(duringWeek[1].value==9 and duringWeek[1].week==weekInfo.week and duringWeek[1].baselineAt==epoch)
+local weeklyPacket=assert(alpha.last('HONOR3'))
 local sent=alpha.count("HKAREA")
 alpha.fire("COMBAT_LOG_EVENT_UNFILTERED","UNIT_DIED")
 alpha.fire("PLAYER_PVP_KILLS_CHANGED")
@@ -133,6 +143,9 @@ local bravo=client("Bravo Two")
 bravo.now=epoch+20
 bravo.receive("Alpha-Realm",newest)
 assert(bravo.score("Alpha One","world")==19 and bravo.score("Alpha One","battleground")==41)
+bravo.receive('Alpha-Realm',weeklyPacket)
+local sharedWeekly=bravo.pvp.WeeklyRankings()
+assert(sharedWeekly[1].name=='Alpha One' and sharedWeekly[1].value==9 and sharedWeekly[1].baselineKnown==true)
 local refreshed=bravo.refreshes
 bravo.receive("Alpha One-Realm",newest)
 bravo.receive("Alpha One",("2;HKAREA;700;%d;950;%d"):format(epoch,epoch))
@@ -192,5 +205,15 @@ relog.fire("PLAYER_ENTERING_WORLD")
 assert(relog.score("Alpha One","world")==19 and relog.score("Alpha One","battleground")==41)
 assert(relog.score("Alpha One","lifetime")==123)
 assert(relog.db.pvp["Alpha One"].weekly.legacy==12 and relog.db.pvp["Alpha One"].achievementPoints==45)
-assert(not relog.last("HKAREA"))
+assert(relog.count("HKAREA")==0)
+alpha.env.GetStatistic=function(category,index)
+    local id=alpha.slots[index]
+    if id==381 then return alpha.world,alpha.skipWorld,id end
+    if id==382 then return alpha.bg,false,id end
+    return '90000',false,id
+end
+alpha.now=epoch+8*86400;alpha.lifetime=130;alpha.world="25";alpha.fire('PLAYER_PVP_KILLS_CHANGED')
+local rolledWeekly=alpha.pvp.WeeklyRankings()
+assert(rolledWeekly[1].week~=weekInfo.week and rolledWeekly[1].value==0
+ and rolledWeekly[1].baselineAt==alpha.now)
 print("PASS: native PvP split, missing data, zone changes, replay, guild catch-up, ties and relog")

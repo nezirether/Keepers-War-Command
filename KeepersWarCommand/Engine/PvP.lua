@@ -167,8 +167,17 @@ local function areaPayload(record)
 end
 local function merge(dst,src)
  if type(src)~='table' then return dst end
- dst=dst or {};dst.weekly=dst.weekly or {}
+ dst=dst or {};dst.weekly=dst.weekly or {};dst.weeklyWorld=dst.weeklyWorld or {}
  for w,n in pairs(src.weekly or {}) do if type(n)=='number' then dst.weekly[w]=math.max(dst.weekly[w] or 0,n) end end
+ for w,n in pairs(src.weeklyWorld or {}) do if type(n)=='number' then dst.weeklyWorld[w]=math.max(dst.weeklyWorld[w] or 0,n) end end
+ local srcWeeklyAt=type(src.weeklyWorldAt)=='number' and src.weeklyWorldAt or 0
+ local dstWeeklyAt=type(dst.weeklyWorldAt)=='number' and dst.weeklyWorldAt or 0
+ if srcWeeklyAt>dstWeeklyAt then
+  dst.weeklyWorldObservedWeek=src.weeklyWorldObservedWeek
+  dst.weeklyWorldAt=src.weeklyWorldAt
+  dst.weeklyWorldBaselineAt=src.weeklyWorldBaselineAt
+  dst.weeklyWorldBaselineKnown=src.weeklyWorldBaselineKnown
+ end
  local a,b=dst.honor,src.honor
  if type(b)=='table' and (type(a)~='table' or not a.available or (a.peerReported and not b.peerReported) or (a.peerReported==b.peerReported and (b.lastRead or 0)>(a.lastRead or 0))) then dst.honor=b end
  for _,area in ipairs(areaKeys) do storeArea(dst,area,areaSnapshot(src,area)) end
@@ -212,8 +221,20 @@ local function peerCanonical(sender)
  return K.PvP.CanonicalDisplayName(sender)
 end
 function K.PvP.PeerCanonical(sender) return peerCanonical(sender) end
-local function week() return date('%Y-W%W') end
+-- Week keys are UTC Monday weeks so members in different local timezones rank
+-- against the same boundary. Weekly values are observed deltas, never backfills.
+local function week() return date('!%Y-W%W') end
 local function day() return date('%Y-%m-%d') end
+local function trimWeeklyWorld(record)
+ local weeks=record.weeklyWorld
+ if type(weeks)~='table' then return end
+ local keys={};for key,value in pairs(weeks) do
+  if type(key)~='string' or not key:match('^%d%d%d%d%-W%d%d$') or not validKills(value) then weeks[key]=nil
+  else keys[#keys+1]=key end
+ end
+ table.sort(keys)
+ for i=1,math.max(0,#keys-52) do weeks[keys[i]]=nil end
+end
 local function entry()
  local id=key();if not id then return nil end;local p=KWCDB.pvp[id] or {kills=0,deaths=0,weekly={},targets={},seen={}}
  p.weekly=p.weekly or {};p.targets=p.targets or {};p.seen=p.seen or {};KWCDB.pvp[id]=p;return p
@@ -299,10 +320,26 @@ local function refreshArea(record)
  local now,changed=time(),false
  local observed={}
  local valueKey={}
+ local weeklyKey=week()
+ if type(record.weeklyWorld)~='table' then record.weeklyWorld={} end
+ trimWeeklyWorld(record)
  for _,area in ipairs(areaKeys) do
   local value=values[area]
   if value~=nil then
    local previous=areaSnapshot(record,area)
+   if area=='world' then
+    local lastWeek=record.weeklyWorldObservedWeek
+    local baseline=record.weeklyWorldBaselineAt
+    if lastWeek~=weeklyKey or type(baseline)~='number' or baseline<=0 or not previous then
+     record.weeklyWorld[weeklyKey]=0
+     record.weeklyWorldBaselineAt=now
+     record.weeklyWorldBaselineKnown=true
+    elseif value>previous.value then
+     record.weeklyWorld[weeklyKey]=(record.weeklyWorld[weeklyKey] or 0)+(value-previous.value)
+    end
+    record.weeklyWorldObservedWeek=weeklyKey
+    record.weeklyWorldAt=now
+   end
    record.honorByArea=record.honorByArea or {}
    record.honorByArea[area]={value=value,at=now}
    observed[area]=record.honorByArea[area]
@@ -318,11 +355,28 @@ local function refreshArea(record)
    lastAreaSignature,lastAreaBroadcast=signature,now
   end
  end
+ local lifetime=record.honor and record.honor.lifetime
+ if values.world~=nil and validKills(lifetime) and K.Send then
+  local todayKey=day()
+  local weekly=record.weeklyWorld[weeklyKey] or 0
+  local signature=table.concat({lifetime,weeklyKey,weekly,record.weeklyWorldBaselineAt or 0,
+   todayKey,(record.honor.daily or {})[todayKey] or 0},';')
+  local honor=record.honor
+  if signature~=honor.lastWorldWeeklySignature or not honor.lastWorldWeeklyBroadcastAt
+   or now-honor.lastWorldWeeklyBroadcastAt>600 then
+   local sent=K.Send('HONOR3',signature)
+   if sent then
+    honor.lastWorldWeeklySignature=signature;honor.lastWorldWeeklyBroadcastAt=now
+    diagnostics.sent=diagnostics.sent+1;diagnostics.lastSentAt=now
+   end
+  end
+ end
  return changed
 end
 -- Resolve both cached records and live members through the shared verified identity.
 function K.PvP.Rankings(metric)
  local players,byName={},{}
+ local weeklyKey=metric=='weekly' and week() or nil
  local function identity(name)
   local current=K.Identity and K.Identity.Current(name) or name
   if K.CurrentGuildMember then
@@ -342,13 +396,24 @@ function K.PvP.Rankings(metric)
     if honor and honor.available and validKills(honor.lifetime) then
      snapshot={value=honor.lifetime,at=honor.lastRead or 0}
     end
+   elseif metric=='weekly' then
+    local count=record.weeklyWorld and record.weeklyWorld[weeklyKey]
+    if validKills(count) then
+     snapshot={value=count,at=record.weeklyWorldAt or 0,
+      baselineAt=record.weeklyWorldBaselineAt,
+      baselineKnown=record.weeklyWorldBaselineKnown==true}
+    end
    else snapshot=areaSnapshot(record,metric) end
   end
   if id and type(snapshot)=='table' and validKills(snapshot.value) and
      type(snapshot.at)=='number' and snapshot.at>=0 and snapshot.at<=time()+300 then
    local previous=byName[id]
    if not previous or newer(snapshot,previous.snapshot) then
-    byName[id]={name=display,value=snapshot.value,snapshot=snapshot,status=time()-snapshot.at>86400 and 'Stale' or 'Available'}
+    local stale=time()-snapshot.at>86400
+    local status=metric=='weekly' and (snapshot.baselineKnown and 'Partial' or 'Baseline unknown')
+     or stale and 'Stale' or 'Available'
+    byName[id]={name=display,value=snapshot.value,snapshot=snapshot,status=status,
+     week=weeklyKey,baselineAt=snapshot.baselineAt,baselineKnown=snapshot.baselineKnown,stale=stale}
    end
   end
  end
@@ -369,6 +434,13 @@ function K.PvP.Rankings(metric)
  end)
  return players
 end
+function K.PvP.WeeklyInfo()
+ return {week=week(),scope='guild',metric='World PvP honorable kills',excludesBattlegrounds=true,
+  boundary='UTC Monday 00:00',baseline='first native World PvP counter sample observed in the current UTC week',
+  delta='Count only native World PvP counter increases observed between samples in the same UTC week; intervals crossing a week boundary are excluded.',
+  backfill=false,complete=false}
+end
+function K.PvP.WeeklyRankings() return K.PvP.Rankings('weekly') end
 -- Explicit local diagnostic only. No broadcast and no unrelated member dump.
 function K.PvP.MemberDiagnostic(name,metric)
  if type(name)~='string' or #name>100 or name:find('[%c|]') then return 'PvP member diagnostic: invalid name' end
@@ -430,9 +502,10 @@ function K.PvP.RefreshHonor()
  p.honor=p.honor or {}
  if lifetime~=nil then
   local previous=p.honor.lifetime
-  -- Daily/weekly counts are observed lifetime-HK deltas, never invented history.
-  -- If a character was offline across a date boundary, assign the increase to
-  -- the first day/week observed; actual kill timestamps are unavailable.
+  -- Preserve legacy daily/weekly lifetime-HK records for existing consumers.
+  -- KWC 3.0 World PvP rankings use weeklyWorld, populated only by the native
+  -- World area counter in refreshArea; battleground and lifetime deltas never
+  -- contribute to that ranking.
   p.honor.daily=p.honor.daily or {}
   p.weekly=p.weekly or {}
   local todayKey=day()
@@ -451,7 +524,9 @@ function K.PvP.RefreshHonor()
   p.honor.lastRead=time();p.honor.originAt=p.honor.lastRead
   p.honor.firstObserved=p.honor.firstObserved or lifetime
   if K.Send and (p.honor.lastBroadcast~=lifetime or not p.honor.lastBroadcastAt or time()-p.honor.lastBroadcastAt>600) then
-   if K.Send('HONOR2',table.concat({lifetime,weekKey,p.weekly[weekKey] or 0,todayKey,p.honor.daily[todayKey] or 0},';')) then p.honor.lastBroadcast=lifetime;p.honor.lastBroadcastAt=time();diagnostics.sent=diagnostics.sent+1;diagnostics.lastSentAt=time() end
+   if K.Send('HONOR2',table.concat({lifetime,weekKey,p.weekly[weekKey] or 0,todayKey,p.honor.daily[todayKey] or 0},';')) then
+    p.honor.lastBroadcast=lifetime;p.honor.lastBroadcastAt=time();diagnostics.sent=diagnostics.sent+1;diagnostics.lastSentAt=time()
+   end
   end
  end
  if today~=nil then p.honor.today=today end
@@ -534,11 +609,17 @@ end)
 -- avoids dropping a valid two-name player just because the roster was late.
 local function acceptHonor(sender,msg,fromQueue)
  local value=msg:match('^2;HONOR;(%d+)$')
+ local baselineAt
  local total,wk,wval,dk,dval=msg:match('^2;HONOR2;(%d+);(%d%d%d%d%-W%d%d);(%d+);(%d%d%d%d%-%d%d%-%d%d);(%d+)$')
+ if not total then
+  total,wk,wval,baselineAt,dk,dval=msg:match('^2;HONOR3;(%d+);(%d%d%d%d%-W%d%d);(%d+);(%d+);(%d%d%d%d%-%d%d%-%d%d);(%d+)$')
+ end
  if not value and not total then reject('Invalid honor payload',sender);return false end
  local n=tonumber(total or value)
  if not n or n>100000000 then reject('invalid lifetime',sender);return true end
  if total and (tonumber(wval)>n or tonumber(dval)>n) then reject('invalid period totals',sender);return true end
+ baselineAt=tonumber(baselineAt)
+ if baselineAt and (baselineAt<1500000000 or baselineAt>time()+300) then reject('invalid weekly baseline',sender);return true end
  local id=peerCanonical(sender)
  if not id then
   if not fromQueue then
@@ -559,8 +640,14 @@ local function acceptHonor(sender,msg,fromQueue)
  if id~=raw and KWCDB.pvp[raw] then
   KWCDB.pvp[id]=merge(KWCDB.pvp[id],KWCDB.pvp[raw]);KWCDB.pvp[raw]=nil
  end
- local p=KWCDB.pvp[id] or {weekly={},honor={}}
- p.honor=p.honor or {};p.weekly=p.weekly or {}
+ local p=KWCDB.pvp[id] or {weekly={},weeklyWorld={},honor={}}
+ p.honor=p.honor or {};p.weekly=p.weekly or {};p.weeklyWorld=p.weeklyWorld or {}
+ local worldWeekly=msg:match('^2;HONOR3;')~=nil
+ local oldWorldBaseline=tonumber(p.weeklyWorldBaselineAt)
+ if baselineAt and wk==week() and p.weeklyWorldBaselineKnown==true
+  and oldWorldBaseline and oldWorldBaseline>0 and baselineAt<oldWorldBaseline then
+  pendingHonor[sender]=nil;outcome('Stale weekly baseline');return true
+ end
  -- Legacy direct totals carry no observation timestamp. Lifetime counts
  -- are cumulative, so a smaller packet cannot establish newer state.
  if p.honor.available and n<(tonumber(p.honor.lifetime) or 0) then
@@ -568,13 +655,33 @@ local function acceptHonor(sender,msg,fromQueue)
   outcome('Stale honor total')
   return true
  end
- if p.honor.available and n==p.honor.lifetime and not p.honor.cached
-  and (not total or ((p.weekly[wk] or 0)>=tonumber(wval) and ((p.honor.daily or {})[dk] or 0)>=tonumber(dval))) then
+ local weeklyMap=worldWeekly and p.weeklyWorld or p.weekly
+ local oldBaseline=worldWeekly and p.weeklyWorldBaselineAt or p.honor.weeklyBaselineAt
+ local baselineMatches=not baselineAt or oldBaseline==baselineAt
+ if p.honor.available and n==p.honor.lifetime and not p.honor.cached and baselineMatches
+  and (not total or ((weeklyMap[wk] or 0)>=tonumber(wval) and
+   (worldWeekly or ((p.honor.daily or {})[dk] or 0)>=tonumber(dval)))) then
   pendingHonor[sender]=nil;outcome('Duplicate honor record');return true
  end
  p.honor.lifetime=n;p.honor.available=true;p.honor.peerReported=true;p.honor.cached=nil;p.honor.lastRead=time();p.honor.originAt=p.honor.lastRead
  if total then
-  p.weekly[wk]=math.max(tonumber(p.weekly[wk]) or 0,tonumber(wval));p.honor.daily=p.honor.daily or {};p.honor.daily[dk]=math.max(tonumber(p.honor.daily[dk]) or 0,tonumber(dval))
+  if worldWeekly then
+   p.weeklyWorld[wk]=math.max(tonumber(p.weeklyWorld[wk]) or 0,tonumber(wval))
+   trimWeeklyWorld(p)
+  else
+   p.weekly[wk]=math.max(tonumber(p.weekly[wk]) or 0,tonumber(wval))
+   p.honor.daily=p.honor.daily or {};p.honor.daily[dk]=math.max(tonumber(p.honor.daily[dk]) or 0,tonumber(dval))
+  end
+  if wk==week() then
+   if worldWeekly then
+    p.weeklyWorldObservedWeek=wk;p.weeklyWorldAt=time()
+    p.weeklyWorldBaselineAt=baselineAt;p.weeklyWorldBaselineKnown=true
+   else
+    p.honor.weeklyKey=wk;p.honor.weeklyAt=time()
+    if baselineAt then p.honor.weeklyBaselineAt=baselineAt;p.honor.weeklyBaselineKnown=true
+    elseif not p.honor.weeklyBaselineAt then p.honor.weeklyBaselineAt=time();p.honor.weeklyBaselineKnown=false end
+   end
+  end
  end
  KWCDB.pvp[id]=p
  pendingHonor[sender]=nil
@@ -604,7 +711,7 @@ K.On('CLUB_UPDATED',onGuildReady)
 K.On('CHAT_MSG_ADDON',function(prefix,msg,channel,sender)
  if prefix~='KWC3' or channel~='GUILD' or type(msg)~='string' or type(sender)~='string' then return end
  local version,kind=msg:match('^(%d+);([A-Z0-9]+);')
- if kind~='HONOR' and kind~='HONOR2' and kind~='HKAREA' then return end
+ if kind~='HONOR' and kind~='HONOR2' and kind~='HONOR3' and kind~='HKAREA' then return end
  if not K.IsMember(sender) then reject('Sender not verified',sender);return end
  if version~='2' then reject('Unsupported PvP protocol',sender);return end
  if kind=='HKAREA' then return end
