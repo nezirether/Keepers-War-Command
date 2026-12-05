@@ -224,6 +224,7 @@ function W.LeaderRow(parent,width)
  local f=frame(parent,width or 520,top)
  f.bg=skinned(f,'rowStandard','row','BACKGROUND');f.bg:SetAllPoints(f)
  f.edge=fill(f,'rowEdge','BORDER');f.edge:SetPoint('BOTTOMLEFT');f.edge:SetPoint('BOTTOMRIGHT');f.edge:SetHeight(1)
+ f.sel=fill(f,'selected','ARTWORK');f.sel:SetAllPoints(f);f.sel:SetAlpha(0.28);f.sel:Hide()
  f.mark=text(f,D.type.number,'muted','narrow');f.mark:SetPoint('LEFT',f,'LEFT',10,0);f.mark:SetWidth(36)
  f.portrait=W.Portrait(f,'m');f.portrait:SetPoint('LEFT',f,'LEFT',52,0)
  f.name=text(f,D.type.body+1,'text','display');f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',10,-1)
@@ -249,6 +250,7 @@ function W.LeaderRow(parent,width)
   self.state={tier=tier,position=position,name=entry.name,value=entry.value,selected=selected and true or false,
    textured=path~=nil,height=self:GetHeight()}
   self.selected=selected and true or false
+  if selected then self.sel:Show() else self.sel:Hide() end
  end
  return f
 end

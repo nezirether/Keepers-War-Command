@@ -135,7 +135,9 @@ function R.Update(self)
    r.name:SetText((row.priority and '* ' or '')..row.name)
    r.sub:SetText((row.members or 0)..' known members · seen '..ago(row.lastSeen))
    r.value:SetText(R.KD(row.kills,row.deaths,row.kd))
-   r.bg.kwcSelected=self.selected and self.selected.key==row.key
+   local on=self.selected and self.selected.key==row.key
+   r.bg:SetColorTexture(unpack(D.Color(on and 'selected' or 'row')))
+   r.sel=on
   else r.row=nil;r:Hide() end
  end
  self.pager:SetRange(#self.list>0 and self.offset+1 or 0,math.min(#self.list,self.offset+self.perPage),#self.list)

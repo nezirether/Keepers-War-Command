@@ -57,6 +57,7 @@ end
 H.Check('rows take tier by position',okTier)
 row:Set(F.leaders[1],1,true)
 H.Check('top row is taller and selected',row.state.height==D.size.rowHeightTop and row.state.selected and row.state.value==12480)
+H.Check('selected leaderboard row shows its highlight and clears it',row.sel.shown==true and (function() row:Set(F.leaders[1],1,false);local off=row.sel.shown==false;row:Set(F.leaders[1],1,true);return off end)())
 H.Check('neutral rows use flat tier colours not textures',row.state.textured==false and row.bg.kwcFlat=='legendary')
 row:Set(F.leaders[7],7)
 H.Check('scourge/lowercase fixture resolves; R0 is Unranked',row.portrait.state.race=='Undead' and row.portrait.state.class=='WARLOCK' and row.rank.state.title=='Unranked' and row.state.height==D.size.rowHeight)
