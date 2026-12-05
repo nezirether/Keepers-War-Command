@@ -298,6 +298,11 @@ function World:Client(name,opts)
  env.IsInGuild=function() return c.inGuild~=false end
  env.GetGuildInfo=function(unit)
   if c.inGuild==false then return nil end
+  if unit=='target' and c.target then
+   local name=c.target.guildName or c.target.guild
+   if not name then return nil end
+   return name,'Enemy Rank',9
+  end
   local m=world:Member(c.name);return world.guildName,m and ('Rank'..m.rank) or 'Member',m and m.rank or 9
  end
  env.GetNumGuildMembers=function() if c.inGuild==false then return 0,0 end;return #world.roster,#world.roster end

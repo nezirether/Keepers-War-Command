@@ -206,7 +206,7 @@ function K.Send(kind,payload)
  return K.Net.Send('KWC3',msg,'GUILD')
 end
 local guildFields={'ops','bounties','responses','deletions','raidSignups','raidCommand','raidCommandTemplates',
- 'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils'}
+ 'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils','guildRivalries'}
 local activeGuild,guildBound
 function K.GuildScope()
  if not IsInGuild() or not C_Club or not C_Club.GetGuildClubId then return end
