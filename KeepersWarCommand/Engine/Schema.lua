@@ -2,7 +2,7 @@
 -- Migrations never delete records or move guild/personal data; rollback clients
 -- continue reading the existing 2.0.8 fields.
 local K=KWC
-local Schema={CURRENT=1,migrations={}}
+local Schema={CURRENT=2,migrations={}}
 K.Schema=Schema
 
 -- Version 0 represents every pre-E2 KWCDB root, including 2.0.8 SavedVariables.
@@ -10,6 +10,25 @@ K.Schema=Schema
 Schema.migrations[1]=function(db)
  if type(db.migrations)~='table' then db.migrations={} end
  db.migrations.rootSchema=1
+end
+
+-- E13c creates only the public faction-board namespace and default-off controls.
+-- Existing guild and personal SavedVariables are left byte-for-byte untouched.
+Schema.migrations[2]=function(db)
+ if db.v3~=nil and type(db.v3)~='table' then error('v3 root is not a table') end
+ db.v3=db.v3 or {}
+ if db.v3.faction~=nil and type(db.v3.faction)~='table' then error('v3 faction root is not a table') end
+ db.v3.faction=db.v3.faction or {}
+ if db.settings~=nil and type(db.settings)~='table' then error('settings root is not a table') end
+ db.settings=db.settings or {}
+ if db.settings.factionBoard~=nil and type(db.settings.factionBoard)~='table' then error('faction board settings are not a table') end
+ local prefs=db.settings.factionBoard or {}
+ if prefs.browse==nil then prefs.browse=false end
+ if prefs.participate==nil then prefs.participate=false end
+ if prefs.showGuild==nil then prefs.showGuild=false end
+ db.settings.factionBoard=prefs
+ db.migrations=db.migrations or {}
+ db.migrations.factionBoardStore=1
 end
 
 local function copy(value,seen)
