@@ -3,6 +3,8 @@
 Source audited: `main` @ `9e75452` (release 2.0.8), 2026-12-05. Read-only audit; no addon code changed.
 Audit method: full read of manifest, load order, Core/Identity/Network/Operations/PvP/InstanceAlerts, grep sweeps of every Engine/UI file, ran the repo gate on Lua 5.1 + LuaJIT, fetched competitor pages. **Not done: any in-game measurement** (see §7).
 
+> **Scope change (owner, 2026-12-05):** KWC 3.0 is PvP + guild management. Raid Tools (F13, F14) leave active scope and release packages but source and SavedVariables are preserved. Feature-parity no longer applies to F13/F14. See `RAID_TOOLS_REMOVAL_ASSIGNMENT.md`. Raid-focused UI (Raids page, Dashboard spoils/raid cards, Guild Hall "Raid Operations") drops out of the 3.0 navigation and concepts.
+
 ## 0. Blocking finding — KWCC source is not in this repository
 
 - `KeepersWarCommand_Command` (KWCC) exists on **no** remote branch (`main`, `dev/ui-2.0`, `work-laptop/development`, `release/*`, `codex/*`). `git log --all` shows no history for it. The 2026-11-24 handoff says the public branch "excludes the officer companion implementation".
@@ -40,8 +42,8 @@ Every row must stay green. "Where" is the owning file(s); "Verify" is how 3.0 pr
 | F10 | Alert art, sounds, popup layout/placement, Toast, Celebrations, Winter Veil seasonal art | `AlertArt.lua`, `AlertSounds.lua`, `AlertFrameControls.lua`, `Toast.lua`, `WinterVeil.lua` | alert_art, alert_layout, alert_placement |
 | F11 | Tactical Map: guild positions, OpenMap/GuildMap interop, consent, staleness, no retransmit, privacy | `TacticalMap.lua`, `TacticalCompat.lua`, `TacticalBroadcast.lua`, `UI/TacticalMap.lua` | tactical_* (not in gate) |
 | F12 | Guild LFG, Guild Services/Professions (recipe search) | `GuildLFG*.lua`, `GuildServices*.lua`, `GuildProfessions.lua` | guild_lfg_*, guild_services |
-| F13 | Raid signups, Raid Command, WarSpoils (+preview), raid templates | `RaidSignup.lua`, `RaidCommand.lua`, `WarSpoils*.lua` | raid_command_sync, warspoils |
-| F14 | Raid Tools: ready check/screen, gear audit, cooldown roster, BR counter, combat timer, don't-release, attendance, encounter phases, boss data, notepad, auto-invite | `Engine/RaidTools/**` | raid_tools_* |
+| F13 | **SIDELINED (owner directive 2026-12-05)** — Raid signups, Raid Command, WarSpoils (+preview), raid templates | `RaidSignup.lua`, `RaidCommand.lua`, `WarSpoils*.lua` | raid_command_sync, warspoils |
+| F14 | **SIDELINED (owner directive 2026-12-05)** — Raid Tools: ready check/screen, gear audit, cooldown roster, BR counter, combat timer, don't-release, attendance, encounter phases, boss data, notepad, auto-invite | `Engine/RaidTools/**` | raid_tools_* |
 | F15 | Guild Records (Oddities boards), sampling every 300 s | `GuildRecords.lua` | guild_records(legacy) |
 | F16 | Guild sync (KWC4), deletions, board activity, recovery, audit | `Sync.lua`, `Network.lua` | guild_sync_* (not in gate) |
 | F17 | Identity: GUID-verified rename migration | `Identity.lua` | identity_rename |
