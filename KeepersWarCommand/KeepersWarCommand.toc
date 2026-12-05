@@ -8,6 +8,7 @@
 ## X-Build: stable 2.0.8
 ## X-Curse-Project-ID: 1801567
 Engine/Core.lua
+Engine/Schema.lua
 UI/Kit.lua
 UI/PublicThemes.lua
 UI/ThemeCatalog.lua

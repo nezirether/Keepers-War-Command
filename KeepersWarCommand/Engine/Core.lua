@@ -216,7 +216,7 @@ function K.GuildScope()
  if type(id)=='string' and id:match('^%d+$') and #id<=24 then return id end
 end
 local function bindGuild()
- if not KWCDB then return end
+ if not KWCDB or (K.Schema and K.Schema.readOnly) then return end
  local scope=K.GuildScope()
  local d=KWCDB
  if guildBound and activeGuild==scope then return end
@@ -279,6 +279,10 @@ function K.GuildDebug()
   checker and checker.requests or 0,checker and checker.responses or 0))
 end
 function K.Init()
+ if K.Schema and not K.Schema.Initialize() then
+  K.Say('SavedVariables schema is newer or unreadable; KWC is in read-only safe mode. '..tostring(K.Schema.reason))
+  return false
+ end
  local fresh=KWCDB==nil
  -- A new install has no settings yet. KWCDB itself may already exist, because
  -- Raid Tools creates it while files load.
@@ -309,6 +313,7 @@ F:RegisterEvent('ADDON_LOADED')
 pcall(F.RegisterEvent,F,'INITIAL_CLUBS_LOADED')
 F:SetScript('OnEvent',function(_,event,...)
  if event=='ADDON_LOADED' and ...=='KeepersWarCommand' then K.Init() end
+ if K.Schema and K.Schema.readOnly then return end
  if event=='PLAYER_GUILD_UPDATE' or event=='GUILD_ROSTER_UPDATE' or event=='INITIAL_CLUBS_LOADED' or event=='PLAYER_ENTERING_WORLD' or event=='CLUB_ADDED' or event=='CLUB_REMOVED' or event=='CLUB_UPDATED' or event=='CHAT_MSG_ADDON' then bindGuild() end
  if event=='CHAT_MSG_ADDON' and KWCDB and not activeGuild then
   local prefix,_,channel=...
