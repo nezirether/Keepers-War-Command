@@ -4,7 +4,24 @@ Layout/hierarchy are KWC 3.0 concepts; the art is the shipped Trogdor art. Not i
 import os,glob,sys
 from PIL import Image
 sys.argv=[sys.argv[0]]
-from build_concepts import CSS,rc
+from build_concepts import CSS,rc as _rc_text
+# Concept-only stand-in for the client's round race faces (raceicon128-<race>-<sex> atlas). Original simple busts.
+_SK={'Hu':('#e2b494','#5a3a22','',0),'Dw':('#d9a07a','#c0502a','beard',0),'Gn':('#ecc0a2','#9fd0f0','small',0),'NE':('#8d7cc4','#2fb59a','ears',0),
+     'Or':('#6d9d4c','#1a1a1a','tusk',0),'Ud':('#a3b093','#2a2a2a','hollow',0),'Ta':('#8a5a3a','#3a2412','horns',0),'Tr':('#4f86a6','#e07a1f','tusk2',0)}
+def rc(race,cls,col,size=''):
+    skin,hair,feat,_=_SK.get(race,('#b3a58a','#333','',0))
+    f=''
+    if feat=='horns': f='<path d="M9 11 Q3 6 7 2 Q9 7 13 9Z M31 11 Q37 6 33 2 Q31 7 27 9Z" fill="#e8dcc0"/>'
+    if feat in('ears',): f='<path d="M10 20 L0 12 L11 15Z M30 20 L40 12 L29 15Z" fill="%s"/>'%skin
+    if feat=='tusk': f='<path d="M14 27 L13 21 L16 25Z M26 27 L27 21 L24 25Z" fill="#f4efd8"/>'
+    if feat=='tusk2': f='<path d="M13 28 L11 21 L16 25Z M27 28 L29 21 L24 25Z" fill="#f4efd8"/><path d="M18 3 L22 3 L24 12 L16 12Z" fill="%s"/>'%hair
+    beard='<path d="M12 24 Q20 40 28 24 Q20 30 12 24Z" fill="%s"/>'%hair if feat=='beard' else ''
+    hollow='<circle cx="16" cy="19" r="2.2" fill="#111"/><circle cx="24" cy="19" r="2.2" fill="#111"/>' if feat=='hollow' else '<circle cx="16" cy="19" r="1.4" fill="#222"/><circle cx="24" cy="19" r="1.4" fill="#222"/>'
+    head=18 if feat=='small' else 20
+    svg=(f'<svg viewBox="0 0 40 40"><path d="M2 40 Q4 29 20 29 Q36 29 38 40Z" fill="#3a2e22"/>{f}'
+         f'<ellipse cx="20" cy="19" rx="{head*0.55:.1f}" ry="{head*0.62:.1f}" fill="{skin}"/>'
+         f'<path d="M9 17 Q10 5 20 5 Q30 5 31 17 Q26 10 20 10 Q14 10 9 17Z" fill="{hair}"/>{hollow}{beard}</svg>')
+    return f'<span class="rc {size}">{svg}<u style="background:{col}">{cls}</u></span>'
 HERE=os.path.dirname(os.path.abspath(__file__));ASSETS=os.path.join(HERE,'trogdor-assets')
 SRC=os.path.join(HERE,'..','..','..','KeepersWarCommand','Media','WarRoomClassic')
 os.makedirs(ASSETS,exist_ok=True)
@@ -38,6 +55,7 @@ if NEUTRAL:
 .crest.tab{background:linear-gradient(135deg,#3b3b3b 50%,#7a1d12 50%)}.crest.tab:after{content:none}
 .tier{background:var(--flat)!important;border:1px solid var(--edge);border-radius:2px}.tier:after{display:none}
 '''
+T+='.rc svg{width:100%;height:100%;border-radius:50%}.rc{font-size:0}'
 ICON={'Dashboard':'Nav_Dashboard','Leaderboards':'Nav_Leaderboards','World PvP':'Nav_Operations','Bounty Board':'Nav_Bounty','Calls to Arms':'Nav_CTA','Guild Records':'Nav_Services','Guild Hall':'Nav_Services','Faction War Board':'Nav_Leaderboards','Tactical Map':'Nav_Sync','Alerts':'Nav_Alerts','Settings':'Nav_Settings'}
 NAV=[('War Room',['Dashboard','Leaderboards','World PvP','Bounty Board','Calls to Arms','Guild Records']),('Guild Support',['Guild Hall','Tactical Map']),('Faction (opt-in)',['Faction War Board']),('Advanced',['Alerts','Settings'])]
 def nav(active):
