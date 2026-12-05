@@ -205,7 +205,7 @@ function K.Send(kind,payload)
  local msg='2;'..K.Clean(kind,18)..';'..K.Clean(payload,210)
  return K.Net.Send('KWC3',msg,'GUILD')
 end
-local guildFields={'ops','bounties','responses','deletions','raidSignups',
+local guildFields={'ops','bounties','responses','deletions','raidSignups','raidCommand','raidCommandTemplates',
  'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils'}
 local activeGuild,guildBound
 function K.GuildScope()
@@ -231,8 +231,11 @@ local function bindGuild()
   for _,field in ipairs(guildFields) do d.unscopedGuildArchive[field]=d[field] end
   d.guildPartitionInitialized=true
  elseif d.guildPartitionBound and d.guildPartitions[d.guildPartitionBound] then
-  -- Top-level aliases may have been replaced by modules before logout.
-  for _,field in ipairs(guildFields) do d.guildPartitions[d.guildPartitionBound][field]=d[field] end
+  -- Top-level aliases are normally present for the bound guild. If a partial
+  -- SavedVariables write omitted one, retain its partitioned historical value.
+  for _,field in ipairs(guildFields) do
+   if d[field]~=nil then d.guildPartitions[d.guildPartitionBound][field]=d[field] end
+  end
  end
  local current={}
  if scope then
