@@ -95,6 +95,30 @@ check(not samePledge and pledgeWhy=='duplicate','duplicate pledge accepted')
 local otherPledge={};for k,v in pairs(pledge) do otherPledge[k]=v end;otherPledge.sender='Pledger Two-Emerald Dream'
 check(cache.Observe(otherPledge,now+7),'independent pledger was deduplicated against another sender')
 
+local weeklyA=assert(P.Decode(wires[6],scope,'Reporter A-Emerald Dream',now))
+local weeklyB={};for k,v in pairs(weeklyA) do weeklyB[k]=v end;weeklyB.sender='Reporter B-Emerald Dream'
+local interleaved=assert(P.NewReplayCache(16,300))
+check(interleaved.Observe(weeklyA,now),'weekly report from sender A rejected')
+check(interleaved.Observe(weeklyB,now+1),'weekly report from sender B rejected')
+local duplicateB,duplicateWhy=interleaved.Observe(weeklyB,now+2)
+check(not duplicateB and duplicateWhy=='duplicate','second sender weekly replay accepted')
+weeklyB.delta=weeklyB.delta-1
+local staleB,staleWhy=interleaved.Observe(weeklyB,now+3)
+check(not staleB and staleWhy=='stale revision','second sender lower weekly score accepted')
+weeklyA.delta=weeklyA.delta+1
+check(interleaved.Observe(weeklyA,now+4),'sender B changed sender A weekly revision')
+
+local guildA=assert(P.Decode(wires[7],scope,'Reporter A-Emerald Dream',now))
+local guildB={};for k,v in pairs(guildA) do guildB[k]=v end;guildB.sender='Reporter B-Emerald Dream'
+local guildCache=assert(P.NewReplayCache(16,300))
+check(guildCache.Observe(guildA,now),'guild report from sender A rejected')
+check(guildCache.Observe(guildB,now+1),'guild report from sender B rejected')
+local duplicateGuild,guildWhy=guildCache.Observe(guildB,now+2)
+check(not duplicateGuild and guildWhy=='duplicate','second sender guild replay accepted')
+guildB.sum=guildB.sum-1
+local staleGuild,guildStaleWhy=guildCache.Observe(guildB,now+3)
+check(not staleGuild and guildStaleWhy=='stale revision','second sender lower guild score accepted')
+
 local bounded=assert(P.NewReplayCache(2,300))
 local function bPacket(id)
  local p={type='B',realm=base.realm,faction=base.faction,week=week,id=id,rev=1,target='Target',targetRealm=base.realm,

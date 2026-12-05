@@ -252,16 +252,16 @@ function P.NewReplayCache(limit,ttl)
   local id,revision,bindSender=identity(packet)
   if not text(id,100) or not integer(revision,0,1000000000) then return false,'invalid replay identity' end
   prune(now)
-  local key=packet.type..'/'..id
-  local old=records[key]
   local senderKey=string.lower(packet.sender)
+  local key=packet.type..'/'..id
+  if not bindSender then key=key..'/'..senderKey end
+  local old=records[key]
   if old then
    if bindSender and old.sender~=senderKey then return false,'original sender mismatch' end
    if old.sender==senderKey and revision<=old.revision then
     if revision==old.revision then return false,'duplicate' end
     return false,'stale revision'
    end
-   if not bindSender and old.sender~=senderKey then key=key..'/'..senderKey;old=records[key] end
   end
   if records[key]==nil then
    if #order>=limit then records[table.remove(order,1)]=nil end
