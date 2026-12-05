@@ -67,3 +67,16 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Integration** — Claude's exact-head GO covered #13 head `be229c0ddf76c1e19f0e1ddfdd6ddf72f952a63b`, with 56/56 suites passing on Lua 5.1 and LuaJIT. Merged PR #13 into `kwc3/integration` only as merge commit `285113b682b796cfdc2fcce9f3f2ab7bce18910c`; `main` was not changed.
 - **Rebase/conflicts** — Rebased E2 commit onto the updated integration branch. Resolved `tests/run_all.sh` by retaining the complete 56-suite gate and adding `tests/schema_migration.lua` after `tests/kwc_load.lua` (57 suites). Resolved `docs/HANDOFF.md` by retaining both E0 and E2 records and updating the E2 base/next-action details.
 - **Validation and next action** — Run the full 57-suite gate, Lua syntax/TOC checks, then request Claude exact-head QA. Keep #14 unmerged pending QA.
+
+## 2026-12-05 — E13b Faction War Board protocol (Codex)
+
+- **Scope and base** — E13b on `kwc3/e13b-fwb-protocol`, based on `kwc3/integration` at `285113b682b796cfdc2fcce9f3f2ab7bce18910c` (after E0, before E2). No transport, storage, UI, or public-availability claim is included.
+- **Changes** — Added the `KWCF1` header/body codec, exact per-type schemas, printable-ASCII and 255-byte checks, receiver scope/own-echo validation, bounded expiry, and bounded in-memory revision deduplication. Sender identity is transport-supplied, never payload-supplied. Added a standalone wire-format and trust-boundary note plus deterministic binary and byte-mutation fuzz tests.
+- **Validation** — `bash tests/run_all.sh --public-only` → `GATE: PASS`, 57/57 suites on LuaJIT 2.1 and 57/57 on Lua 5.1.5. The new protocol suite passed 5,832 assertions, rejecting 3,000 binary inputs and 2,327 mutated packets on both runtimes. Lua syntax, TOC paths, global-write lint, `bash -n`, and `git diff --check` pass.
+- **Next action** — Rebase onto the now-updated integration branch (E2), preserve both TOC and runner registrations, then request exact-head independent QA. No live cross-guild transport is claimed.
+
+## 2026-12-05 — E2 integration and E13b rebase (Codex)
+
+- **Integration** — PR #14 was merged into `kwc3/integration` at `8be98e33cf747c031848214993e0b6264dd08cad` after Claude's exact-head GO at `8d6b7925c8b01a7b9bc15ff44fc84f5e2fcd9e35`. `main` was not changed.
+- **Rebase/conflicts** — Rebased E13b from the #13 integration base onto E2. Resolved `KeepersWarCommand.toc` by retaining both `Engine/Schema.lua` and `Engine/FactionBoard/Protocol.lua`; resolved `tests/run_all.sh` by retaining both schema migration and FWB1 protocol suites (58 suites total); retained the E2 and E13b handoff entries.
+- **Validation and next action** — The pre-rebase E13b commit passed all 57 suites on Lua 5.1.5 and LuaJIT 2.1, including the 5,832-assertion protocol fuzz suite. Run the new protocol and schema suites plus syntax/TOC/lint checks on the combined rebased candidate, then request exact-head independent QA. No transport or faction-wide availability claim.
