@@ -1,0 +1,308 @@
+-- KWC 3.0 pages: War Room dashboard, Leaderboards (+ player profile), Bounty Board.
+-- Each page is built once from K.Design widgets and refreshed in place.
+local K=KWC
+local V=K.V3 or {};K.V3=V
+local D=K.Design
+local W=D.Widgets
+local Sh,Data=V.Shell,V.Data
+local Pg={};V.Pages=Pg
+
+local function button(parent,label,w,variant,onClick)
+ local b=CreateFrame('Button',nil,parent);b:SetSize(w,28)
+ b.bg=W.skinned(b,variant=='primary' and 'buttonPrimary' or 'buttonSecondary',variant=='primary' and 'button' or 'row','BACKGROUND');b.bg:SetAllPoints(b)
+ b.label=W.text(b,D.type.body,'text','body');b.label:SetPoint('CENTER');b.label:SetText(label)
+ b:SetScript('OnClick',function() if onClick then K.Kit.Safe(onClick,b) end end)
+ function b:SetLabel(t) self.label:SetText(t) end
+ return b
+end
+local function input(parent,w,maxLetters)
+ local e=CreateFrame('EditBox',nil,parent);e:SetSize(w,26);e:SetAutoFocus(false);e:SetMaxLetters(maxLetters or 60)
+ e:SetTextInsets(8,8,0,0)
+ if e.SetFontObject and _G.ChatFontNormal then e:SetFontObject(_G.ChatFontNormal) end
+ e.bg=W.fill(e,'row','BACKGROUND');e.bg:SetAllPoints(e)
+ e:SetScript('OnEscapePressed',function(self) self:ClearFocus() end)
+ return e
+end
+Pg.button,Pg.input=button,input
+
+local function pager(parent,onPage)
+ local p=CreateFrame('Frame',nil,parent);p:SetSize(150,26)
+ p.prev=button(p,'<',28,nil,function() onPage(-1) end);p.prev:SetPoint('RIGHT',p,'RIGHT',-34,0)
+ p.next=button(p,'>',28,nil,function() onPage(1) end);p.next:SetPoint('RIGHT',p,'RIGHT',0,0)
+ p.text=W.text(p,D.type.small,'muted','narrow');p.text:SetPoint('RIGHT',p.prev,'LEFT',-8,0)
+ function p:SetRange(first,last,total) self.text:SetText(total>0 and (first..'-'..last..' / '..total) or '0') end
+ return p
+end
+
+------------------------------------------------------------- Leaderboards
+local LB={key='leaderboards',board='world',query='',offset=0,selected=nil,perPage=8}
+local BOARDS={{'world','World PvP'},{'battleground','Battlegrounds'},{'lifetime','Lifetime HKs'}}
+Pg.Leaderboards=LB
+
+function LB.Build(self,host)
+ self.tabs={}
+ for i,b in ipairs(BOARDS) do
+  local t=button(host,b[2],120,nil,function() self.board=b[1];self.offset=0;self.selected=nil;Sh.Update() end)
+  t:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*126,0);t.id=b[1];self.tabs[i]=t
+ end
+ self.search=input(host,170,24);self.search:SetPoint('TOPRIGHT',host,'TOPRIGHT',-300,-1)
+ self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.offset=0;Sh.Update() end)
+ self.mine=button(host,'Show my rank',120,nil,function() self:JumpToMe() end);self.mine:SetPoint('TOPRIGHT',host,'TOPRIGHT',-170,0)
+ self.refresh=button(host,'Refresh my stats',150,'primary',function()
+  if K.PvP and K.PvP.RefreshMyStats then K.PvP.RefreshMyStats() end
+  if K.PvP and K.PvP.RequestGuildHonor then K.PvP.RequestGuildHonor(true) end
+  Sh.Refresh(true)
+ end);self.refresh:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,0)
+ self.rows={}
+ for i=1,self.perPage do
+  local r=W.LeaderRow(host,host:GetWidth()>0 and host:GetWidth()-300 or 640)
+  r:SetPoint('TOPLEFT',host,'TOPLEFT',0,-44-(i-1)*(D.size.rowHeight+2))
+  r:EnableMouse(true)
+  r:SetScript('OnMouseUp',function() self.selected=r.entry;Sh.Update() end)
+  self.rows[i]=r
+ end
+ self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('TOPRIGHT',host,'TOPRIGHT',-300,-44-self.perPage*(D.size.rowHeight+2)-4)
+ self.detail=W.PlayerDetail(host,280,{onPostBounty=function(entry) Sh.Show('bounties',{compose=entry.name}) end})
+ self.detail:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.detail:SetHeight(360)
+ self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
+end
+
+function LB.Page(self,d)
+ local n=#self.list
+ local o=self.offset+d*self.perPage
+ if o<0 then o=0 end
+ if o>=n then return end
+ self.offset=o;Sh.Update()
+end
+function LB.JumpToMe(self)
+ local pos,_,entry=Data.MyPosition(self.board)
+ if pos then self.offset=math.floor((pos-1)/self.perPage)*self.perPage;self.selected=entry;Sh.Update() end
+end
+
+function LB.Update(self)
+ if not self.rows then return end
+ self.list=Data.Leaders(self.board,self.query)
+ for _,t in ipairs(self.tabs) do t.bg:SetAlpha(t.id==self.board and 1 or 0.55) end
+ local total=#self.list
+ local ranked=0;for _,e in ipairs(self.list) do if e.value then ranked=ranked+1 end end
+ for i,r in ipairs(self.rows) do
+  local e=self.list[self.offset+i]
+  if e then
+   r.entry=e
+   local pos=e.value and (self.offset+i) or nil
+   r:Set(e,pos,self.selected and self.selected.name==e.name)
+   if not e.value then r.value:SetText('—');r.mark:SetText('') end
+   r:Show()
+  else r.entry=nil;r:Hide() end
+ end
+ self.pager:SetRange(total>0 and self.offset+1 or 0,math.min(total,self.offset+self.perPage),total)
+ self.empty:SetText(total==0 and 'No guildmates have reported honorable kills yet. Open the War Room on guildmates\' clients or press Refresh my stats.' or '')
+ local sel=self.selected or self.list[1]
+ if sel then
+  local pos
+  for i,e in ipairs(self.list) do if e.name==sel.name then pos=e.value and i or nil end end
+  self.detail:Set(sel,pos,ranked,nil)
+ else self.detail:Set(nil) end
+ self.state={board=self.board,total=total,ranked=ranked,offset=self.offset,shown=math.min(self.perPage,math.max(0,total-self.offset))}
+end
+Sh.Register(LB)
+
+----------------------------------------------------------------- Bounties
+local BB={key='bounties',filter='ACTIVE',view='posters',offset=0,selected=nil,query=''}
+Pg.Bounties=BB
+
+function BB.Build(self,host)
+ self.filters={}
+ for i,f in ipairs({{'ACTIVE','Active'},{'ALL','All'},{'CLOSED','Closed'}}) do
+  local b=button(host,f[2],80,nil,function() self.filter=f[1];self.offset=0;self.selected=nil;Sh.Update() end)
+  b:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*86,0);b.id=f[1];self.filters[i]=b
+ end
+ self.toggle=button(host,'List view',90,nil,function() self.view=self.view=='posters' and 'list' or 'posters';self.offset=0;Sh.Update() end)
+ self.toggle:SetPoint('TOPLEFT',host,'TOPLEFT',270,0)
+ self.post=button(host,'Post bounty',130,'primary',function() self:OpenForm() end);self.post:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,0)
+ self.items={}
+ self.posters={}
+ self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('BOTTOMLEFT',host,'BOTTOMLEFT',0,0)
+ self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
+ -- detail / actions
+ local d=CreateFrame('Frame',nil,host);d:SetSize(280,420);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
+ d.bg=W.fill(d,'panel','BACKGROUND');d.bg:SetAllPoints(d)
+ d.poster=W.BountyPoster(d);d.poster:SetPoint('TOP',d,'TOP',0,-10)
+ d.info=W.text(d,D.type.small,'muted','body');d.info:SetPoint('TOP',d.poster,'BOTTOM',0,-8);d.info:SetWidth(250)
+ local acts={{'claim','Claim kill'},{'complete','Mark completed'},{'withdraw','Withdraw'},{'reopen','Reopen'},{'sight','Report sighting here'}}
+ d.btn={}
+ for i,a in ipairs(acts) do
+  local b=button(d,a[2],250,nil,function() self:Act(a[1]) end);b:SetPoint('TOP',d,'TOP',0,-250-(i-1)*32);d.btn[a[1]]=b
+ end
+ d:Hide()
+ -- composer
+ local f=CreateFrame('Frame',nil,host);f:SetSize(380,230);f:SetPoint('CENTER',host,'CENTER',0,0);f:SetFrameLevel(host:GetFrameLevel()+20)
+ f.bg=W.fill(f,'panel','BACKGROUND');f.bg:SetAllPoints(f);f.edge=W.fill(f,'gold','BORDER')
+ f.edge:SetPoint('TOPLEFT');f.edge:SetPoint('TOPRIGHT');f.edge:SetHeight(2)
+ f.title=W.text(f,D.type.section,'gold','display');f.title:SetPoint('TOPLEFT',f,'TOPLEFT',16,-14);f.title:SetText('Post a bounty')
+ local y=-46
+ f.fields={}
+ for _,def in ipairs({{'target','Enemy name'},{'reason','Reason (optional)'},{'reward','Reward, e.g. 50g'}}) do
+  local l=W.text(f,D.type.kicker,'faint','narrow');l:SetPoint('TOPLEFT',f,'TOPLEFT',16,y);l:SetText(def[2]:upper())
+  local e=input(f,348,def[1]=='reason' and 48 or 36);e:SetPoint('TOPLEFT',f,'TOPLEFT',16,y-14);f.fields[def[1]]=e;y=y-52
+ end
+ f.submit=button(f,'Post bounty',130,'primary',function() self:SubmitForm() end);f.submit:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-16,14)
+ f.cancel=button(f,'Cancel',90,nil,function() f:Hide() end);f.cancel:SetPoint('RIGHT',f.submit,'LEFT',-8,0)
+ f:Hide();self.form=f
+end
+
+function BB.OpenForm(self,name)
+ local f=self.form
+ f.fields.target:SetText(name or '');f.fields.reason:SetText('');f.fields.reward:SetText('')
+ f:Show();f.fields.target:SetFocus()
+end
+function BB.SubmitForm(self)
+ local f=self.form
+ local target=K.Clean and K.Clean(f.fields.target:GetText(),36) or f.fields.target:GetText()
+ if not target or target=='' then K.Say('Enter an enemy name.');return end
+ local ok=K.Operations.AddBounty(target,{target=target,reason=K.Clean(f.fields.reason:GetText(),48),reward=K.Clean(f.fields.reward:GetText(),25)})
+ if ok then f:Hide() end
+ Sh.Refresh(true)
+end
+function BB.OnShow(self,arg)
+ if type(arg)=='table' and arg.compose then self:OpenForm(arg.compose) end
+ if arg==true then self:OpenForm() end
+end
+
+function BB.Page(self,d)
+ local per=self.perPage or 1
+ local o=self.offset+d*per
+ if o<0 or o>=#self.list then return end
+ self.offset=o;Sh.Update()
+end
+
+local function canManage(b)
+ local me=UnitName and UnitName('player') or ''
+ local e=b._raw
+ return (K.SameGuildMember and K.SameGuildMember(e.author,me)) or tostring(e.author):lower()==tostring(me):lower() or (K.IsOfficer and K.IsOfficer())
+end
+function BB.Act(self,what)
+ local b=self.selected
+ if not b then return end
+ local O=K.Operations
+ if what=='claim' then O.ClaimBounty(b.id)
+ elseif what=='complete' then O.ChangeStatus('BOUNTY',b.id,'COMPLETED')
+ elseif what=='withdraw' then O.ChangeStatus('BOUNTY',b.id,'CANCELLED')
+ elseif what=='reopen' then O.ChangeStatus('BOUNTY',b.id,'ACTIVE')
+ elseif what=='sight' then
+  local zone=GetRealZoneText and GetRealZoneText() or ''
+  O.AddSighting(b.id,zone,'')
+ end
+ Sh.Refresh(true)
+end
+
+function BB.Update(self)
+ if not self.items then return end
+ self.list=Data.Bounties(self.filter,self.query)
+ for _,t in ipairs(self.filters) do t.bg:SetAlpha(t.id==self.filter and 1 or 0.55) end
+ self.toggle:SetLabel(self.view=='posters' and 'List view' or 'Poster view')
+ local hostW=self.host:GetWidth();if not hostW or hostW<=0 then hostW=760 end
+ local avail=hostW-300
+ local grid=D.Layout.Grid(avail,D.size.posterW,D.size.posterH,12,1)
+ local per
+ if self.view=='posters' then per=math.max(1,grid.columns*math.max(1,math.floor((self.host:GetHeight()>0 and self.host:GetHeight()-80 or 420)/(D.size.posterH+12)))) else per=8 end
+ self.perPage=per
+ if self.offset>=#self.list then self.offset=0 end
+ for _,p in ipairs(self.posters) do p:Hide() end
+ for _,r in ipairs(self.items) do r:Hide() end
+ local sel=self.selected
+ local found=false
+ if self.selected then for _,b in ipairs(self.list) do if b.id==self.selected.id then self.selected=b;found=true end end end
+ if not found then self.selected=self.list[self.offset+1] end
+ for i=1,per do
+  local b=self.list[self.offset+i];if not b then break end
+  if self.view=='posters' then
+   local g=D.Layout.Grid(avail,D.size.posterW,D.size.posterH,12,i).slots[i]
+   local p=self.posters[i]
+   if not p then p=W.BountyPoster(self.host);p:EnableMouse(true);self.posters[i]=p end
+   p:ClearAllPoints();p:SetPoint('TOPLEFT',self.host,'TOPLEFT',g.x,-44-g.y)
+   p.bounty=b;p:SetScript('OnMouseUp',function() self.selected=p.bounty;Sh.Update() end)
+   p:Set(b);p:Show()
+  else
+   local r=self.items[i]
+   if not r then r=W.BountyListRow(self.host,avail);r:EnableMouse(true);self.items[i]=r end
+   r:ClearAllPoints();r:SetPoint('TOPLEFT',self.host,'TOPLEFT',0,-44-(i-1)*(D.size.rowHeight+2))
+   r.bounty=b;r:SetScript('OnMouseUp',function() self.selected=r.bounty;Sh.Update() end)
+   r:Set(b,self.selected and self.selected.id==b.id);r:Show()
+  end
+ end
+ local total=#self.list
+ self.pager:SetRange(total>0 and self.offset+1 or 0,math.min(total,self.offset+per),total)
+ self.empty:SetText(total==0 and 'No bounties here. Post one to mark an enemy for the guild.' or '')
+ local d=self.drawer
+ if self.selected then
+  local b=self.selected
+  d:Show();d.poster:Set(b)
+  local bits={}
+  if b.reason and b.reason~='' then bits[#bits+1]='Why: '..b.reason end
+  if b.author then bits[#bits+1]='Posted by '..tostring(b.author) end
+  bits[#bits+1]=(b.sightings or 0)..' sighting(s)'
+  d.info:SetText(table.concat(bits,'\n'))
+  local active=b.status=='active'
+  local manage=canManage(b)
+  d.btn.claim:SetShown(active);d.btn.sight:SetShown(active)
+  d.btn.complete:SetShown(active and manage);d.btn.withdraw:SetShown(active and manage);d.btn.reopen:SetShown((not active) and manage)
+ else d:Hide() end
+ self.state={filter=self.filter,view=self.view,total=total,perPage=per,selected=self.selected and self.selected.id}
+end
+Sh.Register(BB)
+
+------------------------------------------------------------------ Dashboard
+local DB={key='dashboard'}
+Pg.Dashboard=DB
+
+function DB.Build(self,host)
+ self.tiles={}
+ for i,label in ipairs({'MY WORLD HK','MY POSITION','ACTIVE BOUNTIES','GUILD REPORTING'}) do
+  local t=CreateFrame('Frame',nil,host);t:SetSize(180,64);t:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*190,0)
+  t.bg=W.fill(t,'panel','BACKGROUND');t.bg:SetAllPoints(t)
+  t.value=W.text(t,D.type.numberLarge,'text','display');t.value:SetPoint('TOPLEFT',t,'TOPLEFT',12,-8)
+  t.label=W.text(t,D.type.kicker,'faint','narrow');t.label:SetPoint('TOPLEFT',t.value,'BOTTOMLEFT',0,-2);t.label:SetText(label)
+  self.tiles[i]=t
+ end
+ self.head=W.text(host,D.type.section,'gold','display');self.head:SetPoint('TOPLEFT',host,'TOPLEFT',0,-84);self.head:SetText('TOP WARRIORS')
+ self.rows={}
+ for i=1,5 do
+  local r=W.LeaderRow(host,500);r:SetPoint('TOPLEFT',host,'TOPLEFT',0,-110-(i-1)*(D.size.rowHeight+2))
+  r:EnableMouse(true);r:SetScript('OnMouseUp',function() Pg.Leaderboards.selected=r.entry;Sh.Show('leaderboards') end)
+  self.rows[i]=r
+ end
+ self.bhead=W.text(host,D.type.section,'gold','display');self.bhead:SetPoint('TOPLEFT',host,'TOPLEFT',530,-84);self.bhead:SetText('LATEST BOUNTIES')
+ self.brows={}
+ for i=1,5 do
+  local r=W.BountyListRow(host,230);r:SetPoint('TOPLEFT',host,'TOPLEFT',530,-110-(i-1)*(D.size.rowHeight+2))
+  r:EnableMouse(true);r:SetScript('OnMouseUp',function() Pg.Bounties.selected=r.bounty;Sh.Show('bounties') end)
+  self.brows[i]=r
+ end
+ self.bempty=W.text(host,D.type.body,'muted','body');self.bempty:SetPoint('TOPLEFT',host,'TOPLEFT',530,-122)
+ self.cta=button(host,'Post bounty',130,'primary',function() Sh.Show('bounties',true) end);self.cta:SetPoint('TOPLEFT',host,'TOPLEFT',530,-110-5*(D.size.rowHeight+2)-8)
+ self.lb=button(host,'Full leaderboard',150,nil,function() Sh.Show('leaderboards') end);self.lb:SetPoint('TOPLEFT',host,'TOPLEFT',0,-110-5*(D.size.rowHeight+2)-8)
+end
+
+function DB.Update(self)
+ if not self.rows then return end
+ local pos,total,entry=Data.MyPosition('world')
+ local list=Data.Leaders('world')
+ local ranked=0;for _,e in ipairs(list) do if e.value then ranked=ranked+1 end end
+ local bounties=Data.Bounties('ACTIVE')
+ self.tiles[1].value:SetText(entry and entry.value and D.Number(entry.value) or '—')
+ self.tiles[2].value:SetText(pos and ('#'..pos..'/'..ranked) or '—')
+ self.tiles[3].value:SetText(tostring(#bounties))
+ self.tiles[4].value:SetText(ranked..'/'..#list)
+ for i,r in ipairs(self.rows) do
+  local e=list[i]
+  if e and e.value then r.entry=e;r:Set(e,i,false);r:Show() else r.entry=nil;r:Hide() end
+ end
+ for i,r in ipairs(self.brows) do
+  local b=bounties[i]
+  if b then r.bounty=b;r:Set(b,false);r:Show() else r.bounty=nil;r:Hide() end
+ end
+ self.bempty:SetText(#bounties==0 and 'No active bounties.' or '')
+ self.state={reporting=ranked,members=#list,bounties=#bounties,position=pos}
+end
+Sh.Register(DB)

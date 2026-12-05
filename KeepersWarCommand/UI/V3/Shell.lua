@@ -1,0 +1,124 @@
+-- KWC 3.0 War Room shell: guild-branded frame with navigation and a page host.
+-- Pages not yet rebuilt open the 2.0 War Room page of the same id, so no
+-- feature is lost while 3.0 pages land one by one.
+local K=KWC
+local V=K.V3 or {};K.V3=V
+local D=K.Design
+local S={pages={}};V.Shell=S
+V.defaultOn=true -- dev builds route /kt here; stored setting overrides
+
+local frame,nav,header,content,current,built
+local FRAME_W,FRAME_H=1040,680
+
+function S.Enabled()
+ local v=KWCDB and KWCDB.settings and KWCDB.settings.ui3
+ if v==nil then return V.defaultOn end
+ return v and true or false
+end
+function S.SetEnabled(on) if KWCDB and KWCDB.settings then KWCDB.settings.ui3=on and true or false end end
+
+-- page={key,Build(page,host),Update(page,arg),OnShow(page,arg)}
+function S.Register(page) S.pages[page.key]=page;return page end
+function S.Implements(key) return S.pages[key]~=nil end
+
+-- Optional KWCDB.settings.ui3Skin = 'neutral'|'trogdor' overrides the automatic choice.
+function S.Brand()
+ local pref=KWCDB and KWCDB.settings and KWCDB.settings.ui3Skin
+ return D.Brand.Apply(pref)
+end
+
+local function build()
+ if built then return end
+ built=true
+ frame=CreateFrame('Frame','KWC3_WarRoom',UIParent)
+ frame:SetSize(FRAME_W,FRAME_H);frame:SetPoint('CENTER')
+ frame:SetFrameStrata('HIGH');frame:SetToplevel(true);frame:SetClampedToScreen(true)
+ frame:SetMovable(true);frame:EnableMouse(true);frame:RegisterForDrag('LeftButton')
+ frame:SetScript('OnDragStart',function(f) f:StartMoving() end)
+ frame:SetScript('OnDragStop',function(f) f:StopMovingOrSizing() end)
+ frame.bg=D.Widgets.fill(frame,'base','BACKGROUND');frame.bg:SetAllPoints(frame)
+ frame.rail=D.Widgets.fill(frame,'panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
+ if UISpecialFrames then tinsert(UISpecialFrames,'KWC3_WarRoom') end
+ header=D.Widgets.ShellHeader(frame,D.size.navWidth+20)
+ header:SetPoint('TOPLEFT',frame,'TOPLEFT',4,-8)
+ nav=D.Widgets.NavList(frame,function(key) S.Show(key) end,D.size.navWidth)
+ nav:SetPoint('TOPLEFT',frame,'TOPLEFT',10,-78)
+ content=CreateFrame('Frame',nil,frame)
+ content:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+36,-16)
+ content:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT',-16,16)
+ S.content=content
+ frame.title=D.Widgets.text(content,D.type.title,'text','display');frame.title:SetPoint('TOPLEFT',content,'TOPLEFT',0,0)
+ frame.sub=D.Widgets.text(content,D.type.body,'muted','body');frame.sub:SetPoint('TOPLEFT',frame.title,'BOTTOMLEFT',0,-2)
+ local close=CreateFrame('Button',nil,frame);close:SetSize(24,24);close:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-8,-8)
+ close.label=D.Widgets.text(close,D.type.section,'muted','body');close.label:SetPoint('CENTER');close.label:SetText('x')
+ close:SetScript('OnClick',function() frame:Hide() end)
+ -- Brand follows guild changes and skin switches.
+ frame:RegisterEvent('PLAYER_GUILD_UPDATE')
+ frame:SetScript('OnEvent',function() S.ApplyBrand() end)
+ frame:Hide()
+end
+
+function S.ApplyBrand()
+ if not built then return end
+ local b=S.Brand()
+ header:SetBrand(b)
+ S.brand=b
+end
+
+function S.Frame() build();return frame end
+function S.IsShown() return frame and frame:IsShown() end
+function S.Current() return current end
+
+local TITLES={dashboard={'War Room','Your guild at a glance.'},leaderboards={'Leaderboards','Honorable kills by guildmate.'},
+ bounties={'Bounty Board','Mark enemies, report sightings, claim the kill.'}}
+
+function S.Show(key,arg)
+ key=D.Nav.Find(key) and key or 'dashboard'
+ if not S.Implements(key) then
+  -- Not rebuilt yet: use the 2.0 page and keep 3.0 out of the way.
+  if frame then frame:Hide() end
+  local W2=K.WarRoom2
+  if W2 and S.legacyShow then S.legacyShow(key,arg) end
+  return false
+ end
+ build()
+ S.ApplyBrand()
+ local page=S.pages[key]
+ if current and current~=page and current.host then current.host:Hide() end
+ current=page
+ if not page.host then
+  page.host=CreateFrame('Frame',nil,content)
+  page.host:SetPoint('TOPLEFT',content,'TOPLEFT',0,-58);page.host:SetPoint('BOTTOMRIGHT',content,'BOTTOMRIGHT',0,0)
+  K.Kit.Safe(page.Build,page,page.host)
+ end
+ page.host:Show()
+ local t=TITLES[key] or {key,''}
+ frame.title:SetText(t[1]);frame.sub:SetText(t[2])
+ frame:Show()
+ if page.OnShow then K.Kit.Safe(page.OnShow,page,arg) end
+ S.Update()
+ if KWCDB and KWCDB.settings then KWCDB.settings.ui3LastPage=key end
+ return true
+end
+
+function S.Update()
+ if not (frame and frame:IsShown() and current) then return end
+ nav:Refresh(current.key,V.Data.Badges())
+ if current.Update then K.Kit.Safe(current.Update,current) end
+end
+
+function S.Toggle(key)
+ build()
+ if frame:IsShown() and (not key or (current and current.key==key)) then frame:Hide();return end
+ S.Show(key or (KWCDB and KWCDB.settings and KWCDB.settings.ui3LastPage) or 'dashboard')
+end
+
+-- Coalesced refresh (sync traffic can be bursty).
+local dirty,since=false,0
+local ticker=CreateFrame('Frame')
+ticker:SetScript('OnUpdate',function(_,dt)
+ since=since+dt
+ if not dirty or since<0.25 then return end
+ since=0;dirty=false;S.Update()
+end)
+function S.Refresh(now) dirty=true;if now then since=1 end end
