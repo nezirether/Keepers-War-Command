@@ -21,3 +21,10 @@ Status: concept. Images are rendered from HTML using the **real 2.0.8 textures a
 - No new art is needed for the Trogdor pack; E8 should reference existing TGAs through the Brand module's pack table.
 - `build_trogdor.py` converts the TGAs to PNG into a git-ignored `trogdor-assets/` at build time only.
 - Known concept gaps: stand-in fonts, "Or/Hu" text standing in for race icons, dashboard has spare space.
+
+## Neutral default for every guild (owner requirement)
+The neutral skin is the **default for all guilds**; the Trogdor pack is an opt-in overlay (auto-enabled only for "Keepers of Trogdor"). Both share one layout, components, rank/race+class icons and guild-tabard crest, so a guild never loses a feature by not having Trogdor art.
+
+- Neutral concepts: `N1-neutral-leaderboards.png`, `N2-neutral-bounty-board.png`, `N3-neutral-dashboard.png` (`NEUTRAL=1 python3 build_trogdor.py`).
+- Neutral = flat tier colours (gold/purple/blue/charcoal), no dragon art, guild name and tabard crest from the guild ("Your Guild" placeholder), same near-black/gold/crimson chrome as 2.0.8.
+- Skin boundary for E8: a `Skin` table (`neutral`, `trogdor`) selects textures per component; every component must render correctly with the `neutral` table (no texture required).

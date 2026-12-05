@@ -11,6 +11,7 @@ os.makedirs(ASSETS,exist_ok=True)
 for f in glob.glob(SRC+'/*.tga')+glob.glob(SRC+'/WorldPvP/*.tga'):
     Image.open(f).convert('RGBA').save(os.path.join(ASSETS,os.path.basename(f)[:-4]+'.png'))
 A=lambda n:'trogdor-assets/'+n+'.png'
+NEUTRAL=os.environ.get('NEUTRAL')=='1'
 T=CSS+"""
 .win{background:#070707}.win:before,.win:after{display:none}
 .corner{position:absolute;width:56px;height:56px;z-index:7;background-size:100%% 100%%}
@@ -29,6 +30,14 @@ T=CSS+"""
 .pf{position:relative;width:104px;height:104px;margin:0 auto}.pf img{position:absolute;inset:0;width:100%%;height:100%%}.pf .rc{position:absolute;left:24px;top:30px}
 .crest.tab{background:url(%s) center/62%% no-repeat,var(--bc,#8a1d18)}.crest.tab:after{content:none}
 """ % (A('Header_Leaderboards'),A('Header_Bounty'),A('ClassicNavActive'),A('RowSelected'),A('ClassicTableHeader'),A('Tab_Selected'),A('ConceptPrimaryNormal'),A('ConceptSecondaryNormal'),A('Crest_SmallMark'))
+if NEUTRAL:
+    T=CSS+'''
+.corner,.pf img{display:none}.plate{height:58px;border:1px solid #2F1E00;background:linear-gradient(90deg,#1a1411,#0d0b0a)}
+.nav i{display:none}.wood{background:#A67846;color:#2a1a08;height:30px;border:0}
+.win:before,.win:after{display:none}.pf{width:78px;height:78px}.pf .rc{left:8px!important;top:8px!important;transform:scale(1.15)}
+.crest.tab{background:linear-gradient(135deg,#3b3b3b 50%,#7a1d12 50%)}.crest.tab:after{content:none}
+.tier{background:var(--flat)!important;border:1px solid var(--edge);border-radius:2px}.tier:after{display:none}
+'''
 ICON={'Dashboard':'Nav_Dashboard','Leaderboards':'Nav_Leaderboards','World PvP':'Nav_Operations','Bounty Board':'Nav_Bounty','Calls to Arms':'Nav_CTA','Guild Records':'Nav_Services','Guild Hall':'Nav_Services','Raids':'Nav_Raid','Tactical Map':'Nav_Sync','Alerts':'Nav_Alerts','Settings':'Nav_Settings'}
 NAV=[('War Room',['Dashboard','Leaderboards','World PvP','Bounty Board','Calls to Arms','Guild Records']),('Guild Support',['Guild Hall','Raids','Tactical Map']),('Advanced',['Alerts','Settings'])]
 def nav(active):
@@ -41,13 +50,14 @@ def nav(active):
     return h
 def shell(sid,active,title,sub,body,plate_cls=''):
     corners=''.join(f'<i class="corner" style="{p};background-image:url({A("ConceptCorner"+k)})"></i>' for k,p in [('TL','left:-6px;top:-6px'),('TR','right:-6px;top:-6px'),('BL','left:-6px;bottom:-6px'),('BR','right:-6px;bottom:-6px')])
-    return f'''<section class="screen" id="{sid}"><div class="win" style="overflow:visible">{corners}<div class="left"><div class="brand"><div class="crest tab" style="--bc:#7a1d12"></div><div><small>Keepers of Trogdor</small><b>War Room</b></div></div>{nav(active)}<div class="help">/kt help</div></div><div class="right"><div class="plate {plate_cls}"><div><h1>{title}</h1><p>{sub}</p></div></div>{body}</div></div><div class="wm">CONCEPT · TROGDOR ART PACK = REAL 2.0.8 TEXTURES · NOT AN IN-GAME SCREENSHOT</div></section>'''
+    return f'''<section class="screen" id="{sid}"><div class="win" style="overflow:visible">{corners}<div class="left"><div class="brand"><div class="crest tab" style="--bc:#7a1d12"></div><div><small>{'Your Guild' if NEUTRAL else 'Keepers of Trogdor'}</small><b>War Room</b></div></div>{nav(active)}<div class="help">/kt help</div></div><div class="right"><div class="plate {plate_cls}"><div><h1>{title}</h1><p>{sub}</p></div></div>{body}</div></div><div class="wm">CONCEPT · {'NEUTRAL DEFAULT (ANY GUILD, NO TROGDOR ART)' if NEUTRAL else 'TROGDOR ART PACK = REAL 2.0.8 TEXTURES'} · NOT AN IN-GAME SCREENSHOT</div></section>'''
 W=('W','#C79C6E');M=('M','#69CCF0');D=('D','#FF7D0A');SH=('S','#0070DE');R=('R','#FFF569');WL=('Wl','#9482C9')
 rows=[(1,'Gorehowl',(14,'High Warlord'),'12,480','Or',W,'Legendary','#ffc83d'),(2,'Frostwyrm',(13,'Warlord'),'9,114','Tr',M,'Epic','#b07cff'),(3,'Thornclaw',(12,'General'),'8,702','Ta',D,'Epic','#b07cff'),(4,'Lightbrand',(10,'Champion'),'2,310','Ta',SH,'Elite','#6fb4ff'),(5,'Deathmark',(9,'Centurion'),'2,044','Or',WL,'Elite','#6fb4ff'),(6,'Shadowstep',(5,'First Sergeant'),'1,320','Ud',R,'Standard','#b3a58a'),(7,'Stormcall',(3,'Sergeant'),'1,102','Or',SH,'Standard','#b3a58a'),(8,'Hexweaver',(0,'Unranked'),'998','Ud',WL,'Standard','#b3a58a')]
+FLAT={'Legendary':('linear-gradient(90deg,#4a1a10,#1a0e0b)','#a8741f'),'Epic':('linear-gradient(90deg,#2e1a44,#140f1a)','#5a3a80'),'Elite':('linear-gradient(90deg,#14304a,#0e141a)','#2d5f8c'),'Standard':('#252221','#3a332e')}
 def lrow(r,n,rk,v,race,cl,tier,c):
     h=62 if r==1 else 54 if r<6 else 46
-    emb=f'<img src="{A("Emblem_"+tier)}" style="width:34px;height:34px">' if r<6 else f'<b style="width:34px;color:var(--t2);text-align:center">#{r}</b>'
-    return f'<div class="tier" style="--rowimg:url({A("Row_"+tier)});height:{h}px"><div>{emb}{rc(race,cl[0],cl[1],"m")}<div><span class="ser" style="font-size:{16 if r==1 else 13}px">{n}</span><small class="tag" style="--c:{c}"><span class="rk">{rk[0]}</span>{rk[1]}</small></div><span class="num ser" style="font-size:{23 if r==1 else 17}px">{v}</span></div></div>'
+    emb=(f'<b style="width:34px;color:{c};text-align:center;font-size:15px">#{r}</b>' if NEUTRAL else f'<img src="{A("Emblem_"+tier)}" style="width:34px;height:34px">') if r<6 else f'<b style="width:34px;color:var(--t2);text-align:center">#{r}</b>'
+    return f'<div class="tier" style="--rowimg:url({A("Row_"+tier)});--flat:{FLAT[tier][0]};--edge:{FLAT[tier][1]};height:{h}px"><div>{emb}{rc(race,cl[0],cl[1],"m")}<div><span class="ser" style="font-size:{16 if r==1 else 13}px">{n}</span><small class="tag" style="--c:{c}"><span class="rk">{rk[0]}</span>{rk[1]}</small></div><span class="num ser" style="font-size:{23 if r==1 else 17}px">{v}</span></div></div>'
 lb=''.join(lrow(*r) for r in rows)
 S=[]
 S.append(shell('s01','Leaderboards','Leaderboards','Honorable kills by guildmate — world PvP first.',f'''
@@ -76,4 +86,4 @@ S.append(shell('s03','Dashboard','Dashboard','The state of the war at a glance.'
 <div class="card"><h3>YOUR STANDING</h3><div style="display:flex;gap:16px;align-items:center"><img src="{A('Emblem_Elite')}" style="width:52px"><div><div class="stat">#4</div><div class="sub">World PvP rank · <span class="rk">10</span>Champion</div></div><div><div class="stat" style="font-size:19px">2,310</div><div class="sub">World HK <span class="up">▲37 wk</span></div></div></div></div></div>
 <div class="grid" style="grid-template-columns:1.6fr 1fr;flex:1;min-height:0;overflow:hidden"><div class="card"><h3>TOP BOUNTIES</h3><div style="display:flex;gap:8px;padding-top:4px;transform:scale(.9);transform-origin:0 0">{poster('Arthasx','Human Warrior · 60','Hillsbrad · 4m','500g',-2,'Legendary','Hu','W','#C79C6E')}{poster('Sylwind','Night Elf Rogue · 58','Arathi · 1h','250g',1.5,'Epic','NE','R','#FFF569')}{poster('Jainax','Human Mage · 60','STV · 3h','120g',-1,'Epic','Hu','M','#69CCF0','CLAIMED','cl')}{poster('Brakka','Dwarf Hunter · 57','Arathi · 5h','90g',1,'Standard','Dw','H','#ABD473')}</div><div class="sub" style="margin-top:8px">+4 more · <b style="color:var(--gold)">Open Bounty Board →</b></div></div>
 <div class="card"><h3>WAR LOG</h3><div class="tl"><div><b>Thrall</b> killed Jainax @ STV</div><div><b>Gromma</b> opened Call to Arms</div><div><b>Vol</b> spotted Sylwind @ Hillsbrad</div><div><b>Bob</b> fell to Arthasx @ Arathi</div><div><b>Pledge</b> 250g on Sylwind</div><div><b>Thrall</b> confirmed kill on Jainax</div></div></div></div>'''))
-open(os.path.join(HERE,'concepts-trogdor.html'),'w').write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>KWC 3.0 Trogdor pack concepts</title><style>'+T+'</style></head><body>'+''.join(S)+'</body></html>')
+open(os.path.join(HERE,'concepts-'+('neutral' if NEUTRAL else 'trogdor')+'.html'),'w').write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>KWC 3.0 concepts</title><style>'+T+'</style></head><body>'+''.join(S)+'</body></html>')
