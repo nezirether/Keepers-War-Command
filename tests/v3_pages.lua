@@ -79,5 +79,20 @@ H.Check('3.0 pages table has no retired pages',V.Shell.pages.lfg==nil and V.Shel
 c.env.KWCDB.settings.ui3Skin='neutral';V.Shell.ApplyBrand()
 H.Check('skin override applies',D.CurrentSkin and D.CurrentSkin()=='neutral' or V.Shell.brand.skin=='neutral')
 c.env.KWCDB.settings.ui3Skin=nil
+
+-- weekly tab: hidden without the engine, honest note and rows with it
+V.Shell.Show('leaderboards')
+LB.board='weekly';V.Shell.Update()
+H.Check('weekly tab hidden and board falls back without the engine',LB.board=='world' and LB.tabs[2]:IsShown()==false)
+local realRank=K.PvP.Rankings
+K.PvP.WeeklyRankings=function() return {} end
+K.PvP.WeeklyInfo=function() return {week='2026-W49',boundary='UTC Monday 00:00'} end
+K.PvP.Rankings=function(m) if m=='weekly' then return {{name='Brakka',value=42,status='Partial',snapshot={at=1}},{name='Cinder',status='Awaiting Stats'}} end return realRank(m) end
+LB.board='weekly';V.Shell.Update()
+H.Check('weekly tab shows with the engine and lists weekly rows',LB.tabs[2]:IsShown()==true and LB.state.board=='weekly' and LB.list[1].name=='Brakka' and LB.list[1].value==42 and LB.state.ranked==1)
+H.Check('weekly note is explicit about scope and partial data',LB.note:GetText():find('WORLD PVP HKS ONLY',1,true)~=nil and LB.note:GetText():find('PARTIAL',1,true)~=nil and LB.note:GetText():find('2026-W49',1,true)~=nil)
+LB.board='world';V.Shell.Update()
+H.Check('note clears on other boards',LB.note:GetText()=='')
+K.PvP.Rankings=realRank;K.PvP.WeeklyRankings=nil;K.PvP.WeeklyInfo=nil
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('v3_pages') and 0 or 1)

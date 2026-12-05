@@ -7,6 +7,7 @@ w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
 local K=c.env.KWC;local V=K.V3;local R=V.Pages.Rivalries;local Sh=V.Shell
 local now=c.env.time()
 
+K.Rivalries=nil -- real engine now ships; simulate its absence
 Sh.Show('rivalries')
 H.Check('page registers and opens with no engine API: honest empty state',Sh.IsShown() and R.state.ok==false and R.state.total==0 and R.empty.text:find('not part of this build',1,true)~=nil)
 

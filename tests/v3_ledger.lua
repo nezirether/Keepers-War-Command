@@ -10,6 +10,7 @@ H.Check('amount parsing',L.Parse('25')==250000 and L.Parse('25g')==250000 and L.
 H.Check('bad amounts are rejected',L.Parse('')==nil and L.Parse('abc')==nil and L.Parse('-5')==nil and L.Parse('5x')==nil and L.Parse(nil)==nil)
 
 K.Operations.AddBounty('Arthasx',{target='Arthasx',reward='75g'})
+K.Operations.BountyLedger=nil;K.Operations.PledgeBounty=nil;K.Operations.RecordBountyPayment=nil -- real engine now ships; simulate its absence
 Sh.Show('bounties');Sh.Update()
 H.Check('without the engine API the pot button is hidden',L.Available()==false and BB.drawer.btn.pot:IsShown()==false)
 
