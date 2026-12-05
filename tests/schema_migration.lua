@@ -16,6 +16,8 @@ H.Check('2.0.8 root migrates to schema 2',db.schemaVersion==2 and db.migrations.
 H.Check('migration stores compact versioned backups',db.schemaBackups['1']~=nil and db.schemaBackups['1'].schemaVersion==nil and db.schemaBackups['1'].migrations==nil and db.schemaBackups['2']~=nil)
 H.Check('faction store migration is additive and disabled by default',type(db.v3)=='table' and type(db.v3.faction)=='table' and db.settings.factionBoard.browse==false and db.settings.factionBoard.participate==false and db.settings.factionBoard.showGuild==false)
 H.Check('migration preserves legacy and partitioned data',db.guildPartitions['4242'].ops[1].id=='guild-cta' and db.unscopedGuildArchive.ops[1].id=='legacy-cta' and db.unscopedGuildArchive.bounties[1].id=='legacy-bounty' and db.unscopedGuildArchive.pvp.Ash.honor.lifetime==42)
+local fresh=boot()
+H.Check('new schema install retains tactical-map disclosure defaults',fresh.env.KWCDB.settings.tacticalMap.newInstall==true and fresh.env.KWCDB.settings.factionBoard.browse==false)
 local marker=db.migrations.rootSchema
 local probe={sentinel={value=7}}
 local ok,_,version=c.env.KWC.Schema.Migrate(probe)

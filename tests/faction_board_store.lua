@@ -29,7 +29,32 @@ H.Check('a claimer cannot mark the poster payment state',not S.Apply(paid,now))
 paid.sender='Poster One'
 H.Check('poster may mark payment',S.Apply(paid,now))
 local weekly={type='W',realm=scope.realm,faction=scope.faction,week=week,player='Ash Ember',scoreWeek=week,baselineAt=now-60,delta=42,sender='Ash Ember'}
-H.Check('weekly rows are stored separately from lifetime guild PvP',S.Apply(weekly,now) and opened.weekly['ash ember/'..week].delta==42 and db.v3.faction[scope.key].weekly['ash ember/'..week].delta==42)
+local weeklyKey='ash ember/'..week..'/ash ember'
+H.Check('weekly rows are sender-scoped and separate from lifetime guild PvP',S.Apply(weekly,now) and opened.weekly[weeklyKey].delta==42 and db.v3.faction[scope.key].weekly[weeklyKey].delta==42)
+H.Check('exact weekly replay is rejected',not S.Apply(weekly,now))
+opened.receipts={}
+H.Check('stored weekly revision still rejects replay after receipt eviction',not S.Apply(weekly,now) and opened.weekly[weeklyKey].delta==42)
+local weeklyHigher={};for k,v in pairs(weekly) do weeklyHigher[k]=v end;weeklyHigher.delta=43
+H.Check('weekly score accepts only a higher same-sender revision',S.Apply(weeklyHigher,now) and opened.weekly[weeklyKey].delta==43)
+local weeklyStale={};for k,v in pairs(weekly) do weeklyStale[k]=v end;weeklyStale.delta=41
+H.Check('weekly score rejects lower same-sender revisions',not S.Apply(weeklyStale,now) and opened.weekly[weeklyKey].delta==43)
+local forgedWeekly={};for k,v in pairs(weekly) do forgedWeekly[k]=v end;forgedWeekly.sender='Mallory'
+H.Check('weekly score sender must be the reported player',not S.Apply(forgedWeekly,now) and opened.weekly[weeklyKey].delta==43)
+local guildWeek={type='G',realm=scope.realm,faction=scope.faction,week=week,guild='Keepers',scoreWeek=week,sum=1500,reporters=5,sender='Reporter One'}
+local guildKey='keepers/'..week..'/reporter one'
+H.Check('guild weekly rows preserve sender attribution',S.Apply(guildWeek,now) and opened.guildWeekly[guildKey].sum==1500 and opened.guildWeekly[guildKey].reporter=='Reporter One')
+H.Check('exact guild weekly replay is rejected',not S.Apply(guildWeek,now))
+local guildOther={};for k,v in pairs(guildWeek) do guildOther[k]=v end;guildOther.sender='Reporter Two';guildOther.sum=1800
+H.Check('interleaved guild reporters retain independent rows',S.Apply(guildOther,now) and opened.guildWeekly[guildKey].sum==1500 and opened.guildWeekly['keepers/'..week..'/reporter two'].sum==1800)
+local guildLower={};for k,v in pairs(guildWeek) do guildLower[k]=v end;guildLower.sum=1499
+H.Check('lower same-sender guild aggregate revision is rejected',not S.Apply(guildLower,now) and opened.guildWeekly[guildKey].sum==1500)
+opened.weekly['legacy scout/'..week]={player='Legacy Scout',scoreWeek=week,baselineAt=now-120,delta=8}
+opened.receipts['W/legacy scout/'..week]={sender='Legacy Scout',revision=8,seenAt=now}
+opened.guildWeekly['legacy guild/'..week]={guild='Legacy Guild',scoreWeek=week,sum=90,reporters=2}
+opened.receipts['G/legacy guild/'..week]={sender='Reporter One',revision=90,seenAt=now}
+local migratedRows=S.Open()
+H.Check('legacy weekly rows migrate with their original reporter intact',migratedRows.weekly['legacy scout/'..week..'/legacy scout'].delta==8 and migratedRows.weekly['legacy scout/'..week]==nil)
+H.Check('legacy guild weekly rows migrate without discarding the aggregate',migratedRows.guildWeekly['legacy guild/'..week..'/reporter one'].sum==90 and migratedRows.guildWeekly['legacy guild/'..week]==nil)
 local wrongScope={};for k,v in pairs(weekly) do wrongScope[k]=v end;wrongScope.realm='OtherRealm';wrongScope.player='Enemy'
 H.Check('wrong realm cannot enter this realm cache',not S.Apply(wrongScope,now))
 local extra={};for k,v in pairs(weekly) do extra[k]=v end;extra.guildPrivate='never serialize'

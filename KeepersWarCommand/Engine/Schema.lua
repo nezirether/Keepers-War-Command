@@ -20,13 +20,9 @@ Schema.migrations[2]=function(db)
  if db.v3.faction~=nil and type(db.v3.faction)~='table' then error('v3 faction root is not a table') end
  db.v3.faction=db.v3.faction or {}
  if db.settings~=nil and type(db.settings)~='table' then error('settings root is not a table') end
- db.settings=db.settings or {}
- if db.settings.factionBoard~=nil and type(db.settings.factionBoard)~='table' then error('faction board settings are not a table') end
- local prefs=db.settings.factionBoard or {}
- if prefs.browse==nil then prefs.browse=false end
- if prefs.participate==nil then prefs.participate=false end
- if prefs.showGuild==nil then prefs.showGuild=false end
- db.settings.factionBoard=prefs
+ if db.settings and db.settings.factionBoard~=nil and type(db.settings.factionBoard)~='table' then
+  error('faction board settings are not a table')
+ end
  db.migrations=db.migrations or {}
  db.migrations.factionBoardStore=1
 end

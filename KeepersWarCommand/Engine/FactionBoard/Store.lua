@@ -13,6 +13,18 @@ Store.RECEIPT_TTL=7*86400
 local function integer(v,min,max)
  return type(v)=='number' and v==v and v%1==0 and v>=min and v<=max
 end
+local function nameKey(value)
+ if type(value)~='string' then return nil end
+ return value:match('^%s*(.-)%s*$'):lower()
+end
+local function samePlayer(player,sender)
+ local a,b=nameKey(player),nameKey(sender)
+ if not a or not b then return false end
+ if a==b then return true end
+ -- Same-realm sender APIs sometimes omit the realm on one side only.
+ local as,bs=a:match('^([^-]+)'),b:match('^([^-]+)')
+ return as==bs and (not a:find('-',1,true) or not b:find('-',1,true))
+end
 local function factionName()
  local value=UnitFactionGroup and UnitFactionGroup('player')
  if value=='Alliance' or value=='Horde' then return value end
@@ -41,6 +53,7 @@ local function validate(scope,packet,now)
  if type(scope)~='table' or type(packet)~='table' then return false,'missing scope or packet' end
  if packet.realm~=scope.realm or packet.faction~=scope.faction or packet.week~=scope.week then return false,'scope mismatch' end
  if type(packet.sender)~='string' or #packet.sender<1 or #packet.sender>64 or not packet.sender:match("^[%w _'%-]+$") then return false,'transport sender required' end
+ if packet.type=='W' and not samePlayer(packet.player,packet.sender) then return false,'weekly player must match transport sender' end
  local clean={}
  for key,value in pairs(packet) do if key~='sender' then clean[key]=value end end
  local wire,reason=Protocol.Encode(clean,now)
@@ -52,9 +65,24 @@ local function recordKey(packet)
  if kind=='B' then return kind..'/'..packet.id end
  if kind=='P' then return kind..'/'..packet.bountyId..'/'..packet.sender:lower() end
  if kind=='C' or kind=='S' then return kind..'/'..packet.bountyId..'/'..packet.sender:lower() end
- if kind=='W' then return kind..'/'..packet.player:lower()..'/'..packet.scoreWeek end
- if kind=='G' then return kind..'/'..packet.guild:lower()..'/'..packet.scoreWeek end
+ if kind=='W' then return kind..'/'..packet.player:lower()..'/'..packet.scoreWeek..'/'..packet.sender:lower() end
+ if kind=='G' then return kind..'/'..packet.guild:lower()..'/'..packet.scoreWeek..'/'..packet.sender:lower() end
  return kind..'/'..packet.digest
+end
+local function storedRow(data,packet)
+ local sender=packet.sender:lower()
+ if packet.type=='B' then return data.bounties[packet.id] end
+ if packet.type=='P' then return data.pledges[packet.bountyId] and data.pledges[packet.bountyId][sender] end
+ if packet.type=='C' then return data.claims[packet.bountyId] and data.claims[packet.bountyId][sender] end
+ if packet.type=='S' then return data.settlements[packet.bountyId] and data.settlements[packet.bountyId][sender] end
+ if packet.type=='W' then return data.weekly[packet.player:lower()..'/'..packet.scoreWeek..'/'..sender] end
+ if packet.type=='G' then return data.guildWeekly[packet.guild:lower()..'/'..packet.scoreWeek..'/'..sender] end
+end
+local function storedRevision(packet,row)
+ if not row then return nil end
+ if packet.type=='W' then return row.delta end
+ if packet.type=='G' then return row.sum end
+ return row.rev
 end
 local function pruneReceipts(data,now)
  for key,row in pairs(data.receipts) do
@@ -95,6 +123,30 @@ local function prune(data,scope,now)
  end
  pruneReceipts(data,now)
 end
+local function migrateLegacyRows(data)
+ local function migrate(rows,kind,field)
+  for oldKey,row in pairs(rows) do
+   if type(row)=='table' and type(row.reporter)~='string' and type(row[field])=='string'
+    and integer(row.scoreWeek,0,10000) then
+    local base=kind..'/'..row[field]:lower()..'/'..row.scoreWeek
+    local receipt=data.receipts[base]
+    if type(receipt)=='table' and type(receipt.sender)=='string' then
+     local sender=receipt.sender:lower()
+     local newKey=row[field]:lower()..'/'..row.scoreWeek..'/'..sender
+     if rows[newKey]==nil then
+      row.reporter=receipt.sender
+      rows[newKey]=row
+      rows[oldKey]=nil
+      local newReceipt=base..'/'..sender
+      if data.receipts[newReceipt]==nil then data.receipts[newReceipt]=receipt end
+     end
+    end
+   end
+  end
+ end
+ migrate(data.weekly,'W','player')
+ migrate(data.guildWeekly,'G','guild')
+end
 function Store.Open()
  local scope,reason=Store.Scope();if not scope then return nil,reason end
  local spaces=root();if not spaces then return nil,'Faction storage migration is not ready.' end
@@ -103,6 +155,7 @@ function Store.Open()
  for _,field in ipairs({'bounties','pledges','claims','settlements','weekly','guildWeekly','receipts'}) do
   if type(data[field])~='table' then data[field]={} end
  end
+ migrateLegacyRows(data)
  prune(data,scope,time())
  return data,scope
 end
@@ -144,6 +197,15 @@ function Store.Apply(packet,now)
  end
  local key=recordKey(packet);local old=data.receipts[key]
  local revision=kind=='W' and packet.delta or kind=='G' and packet.sum or packet.rev or 1
+ local current=storedRow(data,packet)
+ local currentRevision=storedRevision(packet,current)
+ if current then
+  if not integer(currentRevision,0,1000000000) then return false,'invalid stored revision' end
+  if kind=='B' and (type(current.poster)~='string' or current.poster:lower()~=packet.sender:lower()) then
+   return false,'original poster mismatch'
+  end
+  if revision<=currentRevision then return false,revision==currentRevision and 'duplicate' or 'stale revision' end
+ end
  if old then
   if kind=='B' and old.sender~=packet.sender:lower() then return false,'original poster mismatch' end
   if old.sender==packet.sender:lower() and revision<=old.revision then return false,revision==old.revision and 'duplicate' or 'stale revision' end
@@ -158,8 +220,12 @@ function Store.Apply(packet,now)
  elseif kind=='P' then data.pledges[id][packet.sender:lower()]=copy
  elseif kind=='C' then data.claims[id]=data.claims[id] or {};data.claims[id][packet.sender:lower()]=copy
  elseif kind=='S' then data.settlements[id]=data.settlements[id] or {};data.settlements[id][packet.sender:lower()]=copy
- elseif kind=='W' then copy.seenAt=now;data.weekly[packet.player:lower()..'/'..packet.scoreWeek]=copy
- elseif kind=='G' then copy.seenAt=now;data.guildWeekly[packet.guild:lower()..'/'..packet.scoreWeek]=copy
+ elseif kind=='W' then
+  copy.seenAt=now;copy.reporter=packet.sender
+  data.weekly[packet.player:lower()..'/'..packet.scoreWeek..'/'..packet.sender:lower()]=copy
+ elseif kind=='G' then
+  copy.seenAt=now;copy.reporter=packet.sender
+  data.guildWeekly[packet.guild:lower()..'/'..packet.scoreWeek..'/'..packet.sender:lower()]=copy
  end
  data.receipts[key]={sender=packet.sender:lower(),revision=revision,seenAt=now}
  prune(data,scope,now)
