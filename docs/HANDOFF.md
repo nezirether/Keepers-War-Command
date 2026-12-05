@@ -55,6 +55,13 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Migration/rollback evidence** — Synthetic legacy and partitioned fixtures remain intact; the future-schema fixture is unchanged and enters read-only mode. The compact metadata backup can restore the previous root marker while the 2.0.8 record layout remains readable. A sanitized real SavedVariables copy and actual in-game reload/rollback remain unavailable in this environment.
 - **Next action** — Exact-head independent QA on the rebased candidate, then integration only if approved. No main merge, package or release.
 
+## 2026-12-05 — E12 public Raid Tools and LFG removal candidate (Codex)
+
+- **Scope and archive** — Expanded E12 to remove Raid Tools and general-purpose LFG from active public KWC. Before source moves, pushed `archive/e12-pre-removal-8be98e3` and annotated tag `kwc3-pre-e12-8be98e3`, both pointing to the exact PR #14 integration commit `8be98e33cf747c031848214993e0b6264dd08cad`. Feature implementation, media, notices and dedicated regression files are moved under `archive/e12/` outside the addon packaging root.
+- **Data and active product** — Preserve all five SavedVariables declarations and guild partitions `raidSignups`, `warSpoils`, `raidCommand`/`raidCommandTemplates`, and `guildLFG`; retain their identity migrators. Retain shared PvP, guild sync, Guild Services, Guild Records, CTA/SOS and alert pathways. The product removal does not delete, migrate or merge saved data. Public KWC and private KWCC remain separate.
+- **Validation / compatibility** — The public gate is being updated to remove LFG/Raid-only tests while retaining unrelated guild sync protections. KWCC source is unavailable in this repository; do not merge E12 until the owner verifies the private companion does not depend on the removed modules or datasets, or confirms its supported integration contract. No private source was accessed or included.
+- **Next action** — Finish active UI/test cleanup, run the public gate on Lua 5.1 and LuaJIT when available, inspect a public-only test package, push the candidate PR for exact-head QA and request owner KWCC compatibility verification. No `main` merge, KWCC package or release.
+
 ## 2026-12-05 — PR #13 integration and E2 rebase (Codex)
 
 - **Integration** — Claude's exact-head GO covered #13 head `be229c0ddf76c1e19f0e1ddfdd6ddf72f952a63b`, with 56/56 suites passing on Lua 5.1 and LuaJIT. Merged PR #13 into `kwc3/integration` only as merge commit `285113b682b796cfdc2fcce9f3f2ab7bce18910c`; `main` was not changed.

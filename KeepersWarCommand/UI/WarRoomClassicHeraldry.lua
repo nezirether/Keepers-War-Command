@@ -24,7 +24,6 @@ local artwork={
  alertDeath={file='Alert_Death',uv={0.00390625, 0.99609375, 0.13671875, 0.86328125},aspect=2.7312},
  alertBounty={file='Alert_Bounty',uv={0.00390625, 0.99609375, 0.109375, 0.88671875},aspect=2.5528},
  alertCta={file='Alert_CTA',uv={0.00390625, 0.99609375, 0.12109375, 0.87890625},aspect=2.6186},
- alertLFG={file='Alert_LFG',uv={0.00390625, 0.99609375, 0.1484375, 0.84765625},aspect=2.838},
  navDashboard={file='Nav_Dashboard',uv={0.109375, 0.890625, 0.03125, 0.96875},aspect=0.8333},
  navBounty={file='Nav_Bounty',uv={0.03125, 0.96875, 0.046875, 0.953125},aspect=1.0345},
  navCta={file='Nav_CTA',uv={0.0625, 0.921875, 0.03125, 0.96875},aspect=0.9167},
@@ -39,7 +38,6 @@ local artwork={
  navSettings={file='Nav_Settings',uv={0.03125, 0.96875, 0.03125, 0.96875},aspect=1},
  navLeaderboards={file='Nav_Leaderboards',uv={0.03125, 0.96875, 0.03125, 0.96875},aspect=1},
  navAlerts={file='Nav_Alerts',uv={0.09375, 0.90625, 0.03125, 0.96875},aspect=0.8667},
- navRaid={file='Nav_Raid',uv={0.03125, 0.953125, 0.03125, 0.96875},aspect=0.9833},
 }
 classic.assetUV=classic.assetUV or {}
 classic.assetAspect=classic.assetAspect or {}

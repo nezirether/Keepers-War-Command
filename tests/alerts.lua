@@ -55,7 +55,7 @@ H.Check('same target staying visible is not re-alerted',not T.bountyAlert.frame:
 c.target=nil
 -- Previews always work, also in instances; Move/Lock toggles placement.
 c.instance='raid';w:Fire(c,'PLAYER_ENTERING_WORLD',false,false);w:Advance(1)
-for key,ch in pairs({death=T.worldPvPDeath,kill=T.pvpKill,bounty=T.bountyAlert,cta=T.ctaNotice,lfg=T.lfgNotice}) do
+for key,ch in pairs({death=T.worldPvPDeath,kill=T.pvpKill,bounty=T.bountyAlert,cta=T.ctaNotice}) do
  ch.frame:Hide();ch.demo()
  H.Check('preview works in an instance: '..key,ch.frame:IsShown())
 end

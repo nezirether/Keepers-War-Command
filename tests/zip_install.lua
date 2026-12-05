@@ -8,7 +8,7 @@ w:AddMember({name='Grom Warcry',rank=1,guid='Player-1-0000000B'})
 w:AddMember({name='Ash Ember',rank=3,guid='Player-1-0000000A'})
 local o=w:Client('Grom Warcry');w:LoadAddon(o,ROOT..'/KeepersWarCommand');w:LoadAddon(o,ROOT..'/KeepersWarCommand_Command');w:Login(o)
 local m=w:Client('Ash Ember');w:LoadAddon(m,ROOT..'/KeepersWarCommand');w:Login(m);w:Advance(8)
-for _,p in ipairs({'dashboard','cta','bounties','pvp','leaderboards','records','lfg','services','raids','alerts','settings'}) do o.env.SlashCmdList.KEEPERSWARCOMMAND(p);m.env.SlashCmdList.KEEPERSWARCOMMAND(p);w:Advance(0.3) end
+for _,p in ipairs({'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}) do o.env.SlashCmdList.KEEPERSWARCOMMAND(p);m.env.SlashCmdList.KEEPERSWARCOMMAND(p);w:Advance(0.3) end
 w:Advance(8);o.env.SlashCmdList.KEEPERSWARCOMMAND('command');w:Advance(0.5)
 o.env.KWC.Operations.DetailedCTA('Hillsbrad','Zip test',1,2,'HIGH','','');w:Advance(8)
 local got=false;for _,e in ipairs(m.env.KWCDB.ops) do if e.text:find('Zip test') then got=true end end

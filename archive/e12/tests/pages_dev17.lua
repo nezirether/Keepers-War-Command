@@ -19,21 +19,12 @@ end
 local function click(client,label) local b=button(client,label);if b then b.scripts.OnClick(b);return true end end
 local K,W=c.env.KWC,c.env.KWC.WarRoom2
 
-W.Show('lfg');w:Advance(2)
-H.Check('empty Guild LFG offers a listing',find(c,'No groups forming yet')~=nil and button(c,'Start a listing')~=nil,c.errors[1])
-H.Check('the offer opens the listing form',click(c,'Start a listing') and button(c,'Start a listing')~=nil and (button(c,'Create listing') or button(c,'Post listing') or button(c,'Cancel'))~=nil)
-click(c,'Cancel');w:Advance(1);click(c,'Mine');w:Advance(1)
-H.Check('a filtered empty list says so',find(c,'No matching listings')~=nil)
-click(c,'All groups');w:Advance(1)
-
-W.Show('raids');w:Advance(2)
-H.Check('empty Raid Operations offers syncing',find(c,'No raids scheduled')~=nil and button(c,'Sync sign-ups')~=nil,c.errors[1])
-m.env.KWC.WarRoom2.Show('raids');w:Advance(2)
-local schedule=button(m,'Schedule raid')
-H.Check('members still cannot schedule raids',schedule==nil or schedule.enabled==false,schedule and tostring(schedule.enabled))
-H.Check('members get no scheduling action in the empty state',find(m,'No raids scheduled')~=nil and button(m,'Sync sign-ups')~=nil)
-for _,tab in ipairs({'Raid command','Raid tools','WarSpoils','Policy preview','Sign-ups'}) do click(c,tab);w:Advance(0.5) end
-H.Check('every raid tab still opens',#c.errors==0 and find(c,'No raids scheduled')~=nil,c.errors[1])
+H.Check('retired LFG and raid pages are absent from navigation',W.pages.lfg==nil and W.pages.raids==nil and W.pages.services~=nil)
+for _,page in ipairs({'Guild LFG','Raid Tools','WarSpoils'}) do
+ c.printed={};c.env.KWC.UI.Open(page)
+ local output=table.concat(c.printed,'\n')
+ H.Check('retired direct route '..page..' gives a notice',output:find('not part of KWC 3.0',1,true)~=nil,output)
+end
 
 W.Show('services');w:Advance(2)
 local box=W.pages.services
@@ -47,11 +38,9 @@ H.Check('empty Guild Services offers to show everything',find(c,'No matching rec
 H.Check('showing all records clears the search',click(c,'Show all records') and edit:GetText()=='')
 H.Check('publishing controls stay available',find(c,'Share my professions')~=nil and button(c,'Publish open profession')~=nil)
 for _,case in ipairs({{900,560},{1180,760},{1600,960}}) do
- W.Show('lfg');W.Frame():SetSize(case[1],case[2]);W.FitWindow();w:Advance(0.5)
+ W.Show('services');W.Frame():SetSize(case[1],case[2]);W.FitWindow();w:Advance(0.5)
  local narrow={}
- for _,pair in ipairs({{'lfg',366},{'services',336},{'raids',346}}) do
-  W.Show(pair[1]);w:Advance(0.5)
- end
+ W.Show('services');w:Advance(0.5)
  H.Check(('Guild Hall runs at %dx%d'):format(case[1],case[2]),#c.errors==0 and #m.errors==0,table.concat(c.errors,'|'))
 end
 local P=K.WarRoomPages

@@ -84,10 +84,7 @@ for i=1,5 do death('An exceptionally long open world zone name number '..i,i*60)
 for _,width in ipairs({656,936,1456}) do
  size(width)
  local function top(card) local _,_,_,_,y=card:GetPoint();return -y end
- local raid
- for _,f in ipairs(c.allWidgets) do if rawget(f,'titleHeader') and tostring(f.title:GetText()):upper()=='UPCOMING RAIDS' then raid=f end end
- H.Check(width..' hot zones, feed, then raids without overlap',raid and top(hot)+hot:GetHeight()<=top(page.activity)
-  and top(page.activity)+page.activity:GetHeight()<=top(raid) and top(page.notices)>=top(raid)+raid:GetHeight())
+ H.Check(width..' hot zones precede the activity feed without overlap',top(hot)+hot:GetHeight()<=top(page.activity))
  local fits=true
  for _,r in ipairs(hot.rows) do
   local zx=14+r.zone:GetWidth()

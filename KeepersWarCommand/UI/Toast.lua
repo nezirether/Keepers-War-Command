@@ -9,7 +9,6 @@ local ICONS={
  kill='Interface\\Icons\\Ability_Warrior_Rampage',
  bounty='Interface\\Icons\\INV_Misc_Bag_10',
  cta='Interface\\Icons\\Ability_Warrior_BattleShout',
- lfg='Interface\\Icons\\INV_Misc_GroupNeedMore',
 }
 T.ICONS=ICONS
 
@@ -17,8 +16,7 @@ local function settings() return KWCDB and KWCDB.settings end
 
 -- Each event plate has a transparent silhouette. Slice only its horizontal
 -- middle so the emblem and the right metal corners keep their native aspect.
-local eventPlates={pvpKill='alertPvPKill',worldPvPDeath='alertDeath',bountyAlert='alertBounty',
- ctaNotice='alertCta',lfgNotice='alertLFG'}
+local eventPlates={pvpKill='alertPvPKill',worldPvPDeath='alertDeath',bountyAlert='alertBounty',ctaNotice='alertCta'}
 local honors={
  warCelebration={base='secondaryNormal',badge='crestSmallMark',rim='bountyStandard'},
  warCelebrationHeroic={base='secondaryNormal',badge='warlord02',rim='bountyEpic'},
@@ -282,8 +280,7 @@ function T.Channel(spec)
  return ch
 end
 
--- Simple notice channels for new CTAs and Guild LFG (engine-side policy already
--- checked by the caller; this only respects the per-channel popup toggle).
+-- Simple notice channel for new CTAs (engine-side policy is checked by caller).
 local recent={}
 function T.Notice(kind,title,detail,action,eventID,kicker)
  local ch=T.channels[kind];if not ch or not ch:Enabled() then return false end
@@ -309,10 +306,7 @@ function T.HookSuppression()
  end)
 end
 
--- Notice channels owned by the UI (CTA and Guild LFG).
+-- Notice channel owned by the UI (CTA).
 T.Channel({key='ctaNotice',label='Call to Arms',icon='cta',tone='warn',defaultSlot=3,enabledKey='ctaPopup'})
-T.Channel({key='lfgNotice',label='Guild Group',icon='lfg',tone='info',defaultSlot=4,enabledKey='lfgPopup'})
 T.channels.cta=T.channels.ctaNotice
-T.channels.lfg=T.channels.lfgNotice
 T.channels.ctaNotice.demo=function() T.channels.ctaNotice:Present({kicker='Call to Arms',title='[HIGH] Hillsbrad Foothills  H:A 4:9',detail='Defend Tarren Mill - preview',actions={{label='Open',fn=function() if K.UI then K.UI.Toggle('Calls to Arms') end end}}}) end
-T.channels.lfgNotice.demo=function() T.channels.lfgNotice:Present({kicker='Guild Group',title='Dungeon: Scarlet Monastery',detail='Needs 2 - Tank, Healer - preview'}) end

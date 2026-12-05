@@ -7,7 +7,7 @@ local queue, pending={},{}
 local nextSequence=0
 local elapsed=0
 local recoveryTurn=false
--- Replies to Raid Tools requests (opts.reply) are sent on every other turn ahead of
+-- Replies to request/response traffic (opts.reply) are sent on every other turn ahead of
 -- other traffic, so a requester's reply window cannot expire while a reply waits behind
 -- an unrelated backlog. The other turns follow the usual order, so guild sync keeps at
 -- least every second send while replies are queued; replies are bounded by their own
@@ -15,7 +15,7 @@ local recoveryTurn=false
 local replyTurn=false
 local sent,failed,dropped,lockdowns=0,0,0,0
 local unavailable={}
--- Group traffic (items queued with an options table, for example Keepers Raid Tools)
+-- Group traffic (items queued with an options table)
 -- is bounded separately so it can never starve guild sync. It has two budgets of
 -- GROUP_PIECE_CAP pieces each: replies to requests (opts.reply) and all other group
 -- traffic. A full send budget therefore never refuses a reply. In each budget, one
@@ -72,7 +72,7 @@ function N.GroupEvent(event)
  observeGroup()
 end
 -- Group broadcast channels. INSTANCE_CHAT reaches instance groups (for example
--- Raid Tools version queries in a dungeon finder group), whose members need not
+-- Addon version queries in an instance group), whose members need not
 -- share a guild. IsInGroup() without a category covers home and instance groups.
 local GROUP_CHANNELS={PARTY=true,RAID=true,INSTANCE_CHAT=true}
 -- Delivery-only group membership check for whispers to group members who may not be

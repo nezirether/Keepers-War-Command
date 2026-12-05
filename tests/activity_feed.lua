@@ -90,7 +90,9 @@ for _,width in ipairs({656,936,1456}) do
  for _,r in ipairs(card.list.rows) do if r:IsShown() and 106+r.text:GetWidth()+r.zone:GetWidth()+56>r:GetWidth() then fits=false end end
  H.Check(width..' columns fit inside the row',fits)
  local _,_,_,_,top=card:GetPoint()
- local _,_,_,_,y2=page.notices:GetPoint();H.Check(width..' notices sit below the feed',-y2>=-top+card:GetHeight(),-y2)
+ local _,_,_,_,activityY=card:GetPoint()
+ local _,_,_,_,hotY=page.hot:GetPoint()
+ H.Check(width..' feed is positioned after the hot-zone card',activityY<hotY,activityY..' / '..hotY)
  H.Check(width..' feed spans the dashboard',card:GetWidth()==width)
 end
 local widgets=#c.allWidgets

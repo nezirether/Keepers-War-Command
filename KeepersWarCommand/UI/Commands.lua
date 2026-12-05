@@ -7,7 +7,7 @@ local C={};K.Commands=C
 
 local HELP={
  {'/kt','Open or close the War Room'},
- {'/kt <page>','dashboard, cta, bounties, pvp, leaderboards, records, lfg, services, raids, alerts, settings'},
+ {'/kt <page>','dashboard, cta, bounties, pvp, leaderboards, records, services, alerts, settings'},
  {'/kt command','Officer Command Table (requires KeepersWarCommand_Command and War Council rank)'},
  {'/kt cta <text>','Post a quick Call to Arms'},
  {'/kt bounty <name>','Open the bounty composer (/kt bounty addtarget uses your target)'},
@@ -32,7 +32,8 @@ end
 
 local PAGES={dashboard='dashboard',home='dashboard',cta='cta',ctas='cta',bounties='bounties',board='bounties',
  pvp='pvp',worldpvp='pvp',leaderboards='leaderboards',lb='leaderboards',records='records',deaths='records',
- lfg='lfg',services='services',professions='services',raids='raids',raid='raids',alerts='alerts',settings='settings',options='settings'}
+ services='services',professions='services',alerts='alerts',settings='settings',options='settings'}
+local RETIRED={lfg=true,raid=true,raids=true,lfgdebug=true,raiddebug=true,raidtools=true,spoils=true}
 
 local function alertChannel(A,arg,label)
  local a=(arg or ''):lower()
@@ -54,6 +55,10 @@ function C.Run(input)
  if K.RefreshGuildScope then K.RefreshGuildScope() end
  local cmd,arg=tostring(input or ''):match('^(%S*)%s*(.-)%s*$');cmd=(cmd or ''):lower();arg=arg or ''
  if cmd=='' then K.UI.Toggle() return end
+ if RETIRED[cmd] then
+  K.Say('Guild LFG and Raid Tools are not part of KWC 3.0. Use Calls to Arms for World PvP coordination; Guild Services remains available.')
+  return
+ end
  if PAGES[cmd] then K.UI.Open(PAGES[cmd]) return end
  if cmd=='help' or cmd=='?' then C.Help()
  elseif cmd=='command' or cmd=='officer' or cmd=='council' then
@@ -94,12 +99,10 @@ function C.Run(input)
   if K.DeathLedger and K.DeathLedger.Summary then K.Say(K.DeathLedger.Summary());K.Say('Last ledger decision: '..K.DeathLedger.LastDecision());if K.DeathLedgerSync then K.Say(K.DeathLedgerSync.Diagnostics()) end end
  elseif cmd=='deathstats' then K.TacticalMap.ShowReport(K.GuildRecords.DeathStatisticsReport(),'Death statistics')
  elseif cmd=='guilddebug' then K.GuildDebug()
- elseif cmd=='lfgdebug' then K.GuildLFG.Debug(arg)
  elseif cmd=='net' then local q,ok,fail,drop=K.Net.Status();K.Say('Network queued: '..q..' | sent: '..ok..' | send errors: '..fail..' | dropped: '..drop)
  elseif cmd=='syncdiag' then
   local d=K.Sync.BoardDiagnostics()
   for _,kind in ipairs({'CTA','Bounty'}) do local x=d[kind];K.Say(kind..' sync: sent='..x.sent..' received='..x.received..' applied='..x.applied..' rejected='..x.rejected) end
-  if K.RaidSignup and K.RaidSignup.Diagnostics then local x=K.RaidSignup.Diagnostics();K.Say('Raid sign-up sync: sent='..x.sent..' received='..x.received..' applied='..x.applied..' rejected='..x.rejected..' requests='..x.requests) end
  elseif cmd=='deletediag' then K.Operations.DeletionDiagnostics(arg~='' and arg or nil)
  elseif cmd=='pvpdiag' and arg~='' then K.Say(K.PvP.MemberDiagnostic(arg,'world'))
  elseif cmd=='pvpdiag' then

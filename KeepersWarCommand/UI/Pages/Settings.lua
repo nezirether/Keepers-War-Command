@@ -17,7 +17,7 @@ function page.Build(self,host)
  help.panorama:SetTexture(Kit.MEDIA..'Modernization\\31_WinterPanoramas\\TutorialWelcome')
  help.shade=help.body:CreateTexture(nil,'BACKGROUND',nil,3);help.shade:SetAllPoints(help.body);help.shade:SetColorTexture(0.05,0.04,0.05,0.6)
  help.intro=S.Para(help.body,400,'muted',13)
- help.intro:SetText('A short walkthrough of the War Room: calls, bounties, groups, raids and sharing.')
+ help.intro:SetText('A short walkthrough of the War Room: calls to arms, bounties, guild services and sharing.')
  function help:LayoutBody(st)
   local indent=st.width>=300 and 80 or 0
   self.art:SetAlpha(indent>0 and 1 or 0)
@@ -41,7 +41,7 @@ function page.Build(self,host)
  a.winter:SetPoint('TOPLEFT',0,-146)
  -- Sync
  local s=S.Card(c,'Guild sync')
- s.auto=S.Switch(s.body,'Automatic guild sync',function() return K.Sync.AutoSyncEnabled() end,function(x) K.Sync.SetAutoSync(x) end,300,'Catches up boards, deletions, honor and raid sign-ups on login, periodically and when you open the War Room.')
+ s.auto=S.Switch(s.body,'Automatic guild sync',function() return K.Sync.AutoSyncEnabled() end,function(x) K.Sync.SetAutoSync(x) end,300,'Catches up operations, deletions and honor on login, periodically and when you open the War Room.')
  s.auto:SetPoint('TOPLEFT')
  s.scout=S.Switch(s.body,'Auto Scout (zone enemy counts)',function() return K.AutoScout.Status() end,function(x) K.AutoScout.SetEnabled(x) end,300)
  s.scout:SetPoint('TOPLEFT',0,-30)
@@ -186,7 +186,7 @@ function page.Update(self)
  if #entries==0 then al[#al+1]=S.Code('faint')..'No replies yet.|r' end
  self.ac.text:SetText(table.concat(al,'\n'))
  local ov=K.Companions.Overlord() and 'Overlord Forever: loaded (read-only objective snapshot)' or 'Overlord Forever: not installed'
- self.cr.text:SetText(ov..'\nWar Effort: '..K.Companions.WarEffortStatus()..'\n\nKeepers Raid Tools is adapted from Purplexity Raid Tools by nivthefox (Purplexity). Bundled libraries: LibStub, CallbackHandler, AceComm, ChatThrottleLib, LibSerialize, LibDeflate, LibSharedMedia (see THIRD_PARTY_NOTICES.txt).')
+ self.cr.text:SetText(ov..'\nWar Effort: '..K.Companions.WarEffortStatus())
  self:Layout()
 end
 W.Register(page)

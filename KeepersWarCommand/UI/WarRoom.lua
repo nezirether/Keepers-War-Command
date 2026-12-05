@@ -29,11 +29,10 @@ local function pageAllowed(page)
  local ok,allowed=pcall(page.CanShow);return ok and allowed==true
 end
 local RAIL_W,STRIP_H=212,72
--- Guild Hall: one rail entry for three pages. Each stays its own registered
--- page, so commands and direct links keep working; the strip carries the tabs.
-local HALL={{'lfg','Guild LFG'},{'raids','Raid Operations'},{'services','Guild Services'}}
-local inHall={lfg=true,raids=true,services=true}
-local hallLast,hallTabs='lfg',nil
+-- Guild Hall keeps the retained guild-service surface in the same rail position.
+local HALL={{'services','Guild Services'}}
+local inHall={services=true}
+local hallLast,hallTabs='services',nil
 local function badgeCount(page)
  local n=page and page.Badge and select(2,pcall(page.Badge))
  return type(n)=='number' and n>0 and n or 0
@@ -50,19 +49,19 @@ local function updateHallTabs()
  hallTabs:Update()
 end
 local NAV_ORDER={dashboard=1,leaderboards=2,pvp=3,bounties=4,cta=5,records=6,
- lfg=7,raids=8,services=9,['officer-command']=10,alerts=11,settings=12}
+ services=7,['officer-command']=8,alerts=9,settings=10}
 local CLASSIC_ICON={dashboard='iconShield',bounties='iconScroll',cta='iconSword',leaderboards='iconTrophy',
- pvp='iconSkull',raids='iconCalendar',lfg='iconGroup',['officer-command']='iconCrown',records='iconFlag',
+ pvp='iconSkull',['officer-command']='iconCrown',records='iconFlag',
  services='iconAnvil',alerts='iconFlag',settings='iconGear'}
 local V3_NAV_ICON={dashboard='navDashboard',bounties='navBounty',cta='navCta',leaderboards='navLeaderboards',
- raids='navRaid',['officer-command']='navWarCouncil',services='navServices',alerts='navAlerts',settings='navSettings',
- pvp='navPvP',records='navRecords',lfg='navOperations'}
+ ['officer-command']='navWarCouncil',services='navServices',alerts='navAlerts',settings='navSettings',
+ pvp='navPvP',records='navRecords'}
 local V3_PAGE_HEADER={dashboard='headerDashboard',bounties='headerBounty',cta='headerCta',
  leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil'}
 
 local function settings() return KWCDB and KWCDB.settings or {} end
 -- Illustrations beside the title on pages without their own header artwork.
-local PAGE_CREST={pvp='heroCall',records='heroRecords',lfg='heroGroup',raids='heroGroup',services='heroGroup',alerts='navAlerts'}
+local PAGE_CREST={pvp='heroCall',records='heroRecords',services='heroGroup',alerts='navAlerts'}
 
 local function saveGeometry()
  if not frame or not KWCDB then return end
@@ -126,7 +125,7 @@ local function buildRail()
  for _,group in ipairs(W.GROUPS) do
   local items={}
   for _,p in ipairs(W.order) do
-   if p.group==group.id and (p.id=='lfg' or not inHall[p.id]) then items[#items+1]=p end
+   if p.group==group.id and (p.id=='services' or not inHall[p.id]) then items[#items+1]=p end
   end
   table.sort(items,function(a,b) return (NAV_ORDER[a.id] or 100)<(NAV_ORDER[b.id] or 100) end)
   if #items>0 then
@@ -141,9 +140,9 @@ local function buildRail()
     b.bar=Kit.Rule(b,OWNER,'accent',false,3);b.bar:SetPoint('TOPLEFT');b.bar:SetPoint('BOTTOMLEFT');b.bar:Hide()
     b.iconKey=V3_NAV_ICON[p.id] or CLASSIC_ICON[p.id] or 'iconFlag'
     b.icon=S.ThemedTexture(b,b.iconKey,20,'ARTWORK',2);b.icon:SetPoint('LEFT',8,0)
-    b.text=S.Text(b,'body','muted');b.text:SetPoint('LEFT',b.icon,'RIGHT',8,0);b.text:SetPoint('RIGHT',b,'RIGHT',-34,0);b.text:SetText(p.id=='records' and 'Guild Records' or p.id=='lfg' and 'Guild Hall' or p.title);b.text:SetJustifyH('LEFT')
-    b.hall=p.id=='lfg'
-    if b.hall then Kit.Tooltip(b,'Guild Hall','Guild LFG, Raid Operations and Guild Services.')
+    b.text=S.Text(b,'body','muted');b.text:SetPoint('LEFT',b.icon,'RIGHT',8,0);b.text:SetPoint('RIGHT',b,'RIGHT',-34,0);b.text:SetText(p.id=='records' and 'Guild Records' or p.id=='services' and 'Guild Hall' or p.title);b.text:SetJustifyH('LEFT')
+    b.hall=p.id=='services'
+    if b.hall then Kit.Tooltip(b,'Guild Hall','Guild Services and guild management.')
     else Kit.Tooltip(b,p.title,p.subtitle) end
     b.badge=Kit.Text(b,OWNER,'narrow',13,'accentText');b.badge:SetPoint('RIGHT',-10,0)
     b.page=p

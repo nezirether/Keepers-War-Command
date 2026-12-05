@@ -42,7 +42,7 @@ local function draw(ch,content)
  local shown=present(ch,content,true)
  if shown and p.sounds and p.intensity~='Quiet' and K.QOL and K.QOL.Enabled('alertSound') then
   local setting=ch.key=='pvpKill' and 'pvpKillSound' or ch.key=='worldPvPDeath' and 'worldPvPDeathSound'
-   or ch.key=='bountyAlert' and 'bountySound' or ch.key=='ctaNotice' and 'ctaSound' or ch.key=='lfgNotice' and 'lfgSound'
+   or ch.key=='bountyAlert' and 'bountySound' or ch.key=='ctaNotice' and 'ctaSound'
   if (not setting or K.QOL.Enabled(setting)) and PlaySound then pcall(PlaySound,ch.key=='pvpKill' and 888 or 8959,'Master') end
  end
  return shown
