@@ -196,6 +196,7 @@ local function makeWidgetSystem(client)
  function methods:GetFontString() self.fs=self.fs or widget('FontString',self);return self.fs end
  function methods:GetTexture() return self.texture end
  function methods:SetTexture(t) self.texture=t;if type(t)=='string' then client.textures[t]=true end end
+ function methods:SetAtlas(a) self.atlas=a end
  function methods:GetObjectType() return self.kind end
  function methods:IsObjectType(t) return self.kind==t end
  function methods:IsForbidden() return false end

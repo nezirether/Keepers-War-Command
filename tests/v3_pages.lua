@@ -1,0 +1,74 @@
+-- KWC 3.0 playable pages: shell routing, leaderboard, bounty board, dashboard, branding.
+local H=dofile('tests/harness/wow.lua')
+local w=H.World()
+w:AddMember({name='Ash Ember',rank=3,guid='Player-1-0000000A'})
+w:AddMember({name='Brakka',rank=2,guid='Player-1-0000000B'})
+w:AddMember({name='Cinder',rank=2,guid='Player-1-0000000C'})
+local c=w:Client('Ash Ember')
+w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
+local K=c.env.KWC;local V=K.V3;local D=K.Design
+H.Check('V3 modules load',V and V.Shell and V.Data and V.Pages and V.Pages.Leaderboards and V.Pages.Bounties and V.Pages.Dashboard)
+H.Check('V3 is the default in the dev build',V.Shell.Enabled()==true)
+
+local now=c.env.time()
+c.env.KWCDB.pvp=c.env.KWCDB.pvp or {}
+local function honor(name,v) c.env.KWCDB.pvp[name]={honor={available=true,lifetime=v,lastRead=now}} end
+honor('Ash Ember',900);honor('Brakka',5400);honor('Cinder',120)
+local L=V.Data.Leaders('lifetime')
+H.Check('leaders sorted by value with no invented race/rank',#L>=3 and L[1].name:find('Brakka') and L[1].value==5400 and L[1].race==nil and L[1].rank==nil)
+local pos,total=V.Data.MyPosition('lifetime')
+H.Check('my position computed',pos==2 and total>=3)
+
+-- shell opens the leaderboard page and renders rows
+local ok=V.Shell.Show('leaderboards')
+H.Check('leaderboards page shown',ok==true and V.Shell.IsShown() and V.Shell.Current().key=='leaderboards')
+local LB=V.Pages.Leaderboards
+LB.board='lifetime';V.Shell.Update()
+H.Check('lifetime board lists ranked rows',LB.state.total>=3 and LB.state.ranked==3 and LB.rows[1].state.value==5400 and LB.rows[1].state.position==1)
+H.Check('first row uses the legendary tier',LB.rows[1].state.tier=='legendary')
+H.Check('detail shows the selected leader',LB.detail.state.name and LB.detail.state.hk==5400)
+LB.query='cind';V.Shell.Update()
+H.Check('search filters the board',LB.state.total==1 and LB.rows[1].state.name:find('Cinder'))
+LB.query='';V.Shell.Update()
+
+-- bounty board: post, list, status flow
+local O=K.Operations
+local okb=O.AddBounty('Arthasx',{target='Arthasx',reason='Camps the flight master',reward='500g'})
+H.Check('bounty posted through the existing engine',okb==true and #c.env.KWCDB.bounties==1)
+V.Shell.Show('bounties');local BB=V.Pages.Bounties;V.Shell.Update()
+H.Check('poster board shows the active bounty',BB.state.total==1 and BB.posters[1].state.target=='Arthasx' and BB.posters[1].state.tier=='legendary')
+BB.view='list';V.Shell.Update()
+H.Check('list mode shows a bounty row',BB.items[1] and BB.items[1].state.target=='Arthasx' and BB.items[1].state.stamp=='ACTIVE')
+BB.selected=nil;V.Shell.Update()
+BB:Act('complete')
+V.Shell.Update()
+H.Check('complete moves it to closed with its own stamp',c.env.KWCDB.bounties[1].status=='COMPLETED' and BB.state.total==0)
+BB.filter='ALL';V.Shell.Update()
+H.Check('closed bounty shows COMPLETED stamp',BB.items[1].state.stamp=='COMPLETED')
+BB:Act('reopen');V.Shell.Update()
+H.Check('reopen restores it',c.env.KWCDB.bounties[1].status=='ACTIVE')
+BB.form.fields.target:SetText('Sylwind');BB.form.fields.reward:SetText('50g');BB:SubmitForm()
+H.Check('composer posts a bounty',#c.env.KWCDB.bounties==2)
+
+-- dashboard
+V.Shell.Show('dashboard');V.Shell.Update()
+local DB=V.Pages.Dashboard
+H.Check('dashboard counts bounties and reporting members',DB.state.bounties==2 and DB.state.reporting>=0)
+
+-- routing
+local calls={}
+V.Shell.legacyShow=function(k) calls[#calls+1]=k end
+V.Shell.Show('settings')
+H.Check('unbuilt pages fall back to the 2.0 War Room',calls[1]=='settings' and not V.Shell.IsShown())
+K.UI.Open('bounties')
+H.Check('K.UI.Open routes implemented pages to 3.0',V.Shell.IsShown() and V.Shell.Current().key=='bounties')
+V.Shell.SetEnabled(false)
+H.Check('flag off returns to the 2.0 router',V.Shell.Enabled()==false)
+V.Shell.SetEnabled(true)
+
+-- branding
+c.env.KWCDB.settings.ui3Skin='neutral';V.Shell.ApplyBrand()
+H.Check('skin override applies',D.CurrentSkin and D.CurrentSkin()=='neutral' or V.Shell.brand.skin=='neutral')
+c.env.KWCDB.settings.ui3Skin=nil
+H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
+os.exit(H.Summary('v3_pages') and 0 or 1)
