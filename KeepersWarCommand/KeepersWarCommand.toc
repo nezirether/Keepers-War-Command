@@ -13,6 +13,11 @@ UI/PublicThemes.lua
 UI/ThemeCatalog.lua
 UI/WarRoomClassicHeraldry.lua
 UI/WarRoomSkin.lua
+UI/Design/Tokens.lua
+UI/Design/Ranks.lua
+UI/Design/Portrait.lua
+UI/Design/Brand.lua
+UI/Design/Widgets.lua
 UI/Toast.lua
 UI/OfficerBroadcast.lua
 UI/Celebrations.lua
