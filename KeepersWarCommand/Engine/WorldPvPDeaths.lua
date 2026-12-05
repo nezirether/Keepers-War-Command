@@ -366,6 +366,9 @@ K.On('PLAYER_DEAD',function()
    if canBroadcast then
     lastReportAt=time()
     K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
+    if K.Rivalries and K.Rivalries.Record then
+     K.Rivalries.Record('D',evidence.confidence=='confirmed' and evidence.name or nil,zone,1)
+    end
     display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken)
    end
   elseif ok and evidence==false then

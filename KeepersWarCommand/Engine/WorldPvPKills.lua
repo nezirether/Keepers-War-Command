@@ -261,6 +261,9 @@ local function check()
  local now=time()
  lastSendAt=now
  K.EventEvidence.Send('WORLDKILL',(victim or '-')..';'..delta..';'..zone)
+ if K.Rivalries and K.Rivalries.Record then
+  K.Rivalries.Record('K',delta==1 and victim or nil,zone,delta)
+ end
  display(killer,victim,delta,zone,'Honorable kill: '..A.lastSource,nil,true,token)
 end
 local function signal()
@@ -390,6 +393,7 @@ K.On('PARTY_KILL',function(attacker,target)
   if not killer then return end
   kbStats.reported=kbStats.reported+1
   K.EventEvidence.Send('WORLDKB',(victim or '-')..';'..zone)
+  if K.Rivalries and K.Rivalries.Record then K.Rivalries.Record('K',victim,zone,1) end
   showKB(killer,victim,zone,true,token)
  end
  if C_Timer and C_Timer.After and pcall(C_Timer.After,A.KB_HONOR_WINDOW,function() pcall(settle) end) then return end

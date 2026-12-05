@@ -410,7 +410,7 @@ local function applyBoardData(sender,msg,recovered,replaying,token)
   end
   e.details,e.detailsVersion=details,version
  elseif op=='W' then
-  local event,who,stamp,value=body:match('^([SLRZHGA])|([^|]+)|(%d+)|(.*)$')
+  local event,who,stamp,value=body:match('^([SLRZHGAPM])|([^|]+)|(%d+)|(.*)$')
   if not event or #who>90 or not K.IsMember(who) then return end
   stamp=tonumber(stamp)
   if stamp<1500000000 or stamp>time()+300 then return end
@@ -431,6 +431,15 @@ local function applyBoardData(sender,msg,recovered,replaying,token)
   elseif event=='L' and kind=='B' and value=='' then
    if not recovered and (e.status or 'ACTIVE')~='ACTIVE' then return end
    if not K.Operations.RememberClaim(e,who,stamp) then return end
+  elseif event=='P' and kind=='B' then
+   if not recovered and (e.status or 'ACTIVE')~='ACTIVE' then return end
+   local revision,amount,note=value:match('^1:(%d+):(%d+):(.*)$')
+   if not revision or not note or #note>32 or note:find('[%c|;]') then return end
+   if not K.Operations.ApplyBountyPledge(e,who,tonumber(revision),tonumber(amount),note,stamp,recovered) then return end
+  elseif event=='M' and kind=='B' then
+   local eventID,claimant,amount,note=value:match('^1:([%w%-]+):([^:]+):(%d+):(.*)$')
+   if not eventID or #eventID>96 or #claimant>90 or not note or #note>32 or note:find('[%c|;]') then return end
+   if not K.Operations.ApplyBountyPayment(e,who,eventID,claimant,tonumber(amount),note,stamp) then return end
   elseif recovered and K.GuildService and (((event=='Z' or event=='H') and kind=='C') or (event=='A' and kind=='B')) then
    if not K.GuildService.ApplyRecovery(event,id,who,stamp,value,sender) then return end
   elseif event=='G' and kind=='C' and recovered then
@@ -480,6 +489,22 @@ local function recoveryBoardData()
     for who,stamp in pairs(e.claimTimes or {}) do
      if K.IsMember(who) then append(boardDataPacket(kind,e.id,'L',who,stamp)) end
     end
+    if type(e.pledgeEvents)=='table' then
+     for _,pledge in pairs(e.pledgeEvents) do
+      if type(pledge)=='table' and K.IsMember(pledge.member) then
+       append(boardDataPacket(kind,e.id,'P',pledge.member,pledge.revision,
+        table.concat({'1',tostring(pledge.revision),tostring(pledge.amountCopper),K.Clean(pledge.note,32)},':')))
+      end
+     end
+    end
+    if type(e.payments)=='table' then
+     for _,payment in pairs(e.payments) do
+      if type(payment)=='table' and K.IsMember(payment.recordedBy) then
+       append(boardDataPacket(kind,e.id,'M',payment.recordedBy,payment.at,
+        table.concat({'1',payment.id,payment.claimant,tostring(payment.amountCopper),K.Clean(payment.note,32)},':')))
+      end
+     end
+    end
    else
     for who,stamp in pairs(e.responseRevisions or {}) do
      local status=(KWCDB.responses[e.id] or {})[who]
@@ -504,7 +529,15 @@ local function recoveryBoardData()
    end
   end
  end
- table.sort(rows)
+ local function recoveryEventOrder(row)
+  local event=row:match('^W|B|[^|]+|([^|]+)|')
+  return event=='L' and 1 or event=='P' and 2 or event=='M' and 3 or 4
+ end
+ table.sort(rows,function(a,b)
+  local left,right=recoveryEventOrder(a),recoveryEventOrder(b)
+  if left~=right then return left<right end
+  return a<b
+ end)
  return rows
 end
 local function sendSnapshot()
