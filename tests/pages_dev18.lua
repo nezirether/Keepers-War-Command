@@ -13,7 +13,7 @@ local page=W.pages.alerts
 H.Check('Alerts builds without errors',#c.errors==0,c.errors[1])
 local labels={'All alert sounds','PvP celebrations','Reduced motion','Popup','Smart Mode (quiet during big fights)','Hide while I am in combat','Report my own deaths to the guild',
  'Share my kills with the guild','Also pop up killing blows that earn no honor','Friendly test mode (match allies for testing)','Chat line for calls received from older clients',
- 'New listings in my level range','Invitations from listing leaders','Seconds on screen (3-30)','Alert size (50-200%)','Opacity (25-100%)'}
+ 'Seconds on screen (3-30)','Alert size (50-200%)','Opacity (25-100%)'}
 local missing={}
 for _,label in ipairs(labels) do local found=find(label) or find(label:upper());if not found then missing[#missing+1]=label end end
 H.Check('every alert control is still on the page',#missing==0,table.concat(missing,', '))

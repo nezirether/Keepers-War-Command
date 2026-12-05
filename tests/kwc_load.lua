@@ -28,7 +28,11 @@ local serviceDB,_,actor=K.GuildServices.Context()
 assert(serviceDB and actor,'profession fixture requires a verified guild')
 serviceDB.characters[actor]={professions={Alchemy={rank=300,recipes={{id=12345}},at=c.env.time()}}}
 -- Open every page via the slash router, both skins.
-local pages={'dashboard','cta','bounties','pvp','leaderboards','records','lfg','services','raids','alerts','settings'}
+local pages={'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}
+H.Check('Raid Tools, scheduling, spoils and LFG engines are not loaded',K.RaidTools==nil and K.RaidSignup==nil and K.RaidCommand==nil and K.WarSpoils==nil and K.GuildLFG==nil)
+H.Check('Guild Services remains loaded',type(K.GuildServices)=='table')
+local toc=assert(io.open('KeepersWarCommand/KeepersWarCommand.toc','r')):read('*a')
+H.Check('all five SavedVariables names remain declared',toc:find('## SavedVariables: KWCDB, KeepersRaidToolsDB, KeepersRaidToolsAttendanceDB, KeepersRaidToolsRosterDB, KRTForeverNotesDB',1,true)~=nil)
 for _,skin in ipairs({'trogdor','classic'}) do
  c.env.SlashCmdList.KEEPERSWARCOMMAND('skin '..skin)
  for _,p in ipairs(pages) do
@@ -46,14 +50,10 @@ for _,widget in ipairs(c.allWidgets) do
  if type(widget.text)=='string' and widget.text:find('Spell 12345',1,true) then displayed=true end
 end
 H.Check('shared profession recipe reaches the public list',displayed)
--- Raid tools sub-tabs mount without error.
-c.env.SlashCmdList.KEEPERSWARCOMMAND('raids')
-for _,tool in ipairs({'Attendance','Roster','Ready Check','Auto-Invite','Combat Tools',"Don't Release",'Notes'}) do
- c.printed={}
- K.UI.Open('Raid Tools: '..tool);w:Advance(0.5)
- local bad;for _,line in ipairs(c.printed) do if line:find('error') then bad=line end end
- H.Check('raid tool '..tool..' mounts',not bad and #c.errors==0,bad or table.concat(c.errors,' | '):sub(1,600))
- c.errors={}
+-- Removed feature routes fail closed with an informational notice.
+for _,cmd in ipairs({'lfg','raid','raids','raidtools','spoils'}) do
+ c.printed={};c.env.SlashCmdList.KEEPERSWARCOMMAND(cmd)
+ H.Check('retired /kt '..cmd..' gives a notice',#c.printed>0)
 end
 -- Toggle closes.
 c.env.SlashCmdList.KEEPERSWARCOMMAND('')

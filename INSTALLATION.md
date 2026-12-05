@@ -11,6 +11,6 @@ Location sharing is on by default: new installs are told before anything is sent
 
 To roll back, exit the game, save a copy of the current data, and restore the previous add-on folder with its matching SavedVariables backup. Do not delete SavedVariables during an upgrade or rollback.
 
-KWC 3.0 is scoped to World PvP and guild management. Raid Tools and raid-specific features are sidelined for future development. Their existing data remains preserved.
+KWC 3.0 is scoped to World PvP and guild management. Raid Tools, raid scheduling and command, WarSpoils, and general-purpose LFG are excluded from the active 3.0 addon. Historical SavedVariables and guild partition data remain preserved. The existing download links and instructions above describe 2.0.8.
 
 Report issues at https://github.com/nezirether/Keepers-War-Command/issues. Include the add-on version, game version, steps and Lua error text. Leave private chat, officer notes and SavedVariables out of public reports.

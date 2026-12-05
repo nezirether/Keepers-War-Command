@@ -789,17 +789,11 @@ function S.RequestAll(silent)
  if K.PvP and K.PvP.RefreshHonor then K.PvP.RefreshHonor() end
  local boards=S.Request(true)
  local honor=K.PvP and K.PvP.RequestGuildHonor and K.PvP.RequestGuildHonor(true)
- local raids=false
- if K.RaidSignup and K.RaidSignup.Sync and C_Timer and C_Timer.After then
-  local guild=K.GuildScope()
-  C_Timer.After(5,function() if guild==K.GuildScope() then K.RaidSignup.Sync(true) end end)
-  raids=true
- end
  if not silent then
-  if boards or honor or raids then K.Say('Guild sync requested: operations, deletions, honor and raid sign-ups. Online compatible clients respond automatically.')
+  if boards or honor then K.Say('Guild sync requested: operations, deletions and honor. Online compatible clients respond automatically.')
   else K.Say('Guild sync is on cooldown (up to 30 seconds). Try again shortly.') end
  end
- return boards or honor or raids or false
+ return boards or honor or false
 end
 function S.Broadcast(kind,e)
  if not e then return end

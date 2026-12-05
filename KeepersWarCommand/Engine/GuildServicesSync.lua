@@ -180,7 +180,7 @@ local function migrateSharing()
  if not S.SetSharing(true) then return end
  migrations[character]=SHARING_MIGRATION
  K.Say('Guild Services profession and recipe sharing was enabled. You can turn it off in Preferences.')
- if K.UI and K.UI.LFGRefresh then K.UI.LFGRefresh() end
+ if K.UI and K.UI.Refresh then K.UI.Refresh() end
 end
 for _,event in ipairs({'PLAYER_LOGIN','PLAYER_ENTERING_WORLD','GUILD_ROSTER_UPDATE','PLAYER_GUILD_UPDATE',
  'INITIAL_CLUBS_LOADED','CLUB_ADDED','CLUB_REMOVED','CLUB_UPDATED'}) do

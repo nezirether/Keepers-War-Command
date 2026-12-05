@@ -42,7 +42,6 @@ check('own killing blow -> KillingBlow',R('pvpKill',{level='Heroic',evidence='Re
 check('guildmate death -> Fallen',R('worldPvPDeath',{})=='fallen')
 check('bounty sighting -> BountySighting',R('bountyAlert',{})=='bountySighting')
 check('new Call to Arms -> CallToArms',R('ctaNotice',{})=='callToArms')
-check('Guild LFG keeps the classic card',R('lfgNotice',{})==nil)
 check('streak celebration -> KillStreak',R('warCelebration',{category='streaks'})=='killStreak')
 check('personal milestone -> Commendation',R('warCelebration',{category='milestones'})=='commendation')
 check('bounty completed -> BountyClaimed',R('warCelebration',{category='bounties'})=='bountyClaimed')
@@ -58,7 +57,7 @@ local function plateStrips(f,key)
  for _,x in ipairs(c.allWidgets) do if x.kind=='Texture' and x.parent==f and x:GetTexture()==path then n=n+1 end end
  return n
 end
-local classicPlate={worldPvPDeath='alertDeath',pvpKill='alertPvPKill',bountyAlert='alertBounty',ctaNotice='alertCta',lfgNotice='alertLFG'}
+local classicPlate={worldPvPDeath='alertDeath',pvpKill='alertPvPKill',bountyAlert='alertBounty',ctaNotice='alertCta'}
 local before=frames()
 for key,plate in pairs(classicPlate) do
  local ch=T[key];ch.frame:Hide();ch.demo()

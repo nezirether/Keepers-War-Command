@@ -13,21 +13,31 @@ local ALIAS={
  ['World PvP Deaths']='records',['Death Leaderboard']='records',['Guild Records']='records',['Deaths & Records']='records',
  ['Scout Network']='pvp',['World PvP']='pvp',
  ['Leaderboards']='leaderboards',['PvP Leaderboard']='leaderboards',
- ['Looking for Group']='lfg',['Guild LFG']='lfg',
  ['Guild Services']='services',['Guild Roster']='services',['Services']='services',
- ['Raids']='raids',['Raid Tools: Command']='raids',['Raid Tools: Sign-Ups']='raids',
  ['Alerts']='alerts',['Settings']='settings',['Addon Checker']='settings',
 }
+local RETIRED={
+ lfg=true,['looking for group']=true,['guild lfg']=true,
+ raid=true,raids=true,['raid tools']=true,['raid spoils']=true,['war spoils']=true,warspoils=true,spoils=true,
+}
+local function retired(page)
+ if type(page)~='string' then return false end
+ local key=string.lower(page)
+ return RETIRED[key] or key:match('^raid tools: ')~=nil
+end
+local function retiredNotice()
+ K.Say('Guild LFG and Raid Tools are not part of KWC 3.0. Calls to Arms, PvP intelligence and Guild Services remain available.')
+ return false
+end
 local function resolve(page)
  if page==nil then return nil end
  if W.pages[page] then return page end
  if ALIAS[page] then return ALIAS[page] end
- local tool=type(page)=='string' and page:match('^Raid Tools: (.+)$')
- if tool then return 'raids',tool end
  return 'dashboard'
 end
 
 function U.Toggle(page)
+ if retired(page) then return retiredNotice() end
  if page=='Recruitment' then
   -- Recruitment lives only in the officer add-on. KWC exposes no recruitment UI.
   if K.Officer and K.Officer.Open then K.Officer.Open('recruit') else K.Say('Recruitment is part of the officer add-on (KeepersWarCommand_Command).') end
@@ -36,11 +46,12 @@ function U.Toggle(page)
  local id,arg=resolve(page)
  W.Toggle(id,arg)
 end
-function U.Open(page,arg) local id,a=resolve(page);W.Show(id,arg or a) end
+function U.Open(page,arg)
+ if retired(page) then return retiredNotice() end
+ local id,a=resolve(page);W.Show(id,arg or a)
+end
 function U.Refresh() W.Refresh() end
 -- Specialized refreshers from 1.8.2 collapse into the coalesced refresh.
-U.RaidRefresh=U.Refresh
-U.LFGRefresh=U.Refresh
 U.GuildRecordsRefresh=U.Refresh
 U.CheckerRefresh=U.Refresh
 function U.RecruitmentRefresh() if K.Officer and K.Officer.Refresh then K.Officer.Refresh() end end
@@ -52,9 +63,6 @@ function U.SetScale(v)
  W.FitWindow()
  K.Say('War Room scale: '..math.floor(v*100+0.5)..'%')
 end
--- Raid Tools mounts its content into the War Room host (see Pages/Raids.lua).
-function U.GetHost() return W.raidHost end
-
 -- Player-name helper kept for the bounty context menu (1.8.2 contract).
 function U.GetBountyPlayerName(unit)
  if type(unit)~='string' or (issecretvalue and issecretvalue(unit)) then return end

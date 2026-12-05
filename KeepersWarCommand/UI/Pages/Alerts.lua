@@ -6,12 +6,11 @@ local K=KWC
 local Kit,S,P,W=K.Kit,K.WarRoomSkin,K.WarRoomPages,K.WarRoom2
 local OWNER=S.OWNER
 
-local page={id='alerts',title='Alerts',subtitle='Popups for PvP, bounties, operations, groups and officer notices.',group='system'}
+local page={id='alerts',title='Alerts',subtitle='Popups for PvP, bounties, Calls to Arms and officer notices.',group='system'}
 local cards={}
 local function v() return KWCDB and KWCDB.settings or {} end
 local function flag(key,default) return function() local x=v()[key];if x==nil then return default end;return x end end
 local function setFlag(key) return function(val) v()[key]=val and true or false end end
-local function lfgPrefs() local s=v();s.guildLFG=s.guildLFG or {};return s.guildLFG end
 
 -- Channel definitions: switches and the engine calls behind them.
 local DEFS={
@@ -47,14 +46,6 @@ local DEFS={
    {'Popup',flag('ctaPopup',true),setFlag('ctaPopup')},
    {'Sound',function() return K.QOL.Enabled('ctaSound') end,function(x) v().ctaSound=x end},
    {'Chat line for calls received from older clients',flag('alerts',true),function(x) v().alerts=x end},
-  }},
- {key='lfgNotice',title='Guild groups',desc='Guild LFG listings that match you, interest in your listing, and invitations.',
-  switches={
-   {'Popup',flag('lfgPopup',true),setFlag('lfgPopup')},
-   {'Sound',function() return K.QOL.Enabled('lfgSound') end,function(x) v().lfgSound=x end},
-   {'New listings in my level range',function() return lfgPrefs().matching==true end,function(x) lfgPrefs().matching=x end},
-   {'Guildmates interested in my listing',function() return lfgPrefs().interest==true end,function(x) lfgPrefs().interest=x end},
-   {'Invitations from listing leaders',function() return lfgPrefs().invitation==true end,function(x) lfgPrefs().invitation=x end},
   }},
  {key='officerNotice',title='Officer announcements',desc='Authorized War Council and Warchief notices. Notices are labeled as officer messages and automatically suppressed in instances.',
   switches={
@@ -212,7 +203,8 @@ function page.Build(self,host)
  end
  for i,def in ipairs(DEFS) do cards[i]=buildCard(c,def);self.cards[#self.cards+1]=cards[i] end
  P.CardNavigation(host,scroll,{{'Policy',self.status,80},{'Guild deaths',cards[1]},{'Kills',cards[2],70},
-  {'Bounties',cards[3],90},{'Calls to Arms',cards[4],112},{'Guild LFG',cards[5],96},{'Standard',cards[6]},{'Heroic',cards[7]},{'Legendary',cards[8]}})
+  {'Bounties',cards[3],90},{'Calls to Arms',cards[4],112},{'Officer announcements',cards[5],130},
+  {'Standard',cards[6]},{'Heroic',cards[7]},{'Legendary',cards[8]}})
  host:SetScript('OnSizeChanged',function() self:Layout() end)
  self:Layout()
 end

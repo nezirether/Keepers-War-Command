@@ -30,7 +30,7 @@ A.plates={
 A.order={'honorableKill','killingBlow','killStreak','fallen','bountyPosted','bountySighting','bountyClaimed','callToArms','ctaVictory','commendation'}
 
 -- Which plate an alert gets. content.art may name a plate explicitly, or be
--- false to keep the classic card. Channels without a mapping (Guild LFG) keep it.
+-- false to keep the classic card. Unmapped channels keep the classic card.
 function A.Resolve(channelKey,content)
  content=content or {}
  local art=content.art

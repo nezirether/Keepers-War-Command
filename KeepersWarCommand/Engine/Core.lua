@@ -205,7 +205,7 @@ function K.Send(kind,payload)
  local msg='2;'..K.Clean(kind,18)..';'..K.Clean(payload,210)
  return K.Net.Send('KWC3',msg,'GUILD')
 end
-local guildFields={'ops','bounties','responses','deletions','raidSignups',
+local guildFields={'ops','bounties','responses','deletions','raidSignups','raidCommand','raidCommandTemplates',
  'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils'}
 local activeGuild,guildBound
 function K.GuildScope()
@@ -231,8 +231,11 @@ local function bindGuild()
   for _,field in ipairs(guildFields) do d.unscopedGuildArchive[field]=d[field] end
   d.guildPartitionInitialized=true
  elseif d.guildPartitionBound and d.guildPartitions[d.guildPartitionBound] then
-  -- Top-level aliases may have been replaced by modules before logout.
-  for _,field in ipairs(guildFields) do d.guildPartitions[d.guildPartitionBound][field]=d[field] end
+  -- Top-level aliases are normally present for the bound guild. If a partial
+  -- SavedVariables write omitted one, retain its partitioned historical value.
+  for _,field in ipairs(guildFields) do
+   if d[field]~=nil then d.guildPartitions[d.guildPartitionBound][field]=d[field] end
+  end
  end
  local current={}
  if scope then
@@ -274,7 +277,7 @@ function K.GuildDebug()
   IsInGuild() and 'member' or 'not detected',K.GuildScope() and 'available' or 'unavailable',
   K.GuildScope() and KWCDB and KWCDB.guildPartitionBound==K.GuildScope() and 'yes' or 'no',readable,count,valid,
   rosterAt and rosterGuild==K.GuildScope() and (math.max(0,time()-rosterAt)..'s ago') or 'not observed'))
- K.Say(('LFG / Guild Services: %s | local match: %s | version: %s | checker protocol: %s | requests/replies: %d/%d'):format(
+ K.Say(('Guild Services: %s | local match: %s | version: %s | checker protocol: %s | requests/replies: %d/%d'):format(
   state,reason or (actor and 'verified' or 'not verified'),K.version,checker and checker.protocol or 'unavailable',
   checker and checker.requests or 0,checker and checker.responses or 0))
 end
@@ -284,8 +287,7 @@ function K.Init()
   return false
  end
  local fresh=KWCDB==nil
- -- A new install has no settings yet. KWCDB itself may already exist, because
- -- Raid Tools creates it while files load.
+ -- A new install has no settings yet. A load-time module may create KWCDB first.
  local newInstall=KWCDB==nil or KWCDB.settings==nil
  KWCDB=KWCDB or {};local d=KWCDB
  for _,key in ipairs({'history','roster','ops','bounties','pvp','settings','recruiter','responses','scoutReports','afterAction'}) do d[key]=d[key] or {} end

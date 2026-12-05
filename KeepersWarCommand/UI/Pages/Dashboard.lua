@@ -341,23 +341,6 @@ local function last24(records,ts)
  return n
 end
 
-local function spoilsItems()
- local state=K.WarSpoils.View()
- local items={}
- if not state then return items end
- local function open() W.Show('raids',{tab='spoils'}) end
- for i=state.count,1,-1 do
-  local e=state.events[i]
-  if e.kind=='L' then
-   local r=state.raiders[e.subject]
-   local character=K.Identity.RosterName(e.subject) or r.name
-   items[#items+1]={text=P.Short(character)..' - '..e.note,meta=Kit.Age(e.at),tone='accent',open=open}
-   if #items==3 then break end
-  end
- end
- return items
-end
-
 -- Watched enemies with their latest guild report, most recent first.
 function page.Watched()
  local out={}
@@ -393,9 +376,7 @@ function page.Build(self,host)
   {'cta','Calls to Arms','cta','navCta'},
   {'bounty','Open bounties','bounties','navBounty'},
   {'pvp','K : D reports','pvp','navPvP'},
-  {'lfg','Guild groups','lfg','navOperations'},
-  {'raid','Upcoming raids','raids','navRaid'},
-  {'online','Guildmates online','lfg','navRecords'},
+  {'online','Guildmates online','records','navRecords'},
  }
  for i,d in ipairs(defs) do
   local t=S.Stat(c,d[2],d[4]);t:SetHeight(78);t.page=d[3]
@@ -433,16 +414,10 @@ function page.Build(self,host)
  cards.watch=miniCard(c,'Watched enemies',3,'No watched enemies','Watch an enemy from World PvP to see where they were last reported.','pvp','World PvP')
  cards.hot=hotCard(c);page.hot=cards.hot
  cards.activity=activityCard(c);page.activity=cards.activity
- cards.lfg=miniCard(c,'Groups forming',4,'No groups forming','Start a guild group and invite interested members.','lfg','Find a group')
- cards.spoils=miniCard(c,'War Council notices',3,'No recent awards','Recent raid ledger activity shared with the guild.');page.notices=cards.spoils
- cards.spoils:HeaderAction('Ledger',function() W.Show('raids',{tab='spoils'}) end)
- cards.raid=miniCard(c,'Upcoming raids',3,'No raids scheduled','Find a raid and set your signup status.','raids','Raid signups')
  cards.quick=S.Card(c,'Quick Actions');cards.quick.fullWidth=true
  cards.quick.buttons={
   S.Button(cards.quick.body,'New Call','primary',function() W.Show('cta',{compose=true}) end,112,32),
   S.Button(cards.quick.body,'Post Bounty','secondary',function() W.Show('bounties',{compose=true}) end,120,32),
-  S.Button(cards.quick.body,'Schedule Raid','secondary',function() W.Show('raids',{compose=true}) end,128,32),
-  S.Button(cards.quick.body,'Start a Group','secondary',function() W.Show('lfg',{compose=true}) end,126,32),
   S.Button(cards.quick.body,'Leaderboards','ghost',function() W.Show('leaderboards') end,120,32),
   S.Button(cards.quick.body,'World PvP','ghost',function() W.Show('pvp') end,110,32),
  }
@@ -519,10 +494,6 @@ function page.Layout(self)
  put(activity,0,y,w,activityHeight,true)
  activity.list:SetSize(w-28,activityHeight-54);activity.list:Refresh()
  y=y+activityHeight+gap
- pair(cards.raid,cards.lfg)
- local spoilsHeight=48+math.max(2,cards.spoils.lineCount or #cards.spoils.lines)*28
- put(cards.spoils,0,y,w,spoilsHeight,true)
- y=y+spoilsHeight+gap
  local actionsHeight=P.Flow(cards.quick.buttons,cards.quick.body,w-28,0,8)
  local quickHeight=actionsHeight+60
  put(cards.quick,0,y,w,quickHeight,false)
@@ -540,12 +511,6 @@ function page.Update(self)
  tiles.bounty:Set(stats.activeBounty,sightings24..' sightings today','warn')
  local k,d=last24(KWCDB.worldPvPKills),last24(KWCDB.worldPvPDeaths)
  tiles.pvp:Set(k..' : '..d,'Kill reports : death reports saved in the last 24 hours. A kill report can be a killing blow without honor or cover several kills. Each log keeps 75.',k>=d and 'good' or 'danger')
- local lc,lp=0,0
- if K.GuildLFG and K.GuildLFG.Summary then local ok,a,b=pcall(K.GuildLFG.Summary);if ok then lc,lp=a or 0,b or 0 end end
- tiles.lfg:Set(lc,lp>0 and (lp..' guildmates involved') or 'none open','info')
- local raids=K.RaidSignup and K.RaidSignup.Ordered and K.RaidSignup.Ordered() or {}
- local upcoming=0;for _,e in ipairs(raids) do if not e.cancelled then upcoming=upcoming+1 end end
- tiles.raid:Set(upcoming,upcoming>0 and ('next: '..K.Clean(raids[1].title,22)) or 'none scheduled','accent')
  -- cards
  local items={}
  K.Operations.ExpireSOS()
@@ -572,20 +537,6 @@ function page.Update(self)
  cards.bounty:Fill(items)
  cards.hot:Fill(page.HotZones())
  cards.activity:Fill(page.Activity())
- items={}
- local rows=K.GuildLFG and K.GuildLFG.Browse and K.GuildLFG.Browse({}) or {}
- for _,r in ipairs(rows) do
-  local id=r.id
-  items[#items+1]={text=r.activity..': '..r.name,meta='needs '..tostring(r.needed),tone='info',open=function() W.Show('lfg',{select=id}) end}
- end
- cards.lfg:Fill(items)
- items={}
- for _,e in ipairs(raids) do
-  local id=e.id
-  if not e.cancelled then items[#items+1]={text=K.Clean(e.title,40),meta=K.Clean(e.when,22),tone='accent',open=function() W.Show('raids',{select=id}) end} end
- end
- cards.raid:Fill(items)
- cards.spoils:Fill(spoilsItems())
  cards.watch:Fill(page.Watched())
  local online,mapped=page.Online()
  tiles.online:Set(online,mapped>0 and (mapped..' on your map') or 'from the guild roster','good')

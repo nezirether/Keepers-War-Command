@@ -1,5 +1,5 @@
--- Dev.19: honest Guild Records states, Dashboard bounty columns, leaderboard
--- navigation and Raid Operations presentation.
+-- Dev.19: honest Guild Records states, Dashboard bounty columns and leaderboard
+-- navigation after raid/LFG retirement.
 local H=dofile('tests/harness/wow.lua')
 local w=H.World()
 local names={'Grom Warcry','Zed Zero','Una Missing','Ola Off','Pat Partial','Ned Nothing'}
@@ -59,7 +59,7 @@ local function x(text) return select(4,text:GetPoint()) end
 H.Check('wide previews read name, reward, zone, age',line.reward:IsShown() and x(line.text)<x(line.reward) and x(line.reward)<x(line.zone) and x(line.zone)<x(line.meta) and x(line.meta)+line.meta:GetWidth()<=460)
 line.width=300;line:SizeColumns()
 H.Check('narrow previews return to one line',not line.reward:IsShown() and line.text:GetText()==line.fullText)
-H.Check('tiles name their metrics',(texts()['Open bounties'] or 0)>=1 and (texts()['Upcoming raids'] or 0)>=1,tostring(texts()['Open bounties'])..' '..tostring(texts()['Upcoming raids']))
+H.Check('tiles name retained PvP and bounty metrics',(texts()['Open bounties'] or 0)>=1 and ((texts()['Lifetime HKs'] or 0)>=1 or (texts()['World PvP'] or 0)>=1),tostring(texts()['Open bounties']))
 
 -- Leaderboards
 K.PvP.Rankings=function() local out={};for i=1,60 do out[i]={name='Member '..i,value=1000-i} end;out[45]={name=K.PvP.PlayerName(),value=10};return out end
@@ -72,15 +72,9 @@ K.PvP.Rankings=function() return {} end;W.pages.leaderboards:Update()
 H.Check('without a row the button explains itself',button('Show my rank').enabled==false and has('No scores shared yet'))
 K.PvP.Rankings=original
 
--- Raid Operations
-W.Show('raids');w:Advance(1)
-click('Raid command');H.Check('Raid command explains an empty group',has('Not in a group'),c.errors[1])
-click('Raid tools');H.Check('Raid tools carry a section heading',texts()['Attendance']~=nil and (texts()['Attendance'] or 0)>=2,texts()['Attendance'])
-click('WarSpoils');H.Check('WarSpoils shows its empty state and sync',has('No WarSpoils records yet') and button('Request sync')~=nil)
-click('Sign-ups')
 for _,case in ipairs({{900,560},{1180,760},{1600,960}}) do
  W.Show('dashboard');W.Frame():SetSize(case[1],case[2]);W.FitWindow();w:Advance(0.5)
- for _,p in ipairs({'dashboard','records','leaderboards','raids'}) do W.Show(p);w:Advance(0.5) end
+ for _,p in ipairs({'dashboard','records','leaderboards','services','pvp','cta','bounties'}) do W.Show(p);w:Advance(0.5) end
  H.Check(('Dev.19 pages run at %dx%d'):format(case[1],case[2]),#c.errors==0,table.concat(c.errors,'|'))
 end
 os.exit(H.Summary('pages_dev19') and 0 or 1)

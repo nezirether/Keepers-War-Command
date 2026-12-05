@@ -78,19 +78,7 @@ w:LoadAddon(a,folder);w:Login(a);w:Advance(6)
 A=a.env.KWC
 H.Check('existing opt-out survives a reload and profession migration',not A.GuildServices.IsSharing())
 
-local id,err=A.GuildLFG.Create({activity='Dungeon',name='Public test group',description='One healer',roles={Healer=true},
- minLevel=1,maxLevel=60,needed=1,groupSize=5,lifetimeMinutes=45})
-assert(id,err)
-w:Advance(10)
-local function browse()
- for _,listing in ipairs(B.GuildLFG.Browse({})) do if listing.id==id then return listing end end
-end
-H.Check('Guild LFG listing reaches a peer',browse()~=nil)
-H.Check('peer can mark interest',B.GuildLFG.Interest(id,true))
-w:Advance(10)
-local own
-for _,listing in ipairs(A.GuildLFG.Browse({mine=true})) do if listing.id==id then own=listing end end
-H.Check('Guild LFG owner sees the listing',own and own.name=='Public test group')
+H.Check('World PvP and guild management remain active after LFG removal',A.GuildLFG==nil and B.GuildLFG==nil and A.PvP and A.Operations and A.GuildServices)
 
 -- War Room Classic is the only appearance; older saved choices migrate to it.
 a.env.KWCDB.settings.ui2Skin='classic'
