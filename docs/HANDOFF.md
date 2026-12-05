@@ -32,3 +32,12 @@ The release manifest records the actual source commit and ZIP hash after the can
 ## 2026-11-24 — Stable 2.0.0 release verification
 
 Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepers-war-command/files/9793652) and verified SHA-256 `c12dfefed88a68fda033ca9c59da1814861350677a2c554abad3f8e2161ec5e2`. All 243 packaged files match Git blobs at `8ff88f8e1be672155241ac9ee35c20a81d7b57b8` and all paths are inside the public addon. The release documentation records the version embedded in the unchanged package. No new in-client tests were run for this publication.
+
+
+## 2026-12-05 — E2 root schema migration (Codex)
+
+- **Scope and base** — E2 on `kwc3/e2-schema-migration`, based on current `kwc3/integration` at `9e7545229c0e3f28d457cc95141fa0468d0bcd39`. E0 PR #13 remains open, so its lint fix and expanded gate are not yet part of this branch.
+- **Changes** — Added `KWCDB.schemaVersion=1` with ordered migration registry, migration ledger, compact pre-step metadata backups, idempotent upgrade behavior and a fail-closed read-only mode for malformed or newer schemas. Added the schema module after Core in the TOC and gated Core guild rebinding/event listeners while the root is unsupported. Existing 2.0.8 records and guild partition behavior are preserved; no data is deleted or merged. Added `tests/schema_migration.lua` and registered it in the current baseline gate.
+- **Validation** — Built Lua 5.1.5/luac in `/tmp`. Syntax checks and `bash -n tests/run_all.sh` pass. `schema_migration.lua` passes 9 assertions; `kwc_load.lua` passes 43; `identity_rename.lua` passes 27; `git diff --check` passes. The full baseline gate runs all current selected suites but exits `GATE: FAIL` at the known E0 false positive: `KeepersWarCommand/UI/TacticalMap.lua SETGLOBAL SLASH_KWCTACTICALMAP1`; this will clear when PR #13 integrates. LuaJIT is unavailable.
+- **Migration/rollback evidence** — Synthetic legacy and partitioned fixtures remain intact; the future-schema fixture is unchanged and enters read-only mode. The compact metadata backup can restore the previous root marker while the 2.0.8 record layout remains readable. A sanitized real SavedVariables copy and actual in-game reload/rollback remain unavailable in this environment.
+- **Next action** — Review PR into `kwc3/integration`; re-run the expanded E0 gate after #13 integrates. No main merge, package or release.
