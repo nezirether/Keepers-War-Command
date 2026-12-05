@@ -291,6 +291,7 @@ function K.Init()
  local newInstall=KWCDB==nil or KWCDB.settings==nil
  KWCDB=KWCDB or {};local d=KWCDB
  for _,key in ipairs({'history','roster','ops','bounties','pvp','settings','recruiter','responses','scoutReports','afterAction'}) do d[key]=d[key] or {} end
+ d.settings.factionBoard=d.settings.factionBoard or {browse=false,participate=false,showGuild=false}
  if fresh then d.settings.tutorialFresh=true end
  -- Location sharing defaults to on for new installs, once it has been disclosed.
  if newInstall then d.settings.tacticalMap=d.settings.tacticalMap or {newInstall=true} end

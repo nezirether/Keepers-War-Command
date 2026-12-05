@@ -10,6 +10,7 @@
 Engine/Core.lua
 Engine/Schema.lua
 Engine/FactionBoard/Protocol.lua
+Engine/FactionBoard/Store.lua
 UI/Kit.lua
 UI/PublicThemes.lua
 UI/ThemeCatalog.lua
