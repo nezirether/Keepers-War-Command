@@ -10,6 +10,7 @@ for i,name in ipairs(names) do w:AddMember({name=name,rank=3,guid=('Player-1-%08
 local c=w:Client(viewer)
 w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(6)
 local K=c.env.KWC
+K.V3.Shell.SetEnabled(false) -- covers the 2.0 War Room path; tests/v3_pages.lua covers 3.0
 local W=K.WarRoom2
 local page=W.pages.leaderboards
 

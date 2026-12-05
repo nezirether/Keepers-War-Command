@@ -297,7 +297,7 @@ function W.PlayerDetail(parent,width,handlers)
 end
 
 --------------------------------------------------------------------- bounties
-local STAMP={active='ACTIVE',claimed='CLAIMED',confirmed='CONFIRMED',paid='PAID',expired='EXPIRED',closed='CLOSED'}
+local STAMP={active='ACTIVE',completed='COMPLETED',cancelled='WITHDRAWN',claimed='CLAIMED',confirmed='CONFIRMED',paid='PAID',expired='EXPIRED',closed='CLOSED'}
 local function stampFor(status) return STAMP[tostring(status or ''):lower()] or '' end
 
 -- bounty: {target,race,class,level,rank,faction,zone,seenAge,reward,status,poster}

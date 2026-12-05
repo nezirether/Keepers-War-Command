@@ -12,6 +12,7 @@ H.Check('KWC loads every TOC file without a Lua error',ok,err)
 if not ok then H.Summary('kwc_load');os.exit(1) end
 w:Login(c);w:Advance(5)
 local K=c.env.KWC
+K.V3.Shell.SetEnabled(false) -- these checks cover the 2.0 War Room path; tests/v3_pages.lua covers 3.0
 -- The running version must match the manifest. Companion compatibility is a separate
 -- contract number, covered by integration_contract.lua.
 local manifest=H.ReadToc and select(2,H.ReadToc('KeepersWarCommand/KeepersWarCommand.toc'))
