@@ -14,7 +14,7 @@ local function v3page(page)
  local key=page
  if type(page)=='string' then
   local map={['War Room']='dashboard',Home='dashboard',Overview='dashboard',['Bounty Board']='bounties',Bounties='bounties',
-   Leaderboards='leaderboards',['PvP Leaderboard']='leaderboards'}
+   ['World PvP']='pvp',['Scout Network']='pvp',Leaderboards='leaderboards',['PvP Leaderboard']='leaderboards'}
   key=map[page] or page
  end
  return key

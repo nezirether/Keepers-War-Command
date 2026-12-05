@@ -89,3 +89,57 @@ end
 
 -- Nav badges for the shell.
 function Data.Badges() return {bounties=Data.ActiveBountyCount()} end
+
+------------------------------------------------------------ World PvP feed
+-- Evidence wording mirrors the 2.0 page: a suspicion is never upgraded.
+function Data.Evidence(r)
+ local k=tostring(r.killer or '')
+ local c=k:match('^Killed by: (.+)');if c then return 'Confirmed killer: '..c,'danger',c end
+ local s=k:match('^Suspected: (.+)');if s then return 'Suspected attacker: '..s,'warn' end
+ if k=='' or k:find('^Unknown ') or k:find('^Unidentified ') then return 'Attacker unidentified','faint' end
+ return 'Reported by victim: '..k,'warn'
+end
+local function stampOf(r)
+ local at=tonumber(r.epoch)
+ if at then return at end
+ return K.Kit and K.Kit.StampEpoch and K.Kit.StampEpoch(r.at) or 0
+end
+-- filter: 'ALL'|'KILLS'|'DEATHS'. Newest first. Row = {at,kind,title,sub,enemy?,zone}.
+function Data.Feed(filter,query)
+ local out={}
+ local q=query and query~='' and tostring(query):lower() or nil
+ local function keep(...) if not q then return true end return table.concat({...},' '):lower():find(q,1,true)~=nil end
+ if filter~='DEATHS' then
+  for _,r in ipairs((KWCDB and KWCDB.worldPvPKills) or {}) do
+   if type(r)=='table' then
+    local count=r.count or 1
+    local credit=count==0 and 'Killing blow (no honor)' or count>1 and (count..' honorable kills') or 'Honorable kill'
+    local title=short(r.killer)..(r.victim and (' killed '..r.victim) or ' reported a PvP kill')
+    if keep(title,tostring(r.zone)) then
+     out[#out+1]={at=stampOf(r),kind='kill',title=title,sub=tostring(r.zone or '?')..' · '..credit,
+      enemy=(r.victim and (count==0 or count==1)) and r.victim or nil,zone=r.zone}
+    end
+   end
+  end
+ end
+ if filter~='KILLS' then
+  for _,r in ipairs((KWCDB and KWCDB.worldPvPDeaths) or {}) do
+   if type(r)=='table' then
+    local ev,tone,enemy=Data.Evidence(r)
+    local title=short(r.victim)..' was slain'
+    if keep(title,tostring(r.zone),tostring(r.killer)) then
+     out[#out+1]={at=stampOf(r),kind='death',title=title,sub=tostring(r.zone or '?')..' · '..ev,tone=tone,enemy=enemy,zone=r.zone}
+    end
+   end
+  end
+ end
+ table.sort(out,function(a,b) return a.at>b.at end)
+ return out
+end
+
+-- Enemy dossiers from the existing projections (guild feed + personal record).
+function Data.Enemies(query)
+ if not (K.PersonalPvP and K.PersonalPvP.IntelligenceDossiers) then return {} end
+ local ok,list=pcall(K.PersonalPvP.IntelligenceDossiers,query or '',KWCDB,K.Kit and K.Kit.StampEpoch)
+ return ok and type(list)=='table' and list or {}
+end

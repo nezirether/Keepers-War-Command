@@ -71,6 +71,7 @@ function S.Current() return current end
 
 local TITLES={dashboard={'War Room','Your guild at a glance.'},leaderboards={'Leaderboards','Honorable kills by guildmate.'},
  bounties={'Bounty Board','Mark enemies, report sightings, claim the kill.'},
+ pvp={'World PvP','Open-world kills, guildmate deaths and enemy dossiers.'},
  rivalries={'Guild Rivalries','Enemy guilds you have fought in the open world.'}}
 
 function S.Show(key,arg)
