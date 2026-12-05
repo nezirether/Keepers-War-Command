@@ -21,16 +21,22 @@ local function prune()
  if n>=256 and oldest then bridge[oldest]=nil end
 end
 function E.On(kind,fn) E.handlers[kind]=fn end
-function E.Send(kind,payload)
- local sent=K.Send(kind,payload)
+function E.Send(kind,payload,legacyPayload)
+ local sent=false
+ if legacyPayload~=false then sent=K.Send(kind,legacyPayload or payload) end
  local guid=UnitGUID and UnitGUID('player')
  serial=serial+1
  local stamp=time()
+ local eventID
  if type(guid)=='string' and guid:match('^Player%-%w+%-%w+$') then
   local envelope=table.concat({kind,guid,session,serial,stamp,payload},'|')
-  if #envelope<230 then K.Net.Send('KWC3','2;EVENT1;'..envelope,'GUILD') end
+  if #envelope<230 then
+   local queued=K.Net.Send('KWC3','2;EVENT1;'..envelope,'GUILD')
+   if queued then eventID=guid..':'..session..':'..serial end
+   if legacyPayload==false then sent=queued end
+  end
  end
- return sent
+ return sent,eventID
 end
 K.On('CHAT_MSG_ADDON',function(prefix,msg,channel,sender)
  if prefix~='KWC3' or channel~='GUILD' or type(msg)~='string' or not K.IsMember(sender) then return end

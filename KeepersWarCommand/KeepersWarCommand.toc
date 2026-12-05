@@ -101,6 +101,7 @@ Engine/AddonChecker.lua
 Engine/AlertSounds.lua
 Engine/DangerZones.lua
 Engine/EventEvidence.lua
+Engine/GuildRivalries.lua
 Engine/PersonalPvP.lua
 Engine/TacticalMap.lua
 Engine/TacticalCompat.lua
