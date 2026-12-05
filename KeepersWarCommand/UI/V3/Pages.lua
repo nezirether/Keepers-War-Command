@@ -127,11 +127,11 @@ function BB.Build(self,host)
  self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('BOTTOMLEFT',host,'BOTTOMLEFT',0,0)
  self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
  -- detail / actions
- local d=CreateFrame('Frame',nil,host);d:SetSize(280,420);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
+ local d=CreateFrame('Frame',nil,host);d:SetSize(280,452);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
  d.bg=W.fill(d,'panel','BACKGROUND');d.bg:SetAllPoints(d)
  d.poster=W.BountyPoster(d);d.poster:SetPoint('TOP',d,'TOP',0,-10)
  d.info=W.text(d,D.type.small,'muted','body');d.info:SetPoint('TOP',d.poster,'BOTTOM',0,-8);d.info:SetWidth(250)
- local acts={{'claim','Claim kill'},{'complete','Mark completed'},{'withdraw','Withdraw'},{'reopen','Reopen'},{'sight','Report sighting here'}}
+ local acts={{'claim','Claim kill'},{'complete','Mark completed'},{'withdraw','Withdraw'},{'reopen','Reopen'},{'sight','Report sighting here'},{'pot','Pot & payments'}}
  d.btn={}
  for i,a in ipairs(acts) do
   local b=button(d,a[2],250,nil,function() self:Act(a[1]) end);b:SetPoint('TOP',d,'TOP',0,-250-(i-1)*32);d.btn[a[1]]=b
@@ -151,6 +151,7 @@ function BB.Build(self,host)
  f.submit=button(f,'Post bounty',130,'primary',function() self:SubmitForm() end);f.submit:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-16,14)
  f.cancel=button(f,'Cancel',90,nil,function() f:Hide() end);f.cancel:SetPoint('RIGHT',f.submit,'LEFT',-8,0)
  f:Hide();self.form=f
+ if V.Ledger then V.Ledger.Build(self) end
 end
 
 function BB.OpenForm(self,name)
@@ -191,6 +192,7 @@ function BB.Act(self,what)
  elseif what=='complete' then O.ChangeStatus('BOUNTY',b.id,'COMPLETED')
  elseif what=='withdraw' then O.ChangeStatus('BOUNTY',b.id,'CANCELLED')
  elseif what=='reopen' then O.ChangeStatus('BOUNTY',b.id,'ACTIVE')
+ elseif what=='pot' then if self.OpenLedger then self:OpenLedger() end;return
  elseif what=='sight' then
   local zone=GetRealZoneText and GetRealZoneText() or ''
   O.AddSighting(b.id,zone,'')
@@ -247,9 +249,10 @@ function BB.Update(self)
   d.info:SetText(table.concat(bits,'\n'))
   local active=b.status=='active'
   local manage=canManage(b)
-  d.btn.claim:SetShown(active);d.btn.sight:SetShown(active)
+  d.btn.claim:SetShown(active);d.btn.sight:SetShown(active);d.btn.pot:SetShown(V.Ledger and V.Ledger.Available() or false)
   d.btn.complete:SetShown(active and manage);d.btn.withdraw:SetShown(active and manage);d.btn.reopen:SetShown((not active) and manage)
  else d:Hide() end
+ if V.Ledger then V.Ledger.Refresh(self) end
  self.state={filter=self.filter,view=self.view,total=total,perPage=per,selected=self.selected and self.selected.id}
 end
 Sh.Register(BB)

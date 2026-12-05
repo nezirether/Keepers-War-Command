@@ -75,6 +75,7 @@ UI/Commands.lua
 UI/V3/Data.lua
 UI/V3/Shell.lua
 UI/V3/Pages.lua
+UI/V3/Ledger.lua
 UI/V3/WorldPvP.lua
 UI/V3/Settings.lua
 UI/V3/CallsToArms.lua
