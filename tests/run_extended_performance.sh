@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export KWC_EXTENDED_PERF=1
 suites=(
+  tests/tactical_map.lua
   tests/network_stress.lua
   tests/guild_sync_officer_recovery.lua
   tests/guild_sync_release_gate.lua
