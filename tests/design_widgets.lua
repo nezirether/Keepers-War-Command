@@ -100,14 +100,14 @@ H.Check('list row mirrors the poster data and selection',brow.name.text=='Jainax
 local picked
 local nav=W.NavList(root,function(key) picked=key end,190)
 nav:Refresh('bounties',{bounties=21})
-H.Check('nav lists every approved page with the active one marked',nav.state.active=='bounties' and nav.state.count==9 and nav.buttons[4].key=='bounties' and nav.buttons[4].kwcActive==true and nav.buttons[4].badge.text=='21' and nav.buttons[1].kwcActive==false)
+H.Check('nav lists every approved page with the active one marked',nav.state.active=='bounties' and nav.state.count==10 and nav.buttons[5].key=='bounties' and nav.buttons[5].kwcActive==true and nav.buttons[5].badge.text=='21' and nav.buttons[1].kwcActive==false)
 nav.buttons[2].scripts.OnClick(nav.buttons[2])
 H.Check('nav click reports the page key',picked=='leaderboards')
 local keys={};for _,g in ipairs(D.Nav.Groups) do for _,item in ipairs(g.items) do keys[item.key]=true end end
 H.Check('raid pages are not part of the 3.0 nav model',not keys.raids and not keys.spoils and not keys.lfg and keys.dashboard and keys.leaderboards and keys.pvp and keys.bounties and keys.cta and keys.alerts and keys.settings)
-H.Check('every nav key is an existing registered War Room page',(function() for k in pairs(keys) do if not (K.WarRoom2 and K.WarRoom2.pages[k]) then return false,k end end return true end)())
+H.Check('every nav key is an existing registered War Room page',(function() for k in pairs(keys) do if not ((K.WarRoom2 and K.WarRoom2.pages[k]) or (K.V3 and K.V3.Shell.pages[k])) then return false,k end end return true end)())
 nav:Refresh('alerts',nil)
-H.Check('nav refresh reuses buttons',nav.state.count==9 and nav.buttons[8].kwcActive==true and nav.buttons[4].badge.text=='')
+H.Check('nav refresh reuses buttons',nav.state.count==10 and nav.buttons[9].kwcActive==true and nav.buttons[5].badge.text=='')
 
 -- brand header
 local hdr=W.ShellHeader(root,420)

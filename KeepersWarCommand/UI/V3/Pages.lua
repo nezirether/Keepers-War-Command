@@ -34,6 +34,8 @@ local function pager(parent,onPage)
  return p
 end
 
+Pg.pager=pager
+
 ------------------------------------------------------------- Leaderboards
 local LB={key='leaderboards',board='world',query='',offset=0,selected=nil,perPage=8}
 local BOARDS={{'world','World PvP'},{'battleground','Battlegrounds'},{'lifetime','Lifetime HKs'}}

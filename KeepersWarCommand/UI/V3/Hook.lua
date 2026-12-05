@@ -54,6 +54,7 @@ local C=K.Commands
 local run=C.Run
 function C.Run(input)
  local cmd,arg=tostring(input or ''):match('^(%S*)%s*(.-)%s*$');cmd=(cmd or ''):lower();arg=(arg or ''):lower()
+ if (cmd=='rivals' or cmd=='rivalries') and Sh.Enabled() then Sh.Show('rivalries');return end
  if cmd=='v3' or cmd=='3' then
   if arg=='on' then Sh.SetEnabled(true);K.Say('KWC 3.0 interface ON (/kt v3 off to go back).')
   elseif arg=='off' then Sh.SetEnabled(false);if Sh.IsShown() then Sh.Frame():Hide() end;K.Say('KWC 3.0 interface OFF; the 2.0 War Room is used.')

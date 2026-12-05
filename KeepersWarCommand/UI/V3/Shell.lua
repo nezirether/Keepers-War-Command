@@ -70,7 +70,8 @@ function S.IsShown() return frame and frame:IsShown() end
 function S.Current() return current end
 
 local TITLES={dashboard={'War Room','Your guild at a glance.'},leaderboards={'Leaderboards','Honorable kills by guildmate.'},
- bounties={'Bounty Board','Mark enemies, report sightings, claim the kill.'}}
+ bounties={'Bounty Board','Mark enemies, report sightings, claim the kill.'},
+ rivalries={'Guild Rivalries','Enemy guilds you have fought in the open world.'}}
 
 function S.Show(key,arg)
  key=D.Nav.Find(key) and key or 'dashboard'

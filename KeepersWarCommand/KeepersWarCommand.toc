@@ -75,6 +75,7 @@ UI/Commands.lua
 UI/V3/Data.lua
 UI/V3/Shell.lua
 UI/V3/Pages.lua
+UI/V3/Rivalries.lua
 UI/V3/Hook.lua
 UI/Minimap.lua
 UI/TacticalMap.lua
