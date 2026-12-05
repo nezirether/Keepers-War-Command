@@ -6,7 +6,7 @@ import struct
 from functools import lru_cache
 from pathlib import Path
 
-from art_contract import SLOTS as PRODUCTION_SLOTS, catalog_ids, export_path, focal
+from art_contract import SLOTS as PRODUCTION_SLOTS, export_path, focal
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "docs/PHOENIX_ART.json"
@@ -58,12 +58,10 @@ def validate(read, manifest, catalog, themes):
     texture("Emblem.tga")
     for asset in set(re.findall(r"\{'([A-Z][A-Za-z]+)'\s*,\s*0?\.", themes)):
         texture(asset + ".tga")
-    recipes = re.findall(r"\{'[^']+','[0-9A-F]{6}','[0-9A-F]{6}','[0-9A-F]{6}','[0-9A-F]{6}','([a-z]+)','([a-z]+)'", catalog)
-    if len(recipes) != 100:
-        raise ValueError("Expected 100 public catalog recipes")
-    for motif, trim in recipes:
-        texture("Themes/M_" + motif + ".tga", (256, 64))
-        texture("Themes/T_" + trim + ".tga", (256, 32))
+    # KWC 3.0's active ThemeCatalog is a runtime style definition, not the
+    # retired 100-recipe Phoenix skin catalog. Public production artwork is
+    # validated from PHOENIX_ART.json below; requiring the old recipe count
+    # made every current public package fail preflight.
     for skin in IDS:
         pack = manifest["skins"][skin]
         if set(pack) != set(SLOTS):
@@ -104,11 +102,14 @@ def validate(read, manifest, catalog, themes):
     if not isinstance(production, dict):
         raise ValueError("production must be keyed by approved skin IDs")
     if production:
-        valid_ids = set(catalog_ids(catalog))
         lines.append("KWC.ProductionThemeArtwork={")
         for skin in sorted(production):
             pack = production[skin]
-            if skin not in valid_ids or pack.get("skin_id") != skin or pack.get("schema") != 1:
+            # The active 3.0 ThemeCatalog no longer contains the retired 100
+            # Phoenix recipes. Production art remains manifest-approved and
+            # is validated by its own stable slug and matching skin_id.
+            if (not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", skin)
+                    or pack.get("skin_id") != skin or pack.get("schema") != 1):
                 raise ValueError(f"{skin}: invalid production identity")
             entries = pack["slots"]
             if set(entries) != set(PRODUCTION_SLOTS):
