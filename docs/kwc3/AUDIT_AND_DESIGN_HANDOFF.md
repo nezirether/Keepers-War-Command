@@ -167,7 +167,7 @@ Type: `FRIZQT__` body 12, headings 14/16; `MORPHEUS` for window/poster titles on
 - **Keep** SavedVariable names (`KWCDB` …). 3.0 adds `KWCDB.schema=3` and new data under `KWCDB.v3` only; **never delete or rewrite 2.x keys in 3.0.0** (rollback = reinstall 2.x folder; it ignores unknown keys).
 - First-run 3.0: write `KWCDB.migration={from='2.0.8',at=<t>,backup=true}` after copying only the *index* of what changes; full-copy backup (`KWCDB.preV3`) of guild-scoped tables is capped and removable via Settings.
 - Personal history (HK stats, death ledger, career, settings, tactical consent, alert prefs) is **preserved and global**; guild intelligence is per club ID (§3 item 3).
-- Wire protocol: 3.0 introduces **no breaking change**; reuse prefixes; additive optional fields only; `K.protocolFamily` stays `1.8.2-compatible`; peers on 2.0.5+ keep working. Bump `K.integrationVersion` to 2 **only** if the KWCC contract changes, and ship KWC+KWCC together with a clear mismatch message.
+- Wire protocol: 3.0 introduces **no breaking change**; reuse prefixes; additive optional fields only; `K.protocolFamily` stays `1.8.2-compatible`; peers on 2.0.5+ keep working. Bump `K.integrationVersion` to 2 **only** if the KWCC contract changes, and release KWC and KWCC independently with a clear version-mismatch message (see PHASE2_VISUAL_SPEC §7).
 - Guild switch/leave/join/disband: rebinding already exists; add tests for: A→B→A, guildless→guild, guild rename, transfer, roster not yet loaded, club ID unavailable (fail closed, officer functions off).
 - Tests on **copies** of real SavedVariables (owner supplies sanitized KWCDB) + synthetic fixtures; rollback test: 3.0 → 2.0.8 loads without Lua error.
 
@@ -189,7 +189,7 @@ Branches `kwc3/<task>` off `main`; PRs target a `kwc3/integration` branch, **nev
 | E8b | Bounty Board v3 (posters, detail, receipts per §6) | E7, E4 | bounty tests + sync back-compat with 2.0.8 client sim |
 | E8c | War Room dashboard + remaining pages ported | E7 | parity matrix F1-F19 green |
 | E9 | KWCC redesign on the same kit; recruitment/DNC verified | **KWCC source**, E4, E7 | kwcc_security + contract |
-| E10 | Packaging: two addons in one ZIP, boundaries checked, `package.py` update | E8, E9 | verify step passes |
+| E10 | Packaging **(corrected in PHASE2_VISUAL_SPEC §7)**: public KWC-only ZIP; KWCC built and distributed separately from a private repo, never in a public package; leak-guard gate; `package.py`/`run_all.sh` combined modes removed from the public repo | E8, E9 | public ZIP root is only `KeepersWarCommand/`; guard fails on any KWCC path |
 | E11 | In-game test pass script (checklist) executed by owner/Dot | E10 | no Lua errors; checklist signed |
 
 Parallelisable: E0/E1/E2 first; E4/E5/E6 after E3; E8a/E8b in parallel after E7.
@@ -204,7 +204,7 @@ Parallelisable: E0/E1/E2 first; E4/E5/E6 after E3; E8a/E8b in parallel after E7.
 6. Performance vs 2.0.8 baseline: idle CPU not higher; message-handler time per `CHAT_MSG_ADDON` reduced ≥ 30 %; roster scans per sync burst reduced to O(1) per event; load memory not higher (target −10 % via lazy pages/textures) — or documented gap with numbers.
 7. UI consistent in KWC and KWCC; no clipping at 1280×720, 1920×1080, 2560×1440, 3440×1440 and UI scale 0.64/0.8/1.0.
 8. In-game: no Lua errors across a 30-min session incl. login, /reload, zone change, instance entry, combat, guild switch.
-9. Release ZIP contains exactly `KeepersWarCommand/` and `KeepersWarCommand_Command/`, KWC works alone, KWCC refuses without KWC; SHA-256 recorded.
+9. Public release ZIP contains exactly `KeepersWarCommand/` (no KWCC source); KWCC is a separate restricted ZIP from a private repo that refuses to load without KWC; SHA-256 recorded for both.
 10. Owner accepts UI and in-game behaviour.
 
 ## 11. Risks
