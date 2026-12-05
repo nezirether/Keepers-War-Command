@@ -6,6 +6,7 @@ local w=H.World()
 w:AddMember({name='Grom Warcry',rank=1,guid='Player-1-0000000B'})
 local c=w:Client('Grom Warcry');w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(6)
 local K,env=c.env.KWC,c.env
+K.V3.Shell.SetEnabled(false) -- covers 2.0 routing; the 3.0 alerts page is tested in tests/v3_settings.lua
 local W=K.WarRoom2
 W.Show('alerts')
 local page=W.pages.alerts
