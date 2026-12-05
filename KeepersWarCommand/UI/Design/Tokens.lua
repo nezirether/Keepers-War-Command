@@ -1,0 +1,120 @@
+-- KWC 3.0 design tokens: one neutral skin for every guild and an opt-in Trogdor
+-- appearance pack built from the existing Warcraft-style textures in Media/.
+-- Pure data plus a tiny skin registry. No SavedVariables are read or written.
+local K=KWC
+local D=K.Design or {}
+K.Design=D
+D.MEDIA='Interface\\AddOns\\KeepersWarCommand\\Media\\'
+
+local function hex(h,a)
+ h=tostring(h):gsub('#','')
+ return {tonumber(h:sub(1,2),16)/255,tonumber(h:sub(3,4),16)/255,tonumber(h:sub(5,6),16)/255,a or 1}
+end
+D.Hex=hex
+
+-- Layout and type scale (pixels).
+D.space={xs=4,sm=8,md=12,lg=16,xl=24}
+D.type={display=24,title=21,section=16,body=13,small=12,kicker=11,rank=11,number=17,numberLarge=23}
+D.size={navWidth=190,rowHeight=46,rowHeightTop=60,posterW=142,posterH=196,detailMin=250,portrait={s=20,m=34,l=56}}
+
+-- Colours sampled from the KWC 2.0.8 War Room (see docs/kwc3/HYBRID_DIRECTION.md).
+local neutral={
+ id='neutral',label='Neutral (all guilds)',
+ colors={
+  panel=hex('070707'),row=hex('252221'),rowEdge=hex('3A332E'),frame=hex('2F1E00'),
+  selected=hex('601F1C'),button=hex('592E28'),wood=hex('A67846'),woodText=hex('2A1A08'),
+  gold=hex('F2CA7E'),goldDim=hex('A8741F'),text=hex('F2E8D5'),muted=hex('B3A58A'),faint=hex('7A705F'),
+  parchment=hex('D9C48F'),ink=hex('3B1B10'),danger=hex('D8574A'),success=hex('4FA84F'),warning=hex('E0A030'),
+ },
+ -- Leaderboard position tiers. bg/edge are flat fills used when no texture is present.
+ tiers={
+  legendary={bg=hex('2A1410'),edge=hex('A8741F'),accent=hex('FFC83D')},
+  epic={bg=hex('231533'),edge=hex('5A3A80'),accent=hex('B07CFF')},
+  elite={bg=hex('0E1D2D'),edge=hex('2D5F8C'),accent=hex('6FB4FF')},
+  standard={bg=hex('252221'),edge=hex('3A332E'),accent=hex('B3A58A')},
+ },
+ textures={},
+}
+
+local M=D.MEDIA..'WarRoomClassic\\'
+local trogdor={
+ id='trogdor',label='Keepers of Trogdor',
+ colors=setmetatable({selected=hex('601F1C')},{__index=neutral.colors}),
+ tiers=neutral.tiers,
+ -- Every path below already ships in 2.0.8. Missing files only lose decoration.
+ textures={
+  headerLeaderboards=M..'Header_Leaderboards.tga',headerBounty=M..'Header_Bounty.tga',
+  headerDashboard=M..'Header_Dashboard.tga',headerCTA=M..'Header_CTA.tga',
+  navActive=M..'ClassicNavActive.tga',navHover=M..'ClassicNavHover.tga',tableHeader=M..'ClassicTableHeader.tga',
+  rowLegendary=M..'WorldPvP\\Row_Legendary.tga',rowEpic=M..'WorldPvP\\Row_Epic.tga',
+  rowElite=M..'WorldPvP\\Row_Elite.tga',rowStandard=M..'WorldPvP\\Row_Standard.tga',
+  emblemLegendary=M..'WorldPvP\\Emblem_Legendary.tga',emblemEpic=M..'WorldPvP\\Emblem_Epic.tga',emblemElite=M..'WorldPvP\\Emblem_Elite.tga',
+  frameLegendary=M..'Bounty_Legendary.tga',frameEpic=M..'Bounty_Epic.tga',frameStandard=M..'Bounty_Standard.tga',
+  buttonPrimary=M..'ConceptPrimaryNormal.tga',buttonSecondary=M..'ConceptSecondaryNormal.tga',
+  cornerTL=M..'ConceptCornerTL.tga',cornerTR=M..'ConceptCornerTR.tga',cornerBL=M..'ConceptCornerBL.tga',cornerBR=M..'ConceptCornerBR.tga',
+  crest=M..'Crest_SmallMark.tga',crestBanner=M..'Crest_Banner.tga',
+ },
+}
+
+D.skins={neutral=neutral,trogdor=trogdor}
+D.defaultSkin='neutral'
+local active=neutral
+local listeners={}
+
+function D.Skin(id) return D.skins[id] or neutral end
+function D.ActiveSkin() return active end
+function D.SetSkin(id)
+ local skin=D.skins[id]
+ if not skin then return false end
+ if skin==active then return true end
+ active=skin
+ for fn in pairs(listeners) do pcall(fn,skin) end
+ return true
+end
+-- Register a repaint callback (kept for the session; frames are never freed in WoW).
+function D.OnSkinChange(owner,fn) listeners[fn]=owner or true;return fn end
+function D.Color(role) return active.colors[role] or neutral.colors[role] or neutral.colors.text end
+function D.Texture(key) return active.textures[key] end
+function D.Tier(tier) return active.tiers[tier] or neutral.tiers.standard end
+
+-- Leaderboard position -> tier (matches the approved concepts).
+function D.PositionTier(position)
+ position=tonumber(position)
+ if not position or position<1 then return 'standard' end
+ if position==1 then return 'legendary' end
+ if position<=3 then return 'epic' end
+ if position<=5 then return 'elite' end
+ return 'standard'
+end
+
+-- Bounty reward -> poster frame tier. Rewards are free text, so only an explicit
+-- gold amount ("500g", "1,200 gold") is read; anything else stays standard
+-- rather than guessing.
+function D.PotTier(reward)
+ local text=tostring(reward or ''):lower():gsub(',','')
+ local n=text:match('(%d+%.?%d*)%s*g')
+ n=tonumber(n)
+ if not n then return 'standard' end
+ if n>=500 then return 'legendary' end
+ if n>=100 then return 'epic' end
+ return 'standard'
+end
+
+function D.Number(n)
+ n=tonumber(n)
+ if not n then return '—' end
+ local s=tostring(math.floor(n+0.5))
+ local sign='';if s:sub(1,1)=='-' then sign='-';s=s:sub(2) end
+ local out=s:reverse():gsub('(%d%d%d)','%1,'):reverse()
+ if out:sub(1,1)==',' then out=out:sub(2) end
+ return sign..out
+end
+
+function D.Age(seconds)
+ seconds=tonumber(seconds)
+ if not seconds or seconds<0 then return '—' end
+ if seconds<60 then return math.floor(seconds)..'s' end
+ if seconds<3600 then return math.floor(seconds/60)..'m' end
+ if seconds<86400 then return math.floor(seconds/3600)..'h' end
+ return math.floor(seconds/86400)..'d'
+end
