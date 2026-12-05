@@ -20,6 +20,10 @@ class ArtworkValidation(unittest.TestCase):
     def test_shipped_pack(self):
         self.assertEqual(self.validate(), self.read(art.REGISTRY).decode().replace("\r\n", "\n"))
 
+    def test_runtime_catalog_does_not_require_retired_recipe_count(self):
+        generated = art.validate(self.read, self.manifest, "local ThemeCatalog = {}", self.themes)
+        self.assertEqual(generated, self.read(art.REGISTRY).decode().replace("\r\n", "\n"))
+
     def test_bad_paths(self):
         for path in ("../fallback.tga", "C:/invalid.tga", "TrogdorHeader.png"):
             pack = copy.deepcopy(self.manifest)
