@@ -3,7 +3,9 @@ local function fields()
  return {activity="Dungeon",name="Library",minLevel=30,maxLevel=45,roles={Tank=true},needed=2,
   description="Bring a key",lifetimeMinutes=15}
 end
-for _,size in ipairs({2,5,10,25,50}) do
+local sizes={2,5,10}
+if os.getenv('KWC_EXTENDED_PERF')=='1' then sizes={2,5,10,25,50} end
+for _,size in ipairs(sizes) do
  local n=network(math.max(3,size),true)
  local a,b,c
  for i=1,math.max(3,size) do
