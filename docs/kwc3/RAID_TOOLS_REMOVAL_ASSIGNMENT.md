@@ -22,13 +22,13 @@ Owner directive (issue #11, 2026-12-05): remove Raid Tools from active 3.0 scope
 ## Boundary: raid-specific vs general guild coordination
 - **Sideline:** Raid Tools modules (ready check/screen, gear audit, cooldown roster, BR counter, combat timer, don't-release, attendance, encounter phases, boss data, notepad, auto-invite), Raid Command, WarSpoils (+preview), raid templates, raid sign-ups tied to raid sessions.
 - **Keep:** Calls to Arms/SOS (`Operations.lua`, `CTAJoin.lua`), guild events/LFG/services/records, alerts and sounds, tactical intelligence. Decide explicitly whether `RaidSignup` backs any general guild event RSVP before removing it; if so, split the general part out instead of deleting it.
-- **KWCC:** the private officer/recruitment addon depends on the integration contract (`K.integrationVersion=1`), not on Raid Tools source. Do not change that contract or touch KWCC.
+- **KWCC:** the private officer/recruitment addon is expected to depend only on the integration contract (`K.integrationVersion=1`). KWCC source is not visible from this repository, so unverified: the private-repo owner must confirm KWCC does not call `K.RaidTools`, `K.RaidSignup`, `K.RaidCommand` or `K.WarSpoils` before this lands. Do not change that contract or add KWCC source here.
 
 ## Steps
 1. Tag/branch archive and archive README (rule 4).
 2. Add nil-guards listed above, with tests proving the Dashboard, `/kt` and Sync load with `K.RaidSignup`/`K.WarSpoils` absent.
 3. Remove raid pages from nav and Settings; remove raid-only slash commands; keep a one-line notice if a legacy `/kt raids` is used.
-4. Take raid files out of the TOC and the package manifest; keep the SavedVariables declaration (rule 1). Reconcile unregistered embedded libs.
+4. Take raid files out of the TOC and the package manifest; keep the SavedVariables declaration (rule 1). Re-grep for lib users first (see Audit).
 5. Move raid-only suites (`raid_command_sync`, `raid_settings`, `raid_tools_initialization`, `raid_tools_ui`, `warspoils`, `battle_res`) to the archive; keep a data-preservation test.
 6. Update `tools/package.py` so the public ZIP excludes raid source; keep the leak-guard for KWCC.
 
