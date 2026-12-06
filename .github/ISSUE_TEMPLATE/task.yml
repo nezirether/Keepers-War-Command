@@ -1,0 +1,40 @@
+name: Task
+description: Planned unit of work for one agent
+title: "[task] "
+labels: ["type:task", "status:ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep owner screenshots, credentials and private KWCC material out of issues. Rules: docs/AGENT_WORKFLOW.md.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Assigned agent
+      description: Exactly one. The routing workflow keeps the agent:* label matching this choice.
+      options: [agent:claude, agent:codex, agent:dot, agent:owner]
+    validations: {required: true}
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [priority:P0, priority:P1, priority:P2, priority:P3]
+    validations: {required: true}
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk class
+      description: high = saved data, protocol, release or private-boundary impact. QA may raise it, never lower it.
+      options: [risk:low, risk:medium, risk:high]
+    validations: {required: true}
+  - type: textarea
+    id: outcome
+    attributes: {label: "Outcome wanted", description: "What is true when this is done?"}
+    validations: {required: true}
+  - type: textarea
+    id: acceptance
+    attributes: {label: "Acceptance criteria", description: "Observable checks; name the focused tests or in-game checks."}
+    validations: {required: true}
+  - type: textarea
+    id: context
+    attributes: {label: "Context and constraints", description: "Linked issues, PRs, branches, owner decisions. Name any task this depends on."}

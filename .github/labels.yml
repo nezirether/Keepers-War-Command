@@ -1,0 +1,33 @@
+# Source of truth for workflow labels (colors and conventions mirror the Shaggy Ink Farms workforce set).
+# Applied with tools/sync_labels.py; GitHub's default labels (bug, documentation, ...) are kept.
+- {name: "agent:owner", color: "5319e7", description: "Assigned to the owner (approval or decision)"}
+- {name: "agent:claude", color: "5319e7", description: "Claude: UI implementation and integration"}
+- {name: "agent:codex", color: "5319e7", description: "Codex: engines, compatibility, packaging, asset conversion"}
+- {name: "agent:dot", color: "5319e7", description: "Dot: visual acceptance, release copy, coordination"}
+- {name: "area:artwork", color: "ededed", description: "Original art, textures and asset requests"}
+- {name: "area:coordination", color: "ededed", description: "Agent coordination and workflow"}
+- {name: "area:networking", color: "ededed", description: "Addon messages, sync and protocols"}
+- {name: "area:pvp", color: "ededed", description: "PvP standings, rivalries, bounties and world PvP"}
+- {name: "area:release", color: "ededed", description: "Packaging, versions and release readiness"}
+- {name: "area:testing", color: "ededed", description: "Tests, harness and validation gates"}
+- {name: "area:ui", color: "ededed", description: "War Room interface and visuals"}
+- {name: "do-not-merge", color: "b60205", description: "Checkpoint or hold; never merge"}
+- {name: "needs-owner", color: "fbca04", description: "Waiting on the owner"}
+- {name: "needs-qa", color: "fbca04", description: "Waiting for independent QA"}
+- {name: "priority:P0", color: "b60205", description: "Broken client, data loss, blocks the candidate"}
+- {name: "priority:P1", color: "d93f0b", description: "Blocks acceptance or a milestone"}
+- {name: "priority:P2", color: "fbca04", description: "Routine"}
+- {name: "priority:P3", color: "c5def5", description: "Deferred"}
+- {name: "risk:high", color: "f9d0c4", description: "Saved data, protocol, release or private-boundary impact"}
+- {name: "risk:low", color: "c2e0c6", description: "Docs, tests, internal records"}
+- {name: "risk:medium", color: "fef2c0", description: "Visible behavior change; needs independent QA"}
+- {name: "status:blocked", color: "e99695", description: "Blocked; blocker named in the issue"}
+- {name: "status:in-progress", color: "1d76db", description: "Claimed; work under way"}
+- {name: "status:in-review", color: "5319e7", description: "Pull request open, awaiting review"}
+- {name: "status:ready", color: "bfd4f2", description: "Unblocked and unclaimed"}
+- {name: "type:decision", color: "fbca04", description: "Needs an owner decision"}
+- {name: "type:defect", color: "d73a4a", description: "Something is broken"}
+- {name: "type:handoff", color: "0e8a16", description: "Work passed between agents"}
+- {name: "type:release", color: "fbca04", description: "Release approval and verification"}
+- {name: "type:research", color: "0e8a16", description: "Research or investigation request"}
+- {name: "type:task", color: "0e8a16", description: "Planned unit of work"}

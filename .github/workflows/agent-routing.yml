@@ -1,0 +1,64 @@
+# Label-driven agent routing. Free GitHub Actions only; uses the built-in GITHUB_TOKEN, no secrets.
+# It never merges, approves, closes, or touches branch protection. Merges stay owner-approved.
+name: agent-routing
+on:
+  issues:
+    types: [opened, labeled]
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+permissions:
+  issues: write
+  pull-requests: write
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const ev = context.eventName, act = context.payload.action;
+            const num = (context.payload.issue || context.payload.pull_request).number;
+            const names = (arr) => arr.map(l => l.name);
+            const addLabels = (labels) => github.rest.issues.addLabels({owner, repo, issue_number: num, labels});
+            const removeLabel = (name) => github.rest.issues.removeLabel({owner, repo, issue_number: num, name}).catch(() => {});
+            const comment = (body) => github.rest.issues.createComment({owner, repo, issue_number: num, body: body + '\n\n---\n_Posted by the agent-routing workflow_'});
+            async function current() { return names((await github.rest.issues.get({owner, repo, issue_number: num})).data.labels); }
+
+            if (ev === 'issues') {
+              let labels = await current();
+              if (act === 'labeled') {
+                const added = context.payload.label.name;
+                // One status:* label at a time: the one just added wins.
+                if (added.startsWith('status:')) {
+                  for (const l of labels.filter(n => n.startsWith('status:') && n !== added)) await removeLabel(l);
+                  return;
+                }
+                // One agent:* label at a time (handoff swaps the label to the receiver).
+                if (added.startsWith('agent:')) {
+                  for (const l of labels.filter(n => n.startsWith('agent:') && n !== added)) await removeLabel(l);
+                  labels = await current();
+                  // A new assignment is unclaimed work unless the issue is blocked or already under review.
+                  const status = labels.filter(n => n.startsWith('status:'));
+                  const moved = status.filter(n => n === 'status:in-progress');
+                  for (const l of moved) await removeLabel(l);
+                  if (!labels.includes('status:blocked') && !labels.includes('status:in-review') && !labels.includes('status:ready')) await addLabels(['status:ready']);
+                  await comment(`ROUTED to \`${added}\`. Pick up by replying \`CLAIM ${added} · <UTC time>\` with a plan and branch, then set \`status:in-progress\`. Handoffs use the \`HANDOFF\` format in docs/AGENT_WORKFLOW.md and swap the agent label.`);
+                }
+              } else if (act === 'opened') {
+                const hasAgent = labels.some(n => n.startsWith('agent:'));
+                if (!hasAgent) await comment('No `agent:*` label is set, so nobody is assigned. Add exactly one (`agent:claude`, `agent:codex`, `agent:dot` or `agent:owner`) to route this.');
+                else if (!labels.some(n => n.startsWith('status:'))) await addLabels(['status:ready']);
+              }
+              return;
+            }
+            // Pull request opened: mark each linked issue in review.
+            const body = context.payload.pull_request.body || '';
+            const linked = [...new Set([...body.matchAll(/\b(?:closes|fixes|resolves|refs?)\s+#(\d+)/gi)].map(m => Number(m[1])))];
+            for (const n of linked) {
+              const issue = await github.rest.issues.get({owner, repo, issue_number: n}).catch(() => null);
+              if (!issue || issue.data.pull_request) continue;
+              for (const l of names(issue.data.labels).filter(x => x.startsWith('status:') && x !== 'status:in-review')) await github.rest.issues.removeLabel({owner, repo, issue_number: n, name: l}).catch(() => {});
+              await github.rest.issues.addLabels({owner, repo, issue_number: n, labels: ['status:in-review']});
+              await github.rest.issues.createComment({owner, repo, issue_number: n, body: `Pull request #${num} opened for this issue; set \`status:in-review\`. Merging still needs the owner's approval.\n\n---\n_Posted by the agent-routing workflow_`});
+            }
