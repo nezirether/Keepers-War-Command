@@ -26,6 +26,7 @@ local p=W.Portrait(root,'m')
 p:Set('Orc','WARRIOR')
 H.Check('portrait shows race abbreviation and class badge (no race art yet)',p.state.race=='Orc' and p.state.abbr=='Or' and p.state.raceTemp~=nil and p.state.classArt==true and p.state.class=='WARRIOR' and p.state.complete)
 p:Set(nil,nil)
+H.Check('without mask support the portrait stays square and reports it',p.circular==false and p.state.circular==false)
 H.Check('unknown portrait shows ? and no guessed class',p.state.race==nil and p.state.abbr=='?' and p.state.class==nil and p.state.complete==false)
 D.Portrait.raceArt=true;p:Set('Troll','MAGE')
 H.Check('race art path used when enabled',p.state.raceArt==true and p.race.shown~=false);D.Portrait.raceArt=false

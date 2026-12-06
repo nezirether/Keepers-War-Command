@@ -322,6 +322,21 @@ function W.Portrait(parent,sizeKey,opts)
  f.face=fill(f,'row','BORDER');f.face:SetPoint('TOPLEFT',f,'TOPLEFT',2,-2);f.face:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-2,2)
  f.race=f:CreateTexture(nil,'ARTWORK');f.race:SetAllPoints(f.face)
  f.abbr=text(f,math.max(9,math.floor(px*0.32)),'text','body');f.abbr:SetPoint('CENTER',f,'CENTER',0,0)
+ -- Circular portrait: clip the backing, face and race art to a circle with the client's own portrait mask.
+ -- Clients without mask support keep the square portrait (state.circular=false); nothing else changes.
+ f.circular=false
+ if f.CreateMaskTexture then
+  local ok=pcall(function()
+   local outer,inner=f:CreateMaskTexture(),f:CreateMaskTexture()
+   local path='Interface\\CharacterFrame\\TempPortraitAlphaMask'
+   outer:SetTexture(path,'CLAMPTOBLACKADDITIVE','CLAMPTOBLACKADDITIVE');outer:SetAllPoints(f)
+   inner:SetTexture(path,'CLAMPTOBLACKADDITIVE','CLAMPTOBLACKADDITIVE');inner:SetAllPoints(f.face)
+   f.ring:AddMaskTexture(outer);f.face:AddMaskTexture(inner);f.race:AddMaskTexture(inner)
+   f.maskOuter,f.maskInner=outer,inner
+  end)
+  f.circular=ok and true or false
+ end
+ if f.circular then f.face:ClearAllPoints();f.face:SetPoint('TOPLEFT',f,'TOPLEFT',1,-1);f.face:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-1,1) end
  -- Decorative ring (original art only): sits above the native portrait, never replaces it or the class badge.
  f.artRing=f:CreateTexture(nil,'OVERLAY');f.artRing:SetPoint('TOPLEFT',f,'TOPLEFT',-3,3);f.artRing:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',3,-3);f.artRing:Hide()
  function f:ApplyRingArt()
@@ -337,7 +352,7 @@ function W.Portrait(parent,sizeKey,opts)
  f.badge.letter=text(f.badge,math.max(8,math.floor(bp*0.62)),'ink','body');f.badge.letter:SetPoint('CENTER')
  function f:Set(race,class,sex)
   local r=D.Portrait.Resolve(race,class,sex)
-  self.state={race=r.race,class=r.class,abbr=r.raceAbbr,classAbbr=r.classAbbr,complete=r.complete,
+  self.state={circular=self.circular,race=r.race,class=r.class,abbr=r.raceAbbr,classAbbr=r.classAbbr,complete=r.complete,
    raceAtlas=r.raceAtlas,raceTemp=r.raceTemp,sexKnown=r.sexKnown,raceArt=(r.raceCoords~=nil or r.raceAtlas~=nil or r.raceTemp~=nil),classArt=r.classCoords~=nil,classColor=r.classColor,describe=D.Portrait.Describe(race,class)}
   if r.raceAtlas then
    self.race:SetAtlas(r.raceAtlas);self.race:SetTexCoord(0,1,0,1)
