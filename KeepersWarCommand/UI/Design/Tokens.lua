@@ -88,6 +88,7 @@ local LIBRARY={rowLegendary='rank_gold',rowEpic='rank_silver',rowBronze='rank_br
 D.WR3Root='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoom3\\'
 D.Art={frameEdge={},frameCorner={},titleBar={},railCloth={},navActive={},rowLegendary={},rowEpic={},rowBronze={},
  portraitRing={},buttonPrimary={},buttonSecondary={}}
+D.Art.portraitRing.Shared='portrait_ring'
 local function faction()
  local lib=KWC and KWC.TextureLibrary
  local f=lib and lib.Faction and lib.Faction() or nil
