@@ -7,7 +7,7 @@ local C={};K.Commands=C
 
 local HELP={
  {'/kt','Open or close the War Room'},
- {'/kt <page>','dashboard, cta, bounties, pvp, leaderboards, records, services, alerts, settings'},
+ {'/kt <page>','dashboard, cta, bounties, pvp, leaderboards, records, alerts, settings'},
  {'/kt command','Officer Command Table (requires KeepersWarCommand_Command and War Council rank)'},
  {'/kt cta <text>','Post a quick Call to Arms'},
  {'/kt bounty <name>','Open the bounty composer (/kt bounty addtarget uses your target)'},
@@ -32,7 +32,7 @@ end
 
 local PAGES={dashboard='dashboard',home='dashboard',cta='cta',ctas='cta',bounties='bounties',board='bounties',
  pvp='pvp',worldpvp='pvp',leaderboards='leaderboards',lb='leaderboards',records='records',deaths='records',
- services='services',professions='services',alerts='alerts',settings='settings',options='settings'}
+ alerts='alerts',settings='settings',options='settings'}
 local RETIRED={lfg=true,raid=true,raids=true,lfgdebug=true,raiddebug=true,raidtools=true,spoils=true}
 
 local function alertChannel(A,arg,label)
@@ -56,7 +56,7 @@ function C.Run(input)
  local cmd,arg=tostring(input or ''):match('^(%S*)%s*(.-)%s*$');cmd=(cmd or ''):lower();arg=arg or ''
  if cmd=='' then K.UI.Toggle() return end
  if RETIRED[cmd] then
-  K.Say('Guild LFG and Raid Tools are not part of KWC 3.0. Use Calls to Arms for World PvP coordination; Guild Services remains available.')
+  K.Say('Guild LFG and Raid Tools are not part of KWC 3.0. Use Calls to Arms for World PvP coordination.')
   return
  end
  if PAGES[cmd] then K.UI.Open(PAGES[cmd]) return end

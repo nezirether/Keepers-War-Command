@@ -46,10 +46,10 @@ for _,pair in ipairs({{'text','surface'},{'muted','surface'},{'text','accentSoft
 end
 H.Check('critical solid text and control pairs meet 4.5:1 contrast',minimum>=4.5,('%.3f %s'):format(minimum,worst))
 
-local pages={'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}
+local pages={'dashboard','cta','bounties','pvp','leaderboards','records','alerts','settings'}
 local opened=true
 for _,page in ipairs(pages) do W.Show(page);opened=opened and W.Current().id==page end
-H.Check('all 11 public page routes open',opened)
+H.Check('all public page routes open',opened)
 local frame,current,widgets=W.Frame(),W.Current(),#c.allWidgets
 local w1,h1=frame:GetSize()
 local netCalls,send=0,K.Net.Send

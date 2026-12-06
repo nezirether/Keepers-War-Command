@@ -39,8 +39,6 @@ function S.Rows()
  -- Sharing
  add{page='settings',section='Sharing',label='Share Guild Records and death counts',hint='Your game Statistics, guild only. Off withdraws your values.',kind='toggle',keys='privacy records statistics',
   get=function() return K.GuildRecords and K.GuildRecords.Sharing() end,set=function(x) call('GuildRecords','SetSharing',x) end}
- add{page='settings',section='Sharing',label='Share my professions (Guild Services)',kind='toggle',keys='privacy crafting',
-  get=function() return K.GuildServices and K.GuildServices.IsSharing() end,set=function(x) call('GuildServices','SetSharing',x) end}
  -- Tactical Map
  local function tmo(key,label,hint)
   add{page='settings',section='Tactical Map',label=label,hint=hint,kind='toggle',keys='map location minimap',

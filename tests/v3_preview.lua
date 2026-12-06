@@ -21,7 +21,7 @@ local before=H.DeepCopy(c.env.KWCDB)
 run('visual')
 H.Check('/kt visual opens the production Leaderboards frame',P.active and Sh.IsShown() and Sh.Frame():GetName()=='KWC3_WarRoom' and V.Shell.Current().key=='leaderboards')
 local rows=LB.state
-H.Check('fixture rows drive the real page (14 rows, 8 per page)',rows.total==14 and rows.shown==8)
+H.Check('fixture rows drive the real page (14 rows, 9 per page)',rows.total==14 and rows.shown==9)
 H.Check('top three use gold, silver and bronze plates with trim',(function()
  local r=LB.rows;local ok=true
  local want={'rank_gold','rank_silver','rank_bronze'}
@@ -31,9 +31,16 @@ H.Check('fixtures cover unknown race/class, long names and awaiting-stats rows',
  local list=V.Data.Leaders('world');local unknown,long,awaiting=false,false,false
  for _,e in ipairs(list) do if not e.race and not e.class then unknown=true end;if #e.name>30 then long=true end;if e.value==nil then awaiting=true end end
  return unknown and long and awaiting end)())
-H.Check('names are width-bound so long names clip',LB.rows[8].name:GetWidth()==230 and #LB.rows[8].name.text>30)
+H.Check('names are width-bound so long names clip',(function() local C=D.Layout.LeaderColumns(LB.rows[8]:GetWidth());return LB.rows[8].name:GetWidth()==math.max(110,C.rank-C.player-10) and C.rank+112<=C.class+2 and C.class+70<=C.value and #LB.rows[8].name.text>30 end)())
 H.Check('DEV PREVIEW watermark is visible',P.WatermarkShown()==true)
 
+local parts=Sh.Parts()
+H.Check('crest is a native icon or the guild tabard, never a solid colour block',(function() local st=parts.header.crest.state;return st.icon~=nil and parts.header.crest.art.kwcPath==st.icon or st.kind=='tabard' and st.rendered end)())
+H.Check('shell has outer trim, a title bar and the version',#Sh.Frame().trim==4 and Sh.Frame().titleBar~=nil and Sh.Frame().barVersion.text==tostring(K.version))
+H.Check('nav shows a native icon per page and a clear active state',(function()
+ local ok,active=true,0
+ for _,b in ipairs(parts.nav.buttons) do if b:IsShown() then ok=ok and b.icon.shown~=false and b.icon.texture==D.Nav.Icons[b.key];if b.kwcActive then active=active+1;ok=ok and b.bar.shown~=false and b.bg.shown~=false end end end
+ return ok and active==1 end)())
 -- faction switching changes presentation only
 local realFaction=c.env.UnitFactionGroup('player')
 run('visual alliance')
@@ -45,6 +52,17 @@ run('visual horde')
 H.Check('back to Horde',K.TextureLibrary.Faction()=='Horde')
 
 run('visual art');H.Check('library art can be turned off for native/flat comparison',K.TextureLibrary.disabled==true and LB.rows[1].bg.kwcPath==nil or tostring(LB.rows[1].bg.kwcPath):find('WarRoom3',1,true)==nil)
+do -- art-off fallback palette (owner capture: cream surface, purple/blue fills, black slabs)
+ local function lum(c) return 0.2126*c[1]+0.7152*c[2]+0.0722*c[3] end
+ local F=Sh.Frame()
+ H.Check('art off: window and rail are dark charcoal, never cream',F.bg.kwcColor and lum(F.bg.kwcColor)<0.12 and F.rail.kwcColor and lum(F.rail.kwcColor)<0.12 and F.titleBar.kwcColor and lum(F.titleBar.kwcColor)<0.12)
+ local function rowColor(pos) LB.rows[1]:Set({name='X',race='Orc',class='MAGE',value=1},pos,false);return LB.rows[1].bg.kwcColor end
+ local g,s2,b,o4,o5=rowColor(1),rowColor(2),rowColor(3),rowColor(4),rowColor(5)
+ H.Check('art off: gold, silver and bronze rows are coherent warm/neutral tones, no purple or blue',g[1]>g[3] and math.abs(s2[1]-s2[3])<0.1 and b[1]>b[3] and o4[1]>=o4[3] and o5[1]>=o5[3])
+ H.Check('art off: ordinary rows are quiet and identical',o4[1]==o5[1] and o4[2]==o5[2] and lum(o4)<0.14)
+ H.Check('art off: page heading and body text are light on the dark surface',lum(D.Color('text'))>0.7 and lum(F.title.kwcRole and D.Color(F.title.kwcRole) or D.Color('text'))>0.7)
+ H.Check('art off: detail panel uses the dark panel colour (no pure-black slab)',LB.detail.bg.kwcColor and lum(LB.detail.bg.kwcColor)>0.03)
+end
 run('visual art');H.Check('and back on',not K.TextureLibrary.disabled and tostring(LB.rows[1].bg.kwcPath):find('WarRoom3',1,true)~=nil)
 -- scale, empty state, portrait source
 run('visual compact');H.Check('compact scale applies',Sh.Frame().scale==P.scales.compact)

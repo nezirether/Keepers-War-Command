@@ -14,7 +14,7 @@ local function v3page(page)
  local key=page
  if type(page)=='string' then
   local map={['War Room']='dashboard',Home='dashboard',Overview='dashboard',['Bounty Board']='bounties',Bounties='bounties',
-   ['CTA Board']='cta',['CTA Entry']='cta',['After Action']='cta',['Calls to Arms']='cta',['World PvP Deaths']='records',['Death Leaderboard']='records',['Guild Records']='records',['Deaths & Records']='records',['Guild Services']='services',['Guild Roster']='services',Services='services',Settings='settings',Options='settings',Alerts='alerts',['Addon Checker']='settings',['World PvP']='pvp',['Scout Network']='pvp',Leaderboards='leaderboards',['PvP Leaderboard']='leaderboards'}
+   ['CTA Board']='cta',['CTA Entry']='cta',['After Action']='cta',['Calls to Arms']='cta',['World PvP Deaths']='records',['Death Leaderboard']='records',['Guild Records']='records',['Deaths & Records']='records',['Guild Services']='dashboard',['Guild Roster']='dashboard',Services='dashboard',Settings='settings',Options='settings',Alerts='alerts',['Addon Checker']='settings',['World PvP']='pvp',['Scout Network']='pvp',Leaderboards='leaderboards',['PvP Leaderboard']='leaderboards'}
   key=map[page] or page
  end
  return key

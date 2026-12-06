@@ -27,6 +27,25 @@ end
 
 -- board: 'world' | 'battleground' | 'lifetime'. Returns leader entries in rank
 -- order; members without stats are appended unranked (value=nil).
+-- The local player's own race, sex and honour rank come from supported client APIs only.
+-- Anything the client does not return stays nil (shown as unknown), never inferred.
+function Data.LocalIdentity()
+ local out={}
+ if type(UnitRace)=='function' then
+  local ok,_,token=pcall(UnitRace,'player')
+  if ok and type(token)=='string' and token~='' then out.race=token end
+ end
+ if type(UnitSex)=='function' then
+  local ok,sex=pcall(UnitSex,'player')
+  if ok and (sex==2 or sex==3) then out.sex=sex end
+ end
+ if type(UnitPVPRank)=='function' then
+  local ok,n=pcall(UnitPVPRank,'player')
+  if ok and type(n)=='number' and n>=5 and n<=18 then out.rank=n-4 end
+ end
+ return out
+end
+
 function Data.Leaders(board,query)
  if V.Preview and V.Preview.active then return V.Preview.Leaders(board,query) end -- /kt visual fixtures
  local roster=Data.Roster()
@@ -36,7 +55,12 @@ function Data.Leaders(board,query)
  for _,r in ipairs((K.PvP and K.PvP.Rankings and K.PvP.Rankings(board)) or {}) do
   if not q or tostring(r.name):lower():find(q,1,true) then
    local info=roster[short(r.name):lower()] or {}
-   out[#out+1]={name=r.name,class=info.class,level=info.level,faction=fac,value=r.value,status=r.status,at=r.snapshot and r.snapshot.at,online=info.online}
+   local entry={name=r.name,class=info.class,level=info.level,faction=fac,value=r.value,status=r.status,at=r.snapshot and r.snapshot.at,online=info.online}
+  local me=K.PvP and K.PvP.PlayerName and K.PvP.PlayerName()
+  if me and short(me):lower()==short(r.name):lower() then
+   local id=Data.LocalIdentity();entry.race,entry.sex,entry.rank=id.race,id.sex,id.rank
+  end
+  out[#out+1]=entry
   end
  end
  return out

@@ -41,17 +41,26 @@ local function build()
  frame.bg=D.Widgets.skinned(frame,'windowBg','base','BACKGROUND');frame.bg:SetAllPoints(frame)
  frame.rail=D.Widgets.skinned(frame,'railBg','panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
  if UISpecialFrames then tinsert(UISpecialFrames,'KWC3_WarRoom') end
+ -- Outer trim (thin gold line + dark inner line) and a slim title bar.
+ frame.trim={}
+ for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
+  local e=D.Widgets.fill(frame,'goldDim','OVERLAY');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;frame.trim[i]=e
+ end
+ frame.titleBar=D.Widgets.skinned(frame,'titleBar','panel','BORDER');frame.titleBar:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleBar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleBar:SetHeight(28)
+ frame.titleRule=D.Widgets.fill(frame,'trim','OVERLAY');frame.titleRule:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-30);frame.titleRule:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-30);frame.titleRule:SetHeight(1)
+ frame.barText=D.Widgets.text(frame,D.type.small,'gold','body');frame.barText:SetPoint('LEFT',frame,'TOPLEFT',14,-16);frame.barText:SetText('KEEPERS WAR COMMAND')
+ frame.barVersion=D.Widgets.text(frame,D.type.kicker,'faint','narrow');frame.barVersion:SetPoint('RIGHT',frame,'TOPRIGHT',-40,-16);frame.barVersion:SetText(tostring(K.version or ''))
  header=D.Widgets.ShellHeader(frame,D.size.navWidth+20)
- header:SetPoint('TOPLEFT',frame,'TOPLEFT',4,-8)
+ header:SetPoint('TOPLEFT',frame,'TOPLEFT',4,-38)
  nav=D.Widgets.NavList(frame,function(key) S.Show(key) end,D.size.navWidth)
- nav:SetPoint('TOPLEFT',frame,'TOPLEFT',10,-78)
+ nav:SetPoint('TOPLEFT',frame,'TOPLEFT',10,-112)
  content=CreateFrame('Frame',nil,frame)
- content:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+36,-16)
+ content:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+36,-46)
  content:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT',-16,16)
  S.content=content
  frame.title=D.Widgets.text(content,D.type.title,'text','display');frame.title:SetPoint('TOPLEFT',content,'TOPLEFT',0,0)
  frame.sub=D.Widgets.text(content,D.type.body,'muted','body');frame.sub:SetPoint('TOPLEFT',frame.title,'BOTTOMLEFT',0,-2)
- local close=CreateFrame('Button',nil,frame);close:SetSize(24,24);close:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-8,-8)
+ local close=CreateFrame('Button',nil,frame);close:SetSize(24,24);close:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-8,-5)
  close.label=D.Widgets.text(close,D.type.section,'muted','body');close.label:SetPoint('CENTER');close.label:SetText('x')
  close:SetScript('OnClick',function() frame:Hide() end)
  -- Brand follows guild changes and skin switches.
@@ -68,13 +77,13 @@ function S.ApplyBrand()
 end
 
 function S.Frame() build();return frame end
+function S.Parts() build();return {header=header,nav=nav,content=content} end
 function S.IsShown() return frame and frame:IsShown() end
 function S.Current() return current end
 
 local TITLES={dashboard={'War Room','Your guild at a glance.'},leaderboards={'Leaderboards','Honorable kills by guildmate.'},
  bounties={'Bounty Board','Mark enemies, report sightings, claim the kill.'},
  records={'Deaths & Guild Records','Game death totals across the guild.'},
- services={'Guild Services','Find a guild crafter or search shared recipes.'},
  cta={'Calls to Arms','Rally guildmates for World PvP.'},
  settings={'Settings','Search and change any setting.'},
  alerts={'Alerts','Popups, sounds and previews.'},

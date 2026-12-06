@@ -2,6 +2,9 @@ local K,S=KWC,KWC.GuildServices
 local PREFIX='KWPRO1'
 local localBooks={}
 local pending=false
+-- KWC 3.0 removed the Guild Services interface. Incoming data, saved records, the protocol prefix
+-- and withdrawals stay intact, but the addon no longer scans, enables or advertises professions.
+S.retired=true
 local function enabled(record)
  return record and record.sharing==true
 end
@@ -168,6 +171,7 @@ K.On('ADDON_LOADED',function(addon)
 end)
 local SHARING_MIGRATION=1
 local function migrateSharing()
+ if S.retired then return end
  local db,_,actor=S.Context()
  if not db then return end
  local settings=KWCDB.settings
@@ -188,6 +192,7 @@ for _,event in ipairs({'PLAYER_LOGIN','PLAYER_ENTERING_WORLD','GUILD_ROSTER_UPDA
 end
 local recipePending=false
 local function schedule(recipes)
+ if S.retired then return end
  recipePending=recipePending or recipes
  if pending then return end
  if not C_Timer or not C_Timer.After then S.Refresh(recipePending);recipePending=false;return end

@@ -17,7 +17,7 @@ function page.Build(self,host)
  help.panorama:SetTexture(Kit.MEDIA..'Modernization\\31_WinterPanoramas\\TutorialWelcome')
  help.shade=help.body:CreateTexture(nil,'BACKGROUND',nil,3);help.shade:SetAllPoints(help.body);help.shade:SetColorTexture(0.05,0.04,0.05,0.6)
  help.intro=S.Para(help.body,400,'muted',13)
- help.intro:SetText('A short walkthrough of the War Room: calls to arms, bounties, guild services and sharing.')
+ help.intro:SetText('A short walkthrough of the War Room: calls to arms, bounties and sharing.')
  function help:LayoutBody(st)
   local indent=st.width>=300 and 80 or 0
   self.art:SetAlpha(indent>0 and 1 or 0)
@@ -52,8 +52,6 @@ function page.Build(self,host)
  local sh=S.Card(c,'Sharing')
  sh.records=S.Switch(sh.body,'Share Guild Records and death counts',function() return K.GuildRecords.Sharing() end,function(x) K.GuildRecords.SetSharing(x) end,360,'Shares your game Statistics boards plus lifetime and open-world death counts with guildmates.')
  sh.records:SetPoint('TOPLEFT')
- sh.services=S.Switch(sh.body,'Share my professions (Guild Services)',function() return K.GuildServices.IsSharing() end,function(x) K.GuildServices.SetSharing(x) end,360)
- sh.services:SetPoint('TOPLEFT',0,-30)
  sh.note=S.Para(sh.body,380,'faint',12);sh.note:SetPoint('TOPLEFT',0,-64)
  sh.note:SetText('Shared data travels only on the guild addon channel and is scoped to this guild. Turning sharing off withdraws your values from guildmates\' boards.')
  -- Tactical Map: what you share, what you see and how markers look.
@@ -133,7 +131,7 @@ function page.Build(self,host)
   st:Place(self.info,nil,0)
  end
  function sh:LayoutBody(st)
-  st:Place(self.records,nil,4);st:Place(self.services,nil,8);st:Place(self.note,nil,0)
+  st:Place(self.records,nil,4);st:Place(self.note,nil,0)
  end
  local function layoutText(card,st) st:Place(card.text,nil,0) end
  d.LayoutBody,id.LayoutBody,cr.LayoutBody=layoutText,layoutText,layoutText
@@ -154,7 +152,7 @@ function page.Update(self)
  if not self.content then return end
  self.a.minimap:Update();self.a.winter:Update();self.map:Update()
  self.a.scale:SetText(math.floor(K.UI.GetScale()*100+0.5)..'%')
- self.s.auto:Update();self.s.scout:Update();self.sh.records:Update();self.sh.services:Update()
+ self.s.auto:Update();self.s.scout:Update();self.sh.records:Update()
  local h=K.Sync.Health()
  local q,sent,failed,dropped,lock=K.Net.Status()
  self.s.info:SetText(('Board sync: %d requests, %d received, %d applied, %d rejected. Network: %d queued, %d sent, %d errors, %d dropped, %d lockdown pauses.'):format(h.requests or 0,h.received or 0,h.applied or 0,h.rejected or 0,q or 0,sent or 0,failed or 0,dropped or 0,lock or 0))
