@@ -32,5 +32,17 @@ H.Check('button slice shows caps and middle and hides the flat plate',b.slice.ac
 D.Art.buttonPrimary.Shared=nil;b.slice:Apply()
 H.Check('button returns to its flat plate without art',not b.slice.active and b.bg:IsShown() and not b.slice.l:IsShown())
 D.Art.titleBar.Horde=nil;D.Art.titleBar.Alliance=nil
+-- window frame: edge and corner are used together or not at all
+do
+ local f=c.env.CreateFrame('Frame',nil,c.env.UIParent);f:SetSize(900,600)
+ D.Widgets.WindowFrame(f)
+ H.Check('no frame art: full flat fallback',f.artApplied==false and f.trim[1]:IsShown() and f.studs[1]:IsShown() and not f.art.edges[1]:IsShown())
+ D.Art.frameEdge.Shared='frame_edge';f:ApplyFrameArt()
+ H.Check('edge alone does not replace the fallback',f.artApplied==false and f.trim[1]:IsShown() and not f.art.corners[1]:IsShown())
+ D.Art.frameCorner.Shared='frame_corner';f:ApplyFrameArt()
+ H.Check('edge and corner together replace trim, bevel and studs',f.artApplied==true and not f.trim[1]:IsShown() and not f.studs[1]:IsShown() and f.art.edges[3]:IsShown() and f.art.corners[4]:IsShown())
+ D.Art.frameEdge.Shared=nil;D.Art.frameCorner.Shared=nil;f:ApplyFrameArt()
+ H.Check('removing either restores the fallback',f.artApplied==false and f.trim[1]:IsShown())
+end
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('design_art') and 0 or 1)

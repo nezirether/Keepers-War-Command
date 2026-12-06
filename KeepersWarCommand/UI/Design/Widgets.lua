@@ -231,25 +231,33 @@ function W.WindowFrame(frame)
   local c=frame:CreateTexture(nil,'OVERLAY');c:SetSize(32,32);c:Hide();frame.art.corners[i]=c
  end
  function frame:ApplyFrameArt()
+  -- Edge strip (256x32, long axis repeats) and NW corner (32x32, mirrored) are used TOGETHER or not at all:
+  -- with either missing the whole flat trim/bevel/stud fallback stays.
   local edge,corner=D.Texture('frameEdge'),D.Texture('frameCorner')
-  local on=(edge or corner) and true or false
+  local on=(edge and corner) and true or false
   for _,t in ipairs(self.trim) do t:SetShown(not on) end
   for _,t in ipairs(self.bevel) do t:SetShown(not on) end
-  for _,t in ipairs(self.studs) do t:SetShown(not corner) end
-  if edge then
-   local E=self.art.edges
-   E[1]:SetTexture(edge);E[1]:ClearAllPoints();E[1]:SetPoint('TOPLEFT',self,'TOPLEFT',16,0);E[1]:SetPoint('TOPRIGHT',self,'TOPRIGHT',-16,0);E[1]:SetHeight(16);E[1]:SetTexCoord(0,1,0,0.5)
-   E[2]:SetTexture(edge);E[2]:ClearAllPoints();E[2]:SetPoint('BOTTOMLEFT',self,'BOTTOMLEFT',16,0);E[2]:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',-16,0);E[2]:SetHeight(16);E[2]:SetTexCoord(0,1,0.5,0)
-   E[3]:SetTexture(edge);E[3]:ClearAllPoints();E[3]:SetPoint('TOPLEFT',self,'TOPLEFT',0,-16);E[3]:SetPoint('BOTTOMLEFT',self,'BOTTOMLEFT',0,16);E[3]:SetWidth(16);E[3]:SetTexCoord(0,0,1,0,0,0.5,1,0.5)
-   E[4]:SetTexture(edge);E[4]:ClearAllPoints();E[4]:SetPoint('TOPRIGHT',self,'TOPRIGHT',0,-16);E[4]:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',0,16);E[4]:SetWidth(16);E[4]:SetTexCoord(0,0.5,1,0.5,0,0,1,0)
-  end
-  for i,e in ipairs(self.art.edges) do e:SetShown(edge and true or false) end
-  if corner then
-   local C,pts,tc=self.art.corners,{'TOPLEFT','TOPRIGHT','BOTTOMLEFT','BOTTOMRIGHT'},{{0,1,0,1},{1,0,0,1},{0,1,1,0},{1,0,1,0}}
-   for i,c in ipairs(C) do c:SetTexture(corner);c:ClearAllPoints();c:SetPoint(pts[i],self,pts[i],0,0);c:SetTexCoord(tc[i][1],tc[i][2],tc[i][3],tc[i][4]);c:Show() end
-  else for _,c in ipairs(self.art.corners) do c:Hide() end end
+  for _,t in ipairs(self.studs) do t:SetShown(not on) end
+  for _,e in ipairs(self.art.edges) do e:SetShown(on) end
+  for _,c in ipairs(self.art.corners) do c:SetShown(on) end
   self.artApplied=on
+  if not on then return end
+  local C,T=32,16 -- corner size, edge thickness (strip is drawn at half scale, so one repeat is 128 UI units)
+  local P=128
+  local w=(self:GetWidth() or 0);if w<=0 then w=900 end
+  local h=(self:GetHeight() or 0);if h<=0 then h=600 end
+  local nx,ny=math.max(1,(w-2*C)/P),math.max(1,(h-2*C)/P)
+  local E=self.art.edges
+  for _,e in ipairs(E) do e:SetTexture(edge);e:ClearAllPoints();if e.SetHorizTile then e:SetHorizTile(true) end;if e.SetVertTile then e:SetVertTile(true) end end
+  E[1]:SetPoint('TOPLEFT',self,'TOPLEFT',C,0);E[1]:SetPoint('TOPRIGHT',self,'TOPRIGHT',-C,0);E[1]:SetHeight(T);E[1]:SetTexCoord(0,nx,0,1)
+  E[2]:SetPoint('BOTTOMLEFT',self,'BOTTOMLEFT',C,0);E[2]:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',-C,0);E[2]:SetHeight(T);E[2]:SetTexCoord(0,nx,1,0)
+  -- Side edges: the strip is rotated a quarter turn; its outer lip (v=0) faces away from the window.
+  E[3]:SetPoint('TOPLEFT',self,'TOPLEFT',0,-C);E[3]:SetPoint('BOTTOMLEFT',self,'BOTTOMLEFT',0,C);E[3]:SetWidth(T);E[3]:SetTexCoord(0,0,ny,0,0,1,ny,1)
+  E[4]:SetPoint('TOPRIGHT',self,'TOPRIGHT',0,-C);E[4]:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',0,C);E[4]:SetWidth(T);E[4]:SetTexCoord(0,1,ny,1,0,0,ny,0)
+  local pts,tc=({'TOPLEFT','TOPRIGHT','BOTTOMLEFT','BOTTOMRIGHT'}),{{0,1,0,1},{1,0,0,1},{0,1,1,0},{1,0,1,0}}
+  for i,c in ipairs(self.art.corners) do c:SetTexture(corner);c:ClearAllPoints();c:SetPoint(pts[i],self,pts[i],0,0);c:SetSize(C,C);c:SetTexCoord(tc[i][1],tc[i][2],tc[i][3],tc[i][4]) end
  end
+ if frame.HookScript then frame:HookScript('OnSizeChanged',function() frame:ApplyFrameArt() end) end
  frame:ApplyFrameArt()
  return frame
 end
@@ -522,9 +530,11 @@ function W.PlayerDetail(parent,width,handlers)
   if not entry then
    self.state={empty=true};self.empty:Show();self.post:Hide()
    for _,s in ipairs(self.stats) do s.value:SetText('');s.label:Hide();s.rule:Hide() end
-   self.name:SetText('');self.who:SetText('');return
+   self.name:SetText('');self.who:SetText('')
+   -- Nothing selected: drop the previous player's portrait and rank so no stale identity stays on screen.
+   self.portrait:Hide();self.rank:Hide();return
   end
-  self.empty:Hide();self.post:Show()
+  self.empty:Hide();self.post:Show();self.portrait:Show();self.rank:Show()
   self.portrait:Set(entry.race,entry.class,entry.sex)
   self.name:SetText(entry.name or 'Unknown')
   local pr=D.Portrait.Resolve(entry.race,entry.class,entry.sex)

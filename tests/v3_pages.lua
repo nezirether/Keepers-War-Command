@@ -27,6 +27,21 @@ LB.board='lifetime';V.Shell.Update()
 H.Check('lifetime board lists ranked rows',LB.state.total>=3 and LB.state.ranked==3 and LB.rows[1].state.value==5400 and LB.rows[1].state.position==1)
 H.Check('first row uses the legendary tier',LB.rows[1].state.tier=='legendary')
 H.Check('detail shows the selected leader',LB.detail.state.name and LB.detail.state.hk==5400)
+-- rows stack by real height: no overlap, pager below the last visible row
+LB.query='';LB.offset=0;V.Shell.Update()
+do
+ local function y(r) local _,_,_,_,v=r:GetPoint(#r.points) return -v end
+ local ok=true
+ for i=1,LB.state.shown-1 do local a,b=LB.rows[i],LB.rows[i+1];if y(a)+a:GetHeight()>y(b) then ok=false end end
+ local last=LB.rows[LB.state.shown]
+ local _,_,_,_,py=LB.pager:GetPoint(#LB.pager.points)
+ H.Check('rows never overlap and paging sits below the final row',ok and -py>=y(last)+last:GetHeight())
+end
+LB.query='cind';V.Shell.Update()
+LB.selected={name='Nobody Visible'};V.Shell.Update()
+H.Check('a selection outside the filtered result falls back to a visible result',LB.selected==nil and LB.detail.state.name==LB.list[1].name)
+LB.query='zzzznomatch';V.Shell.Update()
+H.Check('empty result clears the detail portrait and rank',LB.detail.state.empty and not LB.detail.portrait:IsShown() and not LB.detail.rank:IsShown())
 LB.query='cind';V.Shell.Update()
 H.Check('search filters the board',LB.state.total==1 and LB.rows[1].state.name:find('Cinder'))
 LB.query='';V.Shell.Update()

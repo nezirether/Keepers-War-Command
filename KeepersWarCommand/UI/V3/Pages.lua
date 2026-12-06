@@ -125,6 +125,7 @@ function LB.Update(self)
  self.note:SetText(info and ('WEEK '..tostring(info.week)..' - WORLD PVP HKS ONLY, RESETS '..tostring(info.boundary or 'UTC MONDAY')..'. COUNTS ONLY WHAT KWC OBSERVED; NOT BACKFILLED, MAY BE PARTIAL.') or '')
  local total=#self.list
  local ranked=0;for _,e in ipairs(self.list) do if e.value then ranked=ranked+1 end end
+ local y=62
  for i,r in ipairs(self.rows) do
   local e=self.list[self.offset+i]
   if e then
@@ -133,11 +134,20 @@ function LB.Update(self)
    r:Set(e,pos,self.selected and self.selected.name==e.name)
    if not e.value then r.value:SetText('—');r.mark:SetText('') end
    r:Show()
+   -- Rows stack by their real height, so the taller first-place row never overlaps the second.
+   r:ClearAllPoints();r:SetPoint('TOPLEFT',self.rows[1]:GetParent(),'TOPLEFT',0,-y);y=y+(r:GetHeight() or D.size.rowHeight)+2
   else r.entry=nil;r:Hide() end
  end
+ -- Paging and the note sit directly below the last visible row (or below the reserved table when empty).
+ local endY=(total>0 and y or (62+D.size.rowHeight*2))+14
+ self.pager:ClearAllPoints();self.pager:SetPoint('TOPRIGHT',self.rows[1]:GetParent(),'TOPLEFT',self.rowW,-endY)
+ self.note:ClearAllPoints();self.note:SetPoint('TOPLEFT',self.rows[1]:GetParent(),'TOPLEFT',0,-endY-4)
  self.pager:SetRange(total>0 and self.offset+1 or 0,math.min(total,self.offset+self.perPage),total)
  self.empty:SetText(total==0 and 'No guildmates have reported honorable kills yet. Open the War Room on guildmates\' clients or press Refresh my stats.' or '')
- local sel=self.selected or self.list[1]
+ -- A selection that is not in the current (filtered/paged) result set is dropped; the first visible result takes over.
+ local sel
+ if self.selected then for _,e in ipairs(self.list) do if e.name==self.selected.name then sel=e;break end end end
+ if not sel then self.selected=nil;sel=self.list[1] end
  if sel then
   local pos
   for i,e in ipairs(self.list) do if e.name==sel.name then pos=e.value and i or nil end end
