@@ -46,6 +46,9 @@ local function build()
  frame:SetScript('OnDragStop',function(f) f:StopMovingOrSizing() end)
  frame.bg=D.Widgets.skinned(frame,'windowBg','base','BACKGROUND');frame.bg:SetAllPoints(frame)
  frame.rail=D.Widgets.skinned(frame,'railBg','panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
+ frame.railCloth=frame:CreateTexture(nil,'BORDER');frame.railCloth:SetAllPoints(frame.rail);frame.railCloth:Hide()
+ function frame:ApplyRailArt() local c=D.Texture('railCloth');if c then self.railCloth:SetTexture(c);self.railCloth:Show() else self.railCloth:Hide() end end
+ frame:ApplyRailArt()
  if UISpecialFrames then tinsert(UISpecialFrames,'KWC3_WarRoom') end
  D.Widgets.WindowFrame(frame)
  frame.barText=D.Widgets.text(frame,D.type.body+1,'gold','body');frame.barText:SetPoint('LEFT',frame,'TOPLEFT',14,-16);frame.barText:SetText('KEEPERS WAR COMMAND');if K.Kit and K.Kit.SetFont then K.Kit.SetFont(frame.barText,'body',D.type.body+1,'OUTLINE') end
@@ -77,6 +80,8 @@ function S.ApplyBrand()
  local b=S.Brand()
  header:SetBrand(b)
  S.brand=b
+ if frame.ApplyRailArt then frame:ApplyRailArt() end
+ if frame.ApplyFrameArt then frame:ApplyFrameArt() end
 end
 
 function S.Frame() build();return frame end

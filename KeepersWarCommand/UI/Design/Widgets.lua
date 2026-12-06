@@ -281,6 +281,13 @@ function W.Portrait(parent,sizeKey,opts)
  f.face=fill(f,'row','BORDER');f.face:SetPoint('TOPLEFT',f,'TOPLEFT',2,-2);f.face:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-2,2)
  f.race=f:CreateTexture(nil,'ARTWORK');f.race:SetAllPoints(f.face)
  f.abbr=text(f,math.max(9,math.floor(px*0.32)),'text','body');f.abbr:SetPoint('CENTER',f,'CENTER',0,0)
+ -- Decorative ring (original art only): sits above the native portrait, never replaces it or the class badge.
+ f.artRing=f:CreateTexture(nil,'OVERLAY');f.artRing:SetPoint('TOPLEFT',f,'TOPLEFT',-3,3);f.artRing:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',3,-3);f.artRing:Hide()
+ function f:ApplyRingArt()
+  local path=D.Texture('portraitRing')
+  if path then self.artRing:SetTexture(path);self.artRing:Show() else self.artRing:Hide() end
+ end
+ f:ApplyRingArt()
  local bp=math.max(10,math.floor(px*0.4))
  f.badge=frame(f,bp,bp)
  if opts and opts.badgeBelow then f.badge:SetSize(22,22);f.badge:SetPoint('TOPLEFT',f,'BOTTOMLEFT',0,-3) else f.badge:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',2,-2) end

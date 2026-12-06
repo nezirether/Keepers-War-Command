@@ -1,0 +1,26 @@
+-- Original WarRoom3 art registry: empty means flat fallback; a registered file is faction-aware and layered,
+-- and the decorative ring never replaces the native portrait.
+local H=dofile('tests/harness/wow.lua')
+local w=H.World()
+w:AddMember({name='Ash Ember',rank=3,guid='Player-1-0000000A'})
+local c=w:Client('Ash Ember')
+w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
+local K=c.env.KWC;local D=K.Design
+local root=c.env.CreateFrame('Frame',nil,c.env.UIParent)
+H.Check('no art registered: keys fall back to nothing',D.ArtPath('frameEdge')==nil and D.ArtPath('portraitRing')==nil)
+D.Art.frameEdge.Shared='frame_edge';D.Art.titleBar.Horde='title_bar';D.Art.titleBar.Alliance='title_bar'
+H.Check('shared art resolves to the Shared folder',D.ArtPath('frameEdge')==D.WR3Root..'Shared\\frame_edge.tga')
+K.TextureLibrary.forced='Horde'
+H.Check('faction art wins over Shared',D.ArtPath('titleBar')==D.WR3Root..'Horde\\title_bar.tga')
+K.TextureLibrary.forced='Alliance'
+H.Check('alliance resolves its own folder',D.ArtPath('titleBar')==D.WR3Root..'Alliance\\title_bar.tga')
+H.Check('D.Texture prefers registered art',D.Texture('frameEdge')==D.WR3Root..'Shared\\frame_edge.tga')
+local p=D.Widgets.Portrait(root,'m')
+p:Set('Orc','WARRIOR','Male')
+H.Check('portrait ring hidden with no ring art',not p.artRing:IsShown())
+D.Art.portraitRing.Shared='portrait_ring';p:ApplyRingArt()
+H.Check('ring layer shows over a still-populated portrait',p.artRing:IsShown() and p.state.race=='Orc')
+D.Art.portraitRing.Shared=nil;p:ApplyRingArt()
+H.Check('ring hides again without art',not p.artRing:IsShown())
+H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
+os.exit(H.Summary('design_art') and 0 or 1)

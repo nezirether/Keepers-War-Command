@@ -82,7 +82,28 @@ function D.Color(role) return active.colors[role] or neutral.colors[role] or neu
 local LIBRARY={rowLegendary='rank_gold',rowEpic='rank_silver',rowBronze='rank_bronze',rowElite='row_normal',
  rowStandard='row_normal',navActive='button_selected',navHover='button_hover',buttonPrimary='primary_normal',
  buttonSecondary='button_normal',tableHeader='header',windowBg='window',railBg='sidebar',panelBg='panel',titleBar='header'}
+-- Original WarRoom3 component art (KeepersWarCommand/Media/WarRoom3/{Horde,Alliance,Shared}/<name>.tga).
+-- D.Art lists a file only after it has been converted, validated and registered, so an empty entry means
+-- the widget keeps its flat fallback. Faction folders win over Shared; this never reads the provisional pack.
+D.WR3Root='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoom3\\'
+D.Art={frameEdge={},frameCorner={},titleBar={},railCloth={},navActive={},rowLegendary={},rowEpic={},rowBronze={},
+ portraitRing={},buttonPrimary={},buttonSecondary={}}
+local function faction()
+ local lib=KWC and KWC.TextureLibrary
+ local f=lib and lib.Faction and lib.Faction() or nil
+ if f=='Horde' or f=='Alliance' then return f end
+end
+function D.ArtPath(key)
+ local reg=D.Art[key]
+ if not reg then return nil end
+ local f=faction()
+ local name=(f and reg[f]) or reg.Shared
+ if not name then return nil end
+ return D.WR3Root..((f and reg[f]) and f or 'Shared')..'\\'..name..'.tga'
+end
 function D.Texture(key)
+ local art=D.ArtPath(key)
+ if art then return art end
  local own=active.textures[key]
  if own then return own end
  if next(active.textures)==nil and LIBRARY[key] then
