@@ -108,6 +108,7 @@ end
 -- World PvP flagship row.
 local function buildWorld(row)
  row.art=slices(row,'BACKGROUND',1)
+ row.visualArt=S.LibraryTexture(row,'row_normal','BACKGROUND',0);row.visualArt:SetAllPoints(row)
  row.glow=row:CreateTexture(nil,'BORDER');row.glow:SetPoint('TOPLEFT',5,-4);row.glow:SetPoint('BOTTOMRIGHT',-5,4)
  row.glow:SetColorTexture(1,0.9,0.7,0.10);row.glow:Hide()
  row.emblem=row:CreateTexture(nil,'ARTWORK');row.emblem:SetSize(34,34);row.emblem:SetPoint('LEFT',8,0)
@@ -136,6 +137,9 @@ local function fillWorld(row,r)
  local warlord=warlordRank(r)
  local tier=warlord and TIERS[warlord] or STANDARD
  row.tier,row.designated=tier,warlord~=nil
+ local placement=r.rank==1 and 'rank_gold' or r.rank==2 and 'rank_silver' or r.rank==3 and 'rank_bronze' or 'row_normal'
+ local placementPath=S.LibraryPath(placement)
+ if placementPath then row.visualArt:SetTexture(placementPath);row.visualArt:Show() end
  if warlord then row.emblem:SetTexture(ART..tier.emblem);row.emblem:Show() else row.emblem:Hide() end
  row.rank:SetText(r.rank and ('#'..r.rank) or '-')
  row.name:SetText(r.name..(isMe(r.name) and '  (you)' or ''))

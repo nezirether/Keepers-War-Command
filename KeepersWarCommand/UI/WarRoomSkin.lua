@@ -6,6 +6,7 @@ local S={};K.WarRoomSkin=S
 local OWNER='warroom'
 S.OWNER=OWNER
 local Themes=K.PublicThemes
+local Library=K.TextureLibrary
 S.skins=Themes.entries
 local artwork=setmetatable({},{__mode='k'})
 local markers=setmetatable({},{__mode='k'})
@@ -56,11 +57,31 @@ local function registerSkinWidget(frame,callback)
 end
 
 function S.AssetPath(key)
+ local libraryPath=Library and Library.Path(key)
+ if libraryPath then return libraryPath end
  local skin=Themes.Get(active);local file=skin and skin.assets and skin.assets[key]
  if not file then return nil end
  -- Library artwork keeps its own folder; everything else is War Room Classic.
  if file:sub(1,14)=='Modernization\\' then return Kit.MEDIA..file end
  return Kit.MEDIA..'WarRoomClassic\\'..file
+end
+
+function S.Faction() return Library and Library.Faction() or 'Shared' end
+function S.LibraryPath(key) return Library and Library.Path(key) end
+function S.LibraryTexture(parent,key,layer,subLevel)
+ local texture=parent:CreateTexture(nil,layer or 'ARTWORK',nil,subLevel or 1)
+ local function refresh()
+  if Library and Library.Set(texture,key) then
+   texture:SetVertexColor(1,1,1,1);texture:SetAlpha(1);texture:Show()
+  else texture:SetAlpha(0);texture:Hide() end
+ end
+ registerSkinWidget(parent,refresh)
+ return texture
+end
+function S.PaintSurface(frame,key)
+ frame.kwcSurface=frame.kwcSurface or S.LibraryTexture(frame,key or 'panel','BACKGROUND',0)
+ frame.kwcSurface:SetAllPoints(frame)
+ return frame.kwcSurface
 end
 
 function S.AssetAspect(key)
@@ -166,17 +187,15 @@ local function applyFrameChrome(frame,flatEdges,kind)
   t[5]:SetPoint('TOPLEFT',chrome,'TOPLEFT',0,0);t[6]:SetPoint('TOPRIGHT',chrome,'TOPRIGHT',0,0)
   t[7]:SetPoint('BOTTOMLEFT',chrome,'BOTTOMLEFT',0,0);t[8]:SetPoint('BOTTOMRIGHT',chrome,'BOTTOMRIGHT',0,0)
  end
- local keys={'frameEdgeHorizontal','frameEdgeHorizontal','frameEdgeVertical','frameEdgeVertical',
-  'frameCornerTL','frameCornerTR','frameCornerBL','frameCornerBR'}
+ local keys={'frame_edge_h','frame_edge_h','frame_edge_v','frame_edge_v',
+  'frame_tl','frame_tr','frame_bl','frame_br'}
  local function refresh()
-  local skin=Themes.Get(active);local assets=skin and skin.assets
-  local enabled=assets~=nil
   for i,texture in ipairs(t)do
-   local file=enabled and assets[keys[i]]
-   if file then texture:SetTexture(Kit.MEDIA..'WarRoomClassic\\'..file);texture:SetAlpha(1);texture:Show()
+   local path=Library and Library.Path(keys[i])
+   if path then texture:SetTexture(path);texture:SetAlpha(1);texture:Show()
    else texture:Hide()end
   end
-  for _,edge in ipairs(flatEdges or {})do edge:SetAlpha(enabled and 0 or 0.85)end
+  for _,edge in ipairs(flatEdges or {})do edge:SetAlpha(0.25)end
  end
  registerSkinWidget(frame,refresh)
  return chrome
@@ -218,6 +237,14 @@ end
 function S.Current() return Themes.Saved() end
 function S.Active() return active end
 function S.Restore() activate(Themes.Saved()) end
+local factionEvents=CreateFrame('Frame')
+factionEvents:RegisterEvent('PLAYER_ENTERING_WORLD')
+factionEvents:RegisterEvent('PLAYER_FACTION_CHANGED')
+factionEvents:SetScript('OnEvent',function() activate(Themes.Saved()) end)
+local factionEvents=CreateFrame('Frame')
+factionEvents:RegisterEvent('PLAYER_ENTERING_WORLD')
+factionEvents:RegisterEvent('PLAYER_FACTION_CHANGED')
+factionEvents:SetScript('OnEvent',function() activate(Themes.Saved()) end)
 function S.Color(role) return S.theme.colors[role] end
 function S.Code(role) return Kit.Code(S.theme.colors[role]) end
 
@@ -290,6 +317,17 @@ function S.Button(parent,label,variant,onClick,width,height,navTab)
  end)
  b:SetScript('OnLeave',function(self) self.edge:SetShown(self.selected==true and self.enabled~=false);setButtonFill(self,false) end)
  b.classicSlice=S.SliceAsset(b,navTab and 'tabNormal' or (variant=='primary' and 'primaryNormal' or variant=='danger' and 'dangerNormal' or variant=='success' and 'acceptNormal' or variant=='warning' and 'cautionNormal' or 'secondaryNormal'),8,256,'BORDER',2,nil,16)
+ b.libraryState=S.LibraryTexture(b,'button_normal','ARTWORK',3);b.libraryState:SetAllPoints(b)
+ local paintState=setButtonFill
+ setButtonFill=function(self,hover)
+  paintState(self,hover)
+  local disabled=self.enabled==false
+  local state=disabled and 'disabled' or self.pressed and 'pressed' or hover and 'hover' or self.selected and 'selected' or 'normal'
+  local family=navTab and 'tab' or variant=='primary' and 'primary' or (variant=='danger' or variant=='warning') and 'destructive' or 'button'
+  local path=S.LibraryPath(family..'_'..state) or S.LibraryPath('button_'..state)
+  if path then self.libraryState:SetTexture(path);self.libraryState:SetAlpha(variant=='ghost' and not hover and not self.selected and not disabled and 0.35 or 1) end
+ end
+ setButtonFill(b,false)
  b:SetScript('OnMouseDown',function(self)
   if self.enabled~=false then self.pressed=true;setButtonFill(self,self:IsMouseOver()) end
  end)
@@ -436,12 +474,22 @@ end
 -- Card: surface panel with a parchment title and optional header action.
 function S.Card(parent,title)
  local c=CreateFrame('Frame',nil,parent)
- Kit.Fill(c,OWNER,'surface');S.Art(c,'panel')
+ Kit.Fill(c,OWNER,'surface');S.Art(c,'panel');S.PaintSurface(c,'panel')
  local border=Kit.Border(c,OWNER,'lineSoft',1,0.9)
  S.FrameChrome(c,border,'panel')
  c.titleBar=CreateFrame('Frame',nil,c);c.titleBar:SetPoint('TOPLEFT',1,-1);c.titleBar:SetPoint('TOPRIGHT',-1,-1);c.titleBar:SetHeight(32)
  c.titleHeader=S.SectionHeader(c.titleBar,title or '',c.titleBar:GetWidth())
  c.titleHeader:SetAllPoints(c.titleBar)
+ local low=tostring(title or ''):lower()
+ local visual=(low:find('leaderboard') and 'leaderboards' or low:find('bount') and 'bounties'
+  or low:find('rival') and 'rivalries' or (low:find('call') or low:find('cta')) and 'calls_to_arms'
+  or low:find('record') and 'guild_records' or low:find('service') and 'guild_services'
+  or low:find('alert') and 'alerts' or low:find('setting') and 'settings'
+  or low:find('tactical') and 'tactical_map' or low:find('death') and 'death_board'
+  or low:find('profile') and 'player_profile' or low:find('world') and 'world_pvp' or 'dashboard')
+ c.visualKey=visual
+ c.surfaceTexture=S.LibraryTexture(c,visual..'_card','BACKGROUND',2);c.surfaceTexture:SetAllPoints(c)
+ c.headerTexture=S.LibraryTexture(c.titleBar,visual..'_header','BACKGROUND',2);c.headerTexture:SetAllPoints(c.titleBar)
  c.title=c.titleHeader.text
  c.body=CreateFrame('Frame',nil,c)
  c.body:SetPoint('TOPLEFT',14,-42);c.body:SetPoint('BOTTOMRIGHT',-14,12)
@@ -471,6 +519,8 @@ end
 function S.Stat(parent,label,icon)
  local t=CreateFrame('Button',nil,parent)
  S.Art(t,'panel','BACKGROUND')
+ S.PaintSurface(t,'stat_card')
+ S.PaintSurface(t,'stat_card')
  S.FrameChrome(t,nil,'stat')
  t.icon=S.ThemedTexture(t,icon,20,'ARTWORK');t.icon:SetPoint('TOPLEFT',10,-9)
  t.num=Kit.Text(t,OWNER,'body',19,'text');t.num:SetPoint('LEFT',t.icon,'RIGHT',5,0)
