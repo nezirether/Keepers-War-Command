@@ -437,7 +437,18 @@ function W.LeaderRow(parent,width)
    textured=path~=nil,height=self:GetHeight(),medal=medal and true or false,delta=dv,class=pr.class}
   self.selected=selected and true or false
   if selected then self.sel:Show() else self.sel:Hide() end
+  -- Full text for anything the columns clip (name, race/class, rank title).
+  self.tip={name=entry.name or 'Unknown',who=(pr.raceLabel or 'Unknown race')..' '..(pr.classLabel or '')..(level and ('  -  Lv '..level) or ''),
+   rank=D.Ranks.Title(tonumber(entry.rank),entry.faction),value=D.Number(entry.value)}
  end
+ f:EnableMouse(true)
+ f:HookScript('OnEnter',function(self)
+  local t=self.tip;if not t or not GameTooltip then return end
+  GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText(t.name,1,1,1)
+  GameTooltip:AddLine(t.who,0.8,0.8,0.8);if t.rank and t.rank~='' then GameTooltip:AddLine(t.rank,1,0.82,0.2) end
+  GameTooltip:AddLine(t.value,0.9,0.9,0.9);GameTooltip:Show()
+ end)
+ f:HookScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
  return f
 end
 

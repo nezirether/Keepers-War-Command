@@ -146,6 +146,11 @@ local g=D.Layout.Grid(500,142,196,12,6)
 H.Check('poster grid: 3 columns fit 500px, two rows',g.columns==3 and g.rows==2 and g.slots[4].col==1 and g.slots[4].row==2 and g.slots[3].x==2*(142+12) and g.width==3*142+2*12)
 H.Check('poster grid never returns zero columns',D.Layout.Grid(10,142,196,12,3).columns==1 and D.Layout.Grid(nil,142,196,12,0).rows==0)
 
+do
+ local r=W.LeaderRow(root,560)
+ r:Set({name='Longnamedcharacter',race='Orc',class='WARRIOR',sex='Male',rank=10,faction='Horde',level=60,value=1234},5,false)
+ H.Check('leader row keeps full name, class and rank text for its tooltip',r.tip and r.tip.name=='Longnamedcharacter' and r.tip.who:find('Lv 60') and r.tip.value~=nil)
+end
 -- preservation
 H.Check('no SavedVariables were changed by any widget',snapshot(c.env.KWCDB)==savedBefore)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
