@@ -1,0 +1,47 @@
+name: Handoff
+description: Pass work from one agent to another
+title: "[handoff] "
+labels: ["type:handoff", "status:ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep owner screenshots, credentials and private KWCC material out of issues. Rules: docs/AGENT_WORKFLOW.md.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Assigned agent
+      description: Exactly one. The routing workflow keeps the agent:* label matching this choice.
+      options: [agent:claude, agent:codex, agent:dot, agent:owner]
+    validations: {required: true}
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [priority:P0, priority:P1, priority:P2, priority:P3]
+    validations: {required: true}
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk class
+      description: high = saved data, protocol, release or private-boundary impact. QA may raise it, never lower it.
+      options: [risk:low, risk:medium, risk:high]
+    validations: {required: true}
+  - type: input
+    id: from
+    attributes: {label: "From agent label"}
+    validations: {required: true}
+  - type: textarea
+    id: state
+    attributes: {label: "State", description: "Done and verified (checks actually run), plus branch, commit, PR and file paths."}
+    validations: {required: true}
+  - type: textarea
+    id: needed
+    attributes: {label: "Needed from the receiver", description: "Deliverable and acceptance criteria."}
+    validations: {required: true}
+  - type: textarea
+    id: notverified
+    attributes: {label: "Not verified", description: "What the receiver must not assume."}
+  - type: textarea
+    id: blockers
+    attributes: {label: "Blockers and dependencies"}

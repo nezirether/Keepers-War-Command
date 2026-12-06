@@ -1,0 +1,40 @@
+name: Defect
+description: Something is broken in the client or the package
+title: "[defect] "
+labels: ["type:defect", "status:ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep owner screenshots, credentials and private KWCC material out of issues. Rules: docs/AGENT_WORKFLOW.md.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Assigned agent
+      description: Exactly one. The routing workflow keeps the agent:* label matching this choice.
+      options: [agent:claude, agent:codex, agent:dot, agent:owner]
+    validations: {required: true}
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [priority:P0, priority:P1, priority:P2, priority:P3]
+    validations: {required: true}
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk class
+      description: high = saved data, protocol, release or private-boundary impact. QA may raise it, never lower it.
+      options: [risk:low, risk:medium, risk:high]
+    validations: {required: true}
+  - type: textarea
+    id: actual
+    attributes: {label: "Actual behavior", description: "Include exact error text and the client build (WoW Forever 1.60.1). Do not upload private screenshots."}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: "Expected behavior"}
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes: {label: "Reproduction", description: "Steps, addon version and commit if known."}
