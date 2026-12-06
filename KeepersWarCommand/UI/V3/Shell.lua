@@ -47,7 +47,7 @@ local function build()
  frame.bg=D.Widgets.skinned(frame,'windowBg','base','BACKGROUND');frame.bg:SetAllPoints(frame)
  frame.rail=D.Widgets.skinned(frame,'railBg','panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
  frame.railCloth=frame:CreateTexture(nil,'BORDER');frame.railCloth:SetAllPoints(frame.rail);frame.railCloth:Hide()
- function frame:ApplyRailArt() local c=D.Texture('railCloth');if c then self.railCloth:SetTexture(c);self.railCloth:Show() else self.railCloth:Hide() end end
+ function frame:ApplyRailArt() local p=D.ArtPath('railCloth');if p then self.railCloth:SetTexture(p);if self.railCloth.SetVertTile then self.railCloth:SetVertTile(true) end;self.railCloth:SetTexCoord(0,1,0,math.max(1,(self:GetHeight() or 256)/256));self.railCloth:Show() else self.railCloth:Hide() end end
  frame:ApplyRailArt()
  if UISpecialFrames then tinsert(UISpecialFrames,'KWC3_WarRoom') end
  D.Widgets.WindowFrame(frame)

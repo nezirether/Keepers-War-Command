@@ -49,6 +49,31 @@ local function skinned(parent,key,flatRole,layer)
 end
 W.text,W.fill,W.skinned=text,fill,skinned
 
+-- Three-slice art (end caps keep their aspect, the middle stretches), used for original title/nav/button plates.
+-- spec={ends=<source px>,srcW=,srcH=}. Shows only when D.Texture(key) returns art; the flat plate in
+-- owner.flat (if any) is hidden while art is up. Source slice margins follow the delivery manifest.
+function W.SliceArt(owner,key,spec,layer,flat)
+ local s={owner=owner,key=key,spec=spec}
+ s.l=owner:CreateTexture(nil,layer or 'ARTWORK');s.m=owner:CreateTexture(nil,layer or 'ARTWORK');s.r=owner:CreateTexture(nil,layer or 'ARTWORK')
+ function s:Apply()
+  local path=D.ArtPath(self.key) -- original art only; never the provisional pack
+  if not path then self.l:Hide();self.m:Hide();self.r:Hide();if flat then flat:Show() end;self.active=false;return false end
+  local e=self.spec.ends/self.spec.srcW
+  local h=owner:GetHeight() or 0;if h<=0 then h=self.spec.srcH end
+  local cap=math.max(4,math.floor(h*self.spec.ends/self.spec.srcH+0.5))
+  for _,t in ipairs({self.l,self.m,self.r}) do t:SetTexture(path);t:ClearAllPoints() end
+  self.l:SetPoint('TOPLEFT',owner,'TOPLEFT',0,0);self.l:SetPoint('BOTTOMLEFT',owner,'BOTTOMLEFT',0,0);self.l:SetWidth(cap);self.l:SetTexCoord(0,e,0,1)
+  self.r:SetPoint('TOPRIGHT',owner,'TOPRIGHT',0,0);self.r:SetPoint('BOTTOMRIGHT',owner,'BOTTOMRIGHT',0,0);self.r:SetWidth(cap);self.r:SetTexCoord(1-e,1,0,1)
+  self.m:SetPoint('TOPLEFT',self.l,'TOPRIGHT',0,0);self.m:SetPoint('BOTTOMRIGHT',self.r,'BOTTOMLEFT',0,0);self.m:SetTexCoord(e,1-e,0,1)
+  self.l:Show();self.m:Show();self.r:Show();if flat then flat:Hide() end;self.active=true
+  return true
+ end
+ if owner.HookScript then owner:HookScript('OnSizeChanged',function() s:Apply() end) end
+ D.OnSkinChange(s,function() s:Apply() end)
+ s:Apply()
+ return s
+end
+
 local function frame(parent,w,h)
  local f=CreateFrame('Frame',nil,parent)
  f:SetSize(w,h)
@@ -101,7 +126,7 @@ function W.NavList(parent,onSelect,width)
     local b=self.buttons[bi]
     if not b then
      b=CreateFrame('Button',nil,self);b:SetSize(self:GetWidth(),34)
-     b.bg=skinned(b,'navActive','selected','BACKGROUND');b.label=text(b,D.type.body,'text','body');b.badge=text(b,D.type.small,'gold','body')
+     b.bg=skinned(b,'navActive','selected','BACKGROUND');b.slice=W.SliceArt(b,'navActive',{ends=20,srcW=256,srcH=64},'ARTWORK',nil);b.label=text(b,D.type.body,'text','body');b.badge=text(b,D.type.small,'gold','body')
      b.glow=fill(b,'gold','BORDER');b.glow:SetAllPoints(b);b.glow:SetAlpha(0.16);b.glow:Hide()
      b.lineT=fill(b,'gold','ARTWORK');b.lineT:SetPoint('TOPLEFT');b.lineT:SetPoint('TOPRIGHT');b.lineT:SetHeight(1);b.lineT:SetAlpha(0.6);b.lineT:Hide()
      b.lineB=fill(b,'goldDim','ARTWORK');b.lineB:SetPoint('BOTTOMLEFT');b.lineB:SetPoint('BOTTOMRIGHT');b.lineB:SetHeight(1);b.lineB:Hide()
@@ -116,7 +141,12 @@ function W.NavList(parent,onSelect,width)
     end
     b.key=row.key;b:ClearAllPoints();b:SetPoint('TOPLEFT',self,'TOPLEFT',0,-y);b:Show()
     b.label:SetText(row.label);b.badge:SetText(row.badge and tostring(row.badge) or '')
-    if row.active then b.bg:Show();b.bar:Show();b.glow:Show();b.lineT:Show();b.lineB:Show();b.hover:Hide() else b.bg:Hide();b.bar:Hide();b.glow:Hide();b.lineT:Hide();b.lineB:Hide() end
+    -- Original nav plate (when registered) replaces the flat active plate and only shows for the active page.
+    if b.slice and b.slice.active then
+     if row.active then b.slice.l:Show();b.slice.m:Show();b.slice.r:Show() else b.slice.l:Hide();b.slice.m:Hide();b.slice.r:Hide() end
+     b.bg:Hide()
+    end
+    if row.active then if not (b.slice and b.slice.active) then b.bg:Show() end;b.bar:Show();b.glow:Show();b.lineT:Show();b.lineB:Show();b.hover:Hide() else b.bg:Hide();b.bar:Hide();b.glow:Hide();b.lineT:Hide();b.lineB:Hide() end
     local ic=D.Nav.Icons[row.key];if ic then b.icon:SetTexture(ic);b.icon:Show() else b.icon:Hide() end
     local lc=color(row.active and 'gold' or 'text');if b.label.SetTextColor then b.label:SetTextColor(lc[1],lc[2],lc[3],1) end
     b.kwcActive=row.active
@@ -142,6 +172,7 @@ function W.Button(parent,label,width,variant,onClick,height)
  if b.RegisterForClicks then b:RegisterForClicks('LeftButtonUp') end
  b.variant=variant;b.enabled=true
  b.bg=skinned(b,BUTTON[variant][1],BUTTON[variant][2],'BACKGROUND');b.bg:SetAllPoints(b)
+ b.slice=W.SliceArt(b,BUTTON[variant][1],{ends=16,srcW=256,srcH=64},'ARTWORK',b.bg)
  b.edge=fill(b,'trim','BORDER');b.edge:SetPoint('BOTTOMLEFT');b.edge:SetPoint('BOTTOMRIGHT');b.edge:SetHeight(1)
  b.hover=fill(b,'gold','HIGHLIGHT');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.14);b.hover:Hide()
  b.press=fill(b,'base','OVERLAY');b.press:SetAllPoints(b);b.press:SetAlpha(0.35);b.press:Hide()
@@ -179,6 +210,8 @@ function W.WindowFrame(frame)
   local e=fill(frame,'goldDim','OVERLAY');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;frame.trim[i]=e
  end
  frame.titleBar=skinned(frame,'titleBar','panel','BORDER');frame.titleBar:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleBar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleBar:SetHeight(28)
+ frame.titleHost=CreateFrame('Frame',nil,frame);frame.titleHost:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleHost:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleHost:SetHeight(28)
+ frame.titleSlice=W.SliceArt(frame.titleHost,'titleBar',{ends=32,srcW=512,srcH=64},'ARTWORK',nil)
  frame.titleRule=fill(frame,'trim','OVERLAY');frame.titleRule:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-30);frame.titleRule:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-30);frame.titleRule:SetHeight(1)
  frame.bevel={}
  for _,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
@@ -409,6 +442,12 @@ function W.LeaderRow(parent,width)
   -- Only the podium (1-3) gets plate art; ordinary rows stay flat with a thin divider.
   local path=(position and position<=3) and D.Texture(key) or nil
   if path then self.bg:SetTexture(path);self.bg.kwcPath=path;self.bg.kwcFlat=nil
+   if D.ArtPath(key) then
+    -- Original podium material repeats along X; silver is toned down so light row text stays readable.
+    if self.bg.SetHorizTile then self.bg:SetHorizTile(true) end
+    self.bg:SetTexCoord(0,math.max(1,(self:GetWidth() or 256)/256),0,1)
+    if self.bg.SetVertexColor then if key=='rowEpic' then self.bg:SetVertexColor(0.42,0.44,0.5,1) else self.bg:SetVertexColor(0.8,0.8,0.8,1) end end
+   end
   else paintTex(self.bg,style.bg);self.bg.kwcPath=nil;self.bg.kwcFlat=tier end
   local top1=tier=='legendary'
   self:SetHeight(top1 and D.size.rowHeightTop or D.size.rowHeight)

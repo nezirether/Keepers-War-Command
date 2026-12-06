@@ -22,5 +22,13 @@ D.Art.portraitRing.Shared='portrait_ring';p:ApplyRingArt()
 H.Check('ring layer shows over a still-populated portrait',p.artRing:IsShown() and p.state.race=='Orc')
 D.Art.portraitRing.Shared=nil;p:ApplyRingArt()
 H.Check('ring hides again without art',not p.artRing:IsShown())
+-- three-slice plates
+D.Art.buttonPrimary.Shared='button_primary'
+local b=D.Widgets.Button(root,'Go',120,'primary',function() end,32)
+b.slice:Apply()
+H.Check('button slice shows caps and middle and hides the flat plate',b.slice.active and b.slice.l:IsShown() and b.slice.m:IsShown() and b.slice.r:IsShown() and not b.bg:IsShown())
+D.Art.buttonPrimary.Shared=nil;b.slice:Apply()
+H.Check('button returns to its flat plate without art',not b.slice.active and b.bg:IsShown() and not b.slice.l:IsShown())
+D.Art.titleBar.Horde=nil;D.Art.titleBar.Alliance=nil
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('design_art') and 0 or 1)
