@@ -277,7 +277,11 @@ function BB.Update(self)
  local per
  local hostH=self.host:GetHeight()
  if not hostH or hostH<=0 then hostH=(Sh.Frame() and Sh.Frame():GetHeight() or 680)-62 end
- if self.view=='posters' then per=math.max(1,grid.columns*math.max(1,math.floor((hostH-80)/(D.size.posterH+12)))) else per=8 end
+ if self.view=='posters' then
+  -- Rows that fit between the toolbar (44) and the pager (34); this was one row short and left a dead band.
+  local rows=math.max(1,math.floor((hostH-44-34+12)/(D.size.posterH+12)))
+  per=math.max(1,grid.columns*rows)
+ else per=math.max(8,math.floor((hostH-44-34)/(D.size.rowHeight+2))) end
  self.perPage=per
  if self.offset>=#self.list then self.offset=0 end
  for _,p in ipairs(self.posters) do p:Hide() end
