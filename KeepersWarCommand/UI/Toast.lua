@@ -3,6 +3,29 @@ local K=KWC
 local Kit,S=K.Kit,K.WarRoomSkin
 local OWNER=S.OWNER
 local T={channels={},order={}};K.Toast=T
+local warnedButtonFallback=false
+
+-- Toast channels initialize during addon startup. Keep alert registration alive
+-- if a stale or partially loaded skin lacks its action-button factory.
+local function actionButton(parent,label,variant,onClick,width,height)
+ if S and type(S.Button)=='function' then
+  local ok,button=pcall(S.Button,parent,label,variant,onClick,width,height)
+  if ok and button then return button end
+ end
+ if not warnedButtonFallback then
+  warnedButtonFallback=true
+  if K.Log then K.Log('UI','Toast action button used fallback; skin factory unavailable') end
+ end
+ local button=CreateFrame('Button',nil,parent)
+ button:SetSize(width or 120,height or 26)
+ button.bg=Kit.Fill(button,OWNER,variant=='primary' and 'primary' or 'raised','BACKGROUND')
+ button.label=Kit.Text(button,OWNER,'body',13,'text');button.label:SetPoint('CENTER');button.label:SetText(label or '')
+ button:SetFrameLevel((parent:GetFrameLevel() or 1)+2);button:EnableMouse(true)
+ if button.RegisterForClicks then button:RegisterForClicks('LeftButtonUp') end
+ button:SetScript('OnClick',function(self) if onClick then Kit.Safe(onClick,self) end end)
+ function button:SetLabel(text) self.label:SetText(text or '') end
+ return button
+end
 
 local ICONS={
  death='Interface\\Icons\\Ability_Rogue_FeignDeath',
@@ -74,7 +97,7 @@ local function build(ch)
  f.hint:SetText('Drag to position - lock it again in War Room > Alerts');f.hint:Hide()
  f.actions={}
  for i=1,4 do
-  local b=S.Button(f,'',i==1 and 'primary' or 'secondary',function(self) if self.fn then self.fn() end end,120,24)
+  local b=actionButton(f,'',i==1 and 'primary' or 'secondary',function(self) if self.fn then self.fn() end end,120,24)
   b:Hide();f.actions[i]=b
  end
  Kit.Tooltip(f,function() return f.title:GetText() end,function() return f.detail:GetText() end)

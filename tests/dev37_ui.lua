@@ -19,7 +19,7 @@ local content=W.pages.dashboard.content
 local set=content.SetHeight;content.SetHeight=function(self,h) if h~=self.height then set(self,h) end end
 content.width=900;W.pages.dashboard:Layout();W.Refresh(true);w:Advance(2)
 textures()
-H.Check('World PvP, Guild Records and Guild Hall navigation use painted emblems',textured.Icon_WorldPvP and textured.Icon_Lifetime and textured.Nav_Services)
+H.Check('World PvP and Guild Records navigation use painted emblems',textured.Icon_WorldPvP and textured.Icon_Lifetime)
 H.Check('the Dashboard lists watched enemies with their last report',shows('Rival Orc')~=nil and shows('Hillsbrad Foothills')~=nil and #c.errors==0,c.errors[1])
 local watched=K.WarRoom2.pages.dashboard and c.env.KWC.WarRoom2
 local rows=nil

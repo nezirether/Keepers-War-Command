@@ -56,7 +56,7 @@ for _,case in ipairs({{900,560},{1180,760},{1600,960}}) do
  local width,height=case[1],case[2]
  W.Show('dashboard');w:Advance(0.5);W.Frame():SetSize(width,height);W.FitWindow()
  local problems={}
- for _,id in ipairs({'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}) do
+ for _,id in ipairs({'dashboard','cta','bounties','pvp','leaderboards','records','alerts','settings'}) do
   W.Show(id);w:Advance(0.5);W.UpdateHeaderArtwork()
   local _,_,_,x=W.pageTitle:GetPoint()
   if W.headerCrest:IsShown() and x<14+W.headerCrest:GetWidth() then problems[#problems+1]=id..' title under crest' end

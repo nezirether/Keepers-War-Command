@@ -35,7 +35,7 @@ local function listing()
  return table.concat(out,' | ')
 end
 local expected='WAR ROOM | Dashboard | Leaderboards | World PvP | Bounty Board | Calls to Arms | Guild Records | '..
- 'GUILD SUPPORT | Guild Hall | War Council | ADVANCED | Alerts | Settings'
+ 'GUILD SUPPORT | War Council | ADVANCED | Alerts | Settings'
 H.Check('officer sees the three groups in order',listing()==expected,listing())
 
 local function spacing(label)
@@ -56,53 +56,19 @@ end
 spacing('officer')
 for _,b in ipairs(buttons()) do
  local id=b.page.id
- if b.hall then W.Show('services');id='services' end
  W.Show(id)
  local selected={}
-  for _,other in ipairs(buttons()) do if other.bar:IsShown() then selected[#selected+1]=other.hall and 'services' or other.page.id end end
- if b.hall then W.Show(id) end
+  for _,other in ipairs(buttons()) do if other.bar:IsShown() then selected[#selected+1]=other.page.id end end
  H.Check('navigating to '..id..' highlights only it',W.Current().id==id and table.concat(selected,',')==id,table.concat(selected,','))
 end
-local function hall() for _,b in ipairs(buttons()) do if b.hall then return b end end end
-local function tab(id) for _,s in ipairs(W.hallTabs.segs) do if s.value==id then return s end end end
-local function marked() local out={};for _,s in ipairs(W.hallTabs.segs) do if s.mark:IsShown() then out[#out+1]=s.value end end;return table.concat(out,',') end
-for _,id in ipairs({'services'}) do
- tab(id):Click()
- H.Check('Guild Hall tab '..id..' opens its page and highlights',W.Current().id==id and marked()==id and hall().bar:IsShown()
-  and W.hallTabs:IsShown() and not W.pageSub:IsShown() and W.pageTitle:GetText()=='Guild Hall')
- local only=true
- for other,page in pairs(W.pages) do if page.host and page.host:IsShown()~=(other==id) then only=false end end
- H.Check(id..' is the only visible page',only)
-end
-hall():GetScript('OnEnter')(hall());hall():GetScript('OnLeave')(hall())
-H.Check('hover keeps the Guild Hall highlight',hall().selected and hall().bar:IsShown())
-W.Show('dashboard')
-H.Check('tabs leave with the Guild Hall',not W.hallTabs:IsShown() and W.pageSub:IsShown() and not hall().bar:IsShown())
-hall():Click()
-H.Check('Guild Hall returns to the last section',W.Current().id=='services')
-for command,id in pairs({services='services',professions='services'}) do
- W.Show('dashboard');c.env.SlashCmdList.KEEPERSWARCOMMAND(command)
- H.Check('/kt '..command..' still opens its section',W.Current().id==id and marked()==id)
-end
-for label,id in pairs({['Guild Services']='services'}) do
- c.env.KWC.UI.Open(label);H.Check('direct link '..label..' still opens',W.Current().id==id)
-end
--- Signup and group indicators: per section on the tabs, combined on the rail.
-W.pages.services.Badge=function() return 2 end
-W.Show('services')
-H.Check('Guild Services indicator appears on its retained tab and rail',tab('services').text:GetText()=='Guild Services (2)' and hall().badge:GetText()=='2')
-W.pages.services.Badge=function() return 0 end;W.Show('services')
-H.Check('Guild Services indicator clears',hall().badge:GetText()=='' and tab('services').text:GetText()=='Guild Services')
--- Strip tabs clear the close button at the minimum window and never move content.
-local last=W.hallTabs.segs[1];local p={last:GetPoint()}
-H.Check('tabs fit the minimum window strip',24+p[4]+last:GetWidth()<=900-212-58 and 43+28<=72)
-H.Check('page heading uses the new group name',(function() W.Show('services');return W.pageGroup:GetText()=='GUILD SUPPORT' end)())
+H.Check('Guild Services and Guild Hall are gone from the rail',(function() for _,b in ipairs(buttons()) do if b.hall or b.page.id=='services' then return false end end return W.pages.services==nil and W.hallTabs:IsShown()==false end)())
+c.env.KWC.UI.Open('Guild Services');H.Check('old Guild Services link opens the dashboard instead',W.Current().id=='dashboard',W.Current() and W.Current().id)
 H.Check('Guild Records sits in the War Room group',(function() W.Show('records');return W.pageGroup:GetText()=='WAR ROOM' end)())
 
 officer=false
 W.Show('officer-command')
 H.Check('a non-officer cannot open War Council',W.Current().id=='dashboard')
-H.Check('non-officer list omits only War Council',listing()==expected:gsub(' | War Council',''),listing())
+H.Check('non-officer list omits War Council and its empty group heading',listing()==(expected:gsub(' | GUILD SUPPORT | War Council','')),listing())
 spacing('member')
 H.Check('no Lua errors',#c.errors==0 and not table.concat(c.printed,'\n'):find('Interface error',1,true),c.errors[1])
 os.exit(H.Summary('nav_groups') and 0 or 1)

@@ -39,8 +39,6 @@ function S.Rows()
  -- Sharing
  add{page='settings',section='Sharing',label='Share Guild Records and death counts',hint='Your game Statistics, guild only. Off withdraws your values.',kind='toggle',keys='privacy records statistics',
   get=function() return K.GuildRecords and K.GuildRecords.Sharing() end,set=function(x) call('GuildRecords','SetSharing',x) end}
- add{page='settings',section='Sharing',label='Share my professions (Guild Services)',kind='toggle',keys='privacy crafting',
-  get=function() return K.GuildServices and K.GuildServices.IsSharing() end,set=function(x) call('GuildServices','SetSharing',x) end}
  -- Tactical Map
  local function tmo(key,label,hint)
   add{page='settings',section='Tactical Map',label=label,hint=hint,kind='toggle',keys='map location minimap',
@@ -58,7 +56,7 @@ function S.Rows()
  alert('Enemy slain popup','When a guildmate earns an honorable kill in the open world.',flag('pvpKillAlerts',true),function(x) call('WorldPvPKills','SetEnabled',x) end,'kill')
  alert('Enemy slain sound',nil,flag('pvpKillSound',true),function(x) call('WorldPvPKills','SetSound',x) end,'kill audio')
  alert('Share my kills with the guild',nil,flag('pvpKillBroadcast',true),function(x) call('WorldPvPKills','SetBroadcast',x) end,'kill privacy')
- alert('Bounty target spotted popup','When an active bounty or watched enemy appears on screen.',function() return K.BountyAlerts and K.BountyAlerts.Status() end,function(x) call('BountyAlerts','SetEnabled',x) end,'bounty watch')
+ alert('Bounty target spotted popup','When an active bounty or watched enemy appears on screen.',flag('bountyAlerts',true),function(x) call('BountyAlerts','SetEnabled',x) end,'bounty watch')
  alert('New call to arms popup',nil,flag('ctaPopup',true),function(x) v().ctaPopup=x and true or false end,'cta')
  add{page='alerts',section='Alerts',label='Preview: guildmate slain',kind='action',keys='test demo',run=function() call('WorldPvPDeaths','Demo') end}
  add{page='alerts',section='Alerts',label='Preview: enemy slain',kind='action',keys='test demo',run=function() call('WorldPvPKills','Demo') end}

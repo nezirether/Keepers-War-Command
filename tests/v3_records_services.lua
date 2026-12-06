@@ -25,22 +25,8 @@ local legacy;Sh.legacyShow=function(k) legacy=k end
 R.hand.scripts.OnClick(R.hand)
 H.Check('death logs hand off to the 2.0 page',legacy=='records' and not Sh.IsShown())
 
-Sh.Show('services');local S=V.Pages.Services
-H.Check('services page opens empty and honest',Sh.IsShown() and S.state.total==0 and S.empty.text:find('No professions shared',1,true)~=nil)
-local G=K.GuildServices
-local real_ctx,real_names=G.Context,G.RecipeNames
-G.Context=function() return {characters={['Brakka']={professions={Alchemy={rank=300,recipes={{id=1,item=11},{id=2,item=22}}}}},['Zed']={professions={Mining={rank=150,recipes={}}}}}} end
-G.RecipeNames=function(r) return 'Potion '..r.id,'Item '..r.item end
-local cm=K.CurrentGuildMember
-K.CurrentGuildMember=function(n) return n,nil,n=='Brakka' end
-S.tab='CRAFT';Sh.Update()
-H.Check('crafters list online first with skill and recipe summary',S.state.total==2 and S.rows[1].title.text=='Brakka · Alchemy' and S.rows[1].meta.text:find('Skill 300',1,true) and S.rows[1].meta.text:find('Online',1,true) and S.rows[1].sub.text:find('+1 more',1,true))
-H.Check('crafter without recipes says so',S.rows[2].sub.text=='No recipes shared' and S.rows[2].meta.text:find('Offline',1,true))
-S.tab='RECIPE';S.query='potion';Sh.Update()
-H.Check('recipe search lists matching recipes with crafter and profession',S.state.total==2 and S.rows[1].sub.text=='Brakka · Alchemy')
-S.query='mining';Sh.Update()
-H.Check('recipe tab honours search on profession',S.state.total==0)
-G.Context,G.RecipeNames=real_ctx,real_names;K.CurrentGuildMember=cm
-K.UI.Open('Guild Services');H.Check('K.UI routes Guild Services to 3.0',Sh.IsShown() and Sh.Current().key=='services')
+-- Guild Services was removed from 3.0: no page, no nav entry, old names land on the dashboard.
+H.Check('services page and nav entry are gone',V.Pages.Services==nil and not (function() for _,g in ipairs(K.Design.Nav.Groups) do for _,it in ipairs(g.items) do if it.key=='services' then return true end end end end)())
+K.UI.Open('Guild Services');H.Check('old Guild Services name opens the 3.0 dashboard',Sh.IsShown() and Sh.Current().key=='dashboard',tostring(Sh.Current() and Sh.Current().key))
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('v3_records_services') and 0 or 1)

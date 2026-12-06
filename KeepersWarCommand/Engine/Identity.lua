@@ -46,10 +46,71 @@ local function book(create)
  root.version=1;root.guilds=root.guilds or {}
  local g=root.guilds[guild]
  if not g and create then g={byGUID={},log={},claims={}};root.guilds[guild]=g end
- if g then g.byGUID=g.byGUID or {};g.log=g.log or {};g.claims=g.claims or {} end
+ if g then g.byGUID=g.byGUID or {};g.log=g.log or {};g.claims=g.claims or {};g.profiles=g.profiles or {};g.observedEnemies=g.observedEnemies or {} end
  return g,guild
 end
 I.Book=book
+local send
+
+-- Self-reported metadata is captured from native unit APIs and scoped to the
+-- current guild partition. A peer packet is bound to its authenticated addon
+-- sender's live roster name; it cannot write another member's profile.
+local function profileValue(value,pattern,max)
+ if type(value)~='string' or secret(value) or #value>max or not value:match(pattern) then return nil end
+ return value
+end
+local function localProfile(unit)
+ unit=unit or 'player';local p={}
+ if type(UnitRace)=='function' then local ok,_,token=pcall(UnitRace,unit);if ok then p.race=profileValue(token,'^[%w_]+$',24) end end
+ if type(UnitClass)=='function' then local ok,_,token=pcall(UnitClass,unit);if ok then p.class=profileValue(token,'^[%w_]+$',24) end end
+ if type(UnitSex)=='function' then local ok,n=pcall(UnitSex,unit);if ok and (n==2 or n==3) then p.sex=n end end
+ if type(UnitPVPRank)=='function' then local ok,n=pcall(UnitPVPRank,unit);if ok and type(n)=='number' and n%1==0 and n>=5 and n<=18 then p.rank=n-4 end end
+ return p
+end
+I.LocalProfile=localProfile
+local function profileKey(name)
+ local member=K.CurrentGuildMember and K.CurrentGuildMember(name)
+ return member and member:lower()
+end
+function I.Profile(name)
+ local g=book(false)
+ local key=type(name)=='string' and not secret(name) and name:lower() or nil
+ if g and key and g.profiles and g.profiles[key] then return g.profiles[key] end
+ key=profileKey(name)
+ return g and key and g.profiles and g.profiles[key] or nil
+end
+function I.EnemyProfile(name)
+ local g=book(false);local key=type(name)=='string' and name:lower()
+ local entry=g and key and g.observedEnemies and g.observedEnemies[key]
+ return entry and entry.profile or nil
+end
+local lastEnemyReport={}
+function I.ObserveUnit(unit)
+ if type(unit)~='string' or type(UnitIsPlayer)~='function' or type(UnitCanAttack)~='function' then return end
+ local okPlayer,isPlayer=pcall(UnitIsPlayer,unit);if not okPlayer or isPlayer~=true then return end
+ local okEnemy,enemy=pcall(UnitCanAttack,'player',unit);if not okEnemy or enemy~=true then return end
+ local okName,name=pcall(UnitName,unit);if not okName or type(name)~='string' or secret(name) or name=='' then return end
+ local key=name:lower();local now=time()
+ if now-(lastEnemyReport[key] or 0)<900 then return end
+ local g=book(true);if not g then return end
+ local p=localProfile(unit);p.at=now;p.source='native-enemy-observation'
+ local records=g.observedEnemies;records[key]={name=name,profile=p,at=now};lastEnemyReport[key]=now
+ local count=0;for _ in pairs(records) do count=count+1 end
+ while count>256 do
+  local oldest,at=nil,math.huge
+  for k,v in pairs(records) do if (v.at or 0)<at then oldest,at=k,v.at or 0 end end
+  if not oldest then break end;records[oldest]=nil;count=count-1
+ end
+ send('E|'..name:gsub('[|;%c]',''):sub(1,60)..'|'..(p.race or '')..'|'..(p.class or '')..'|'..tostring(p.sex or '')..'|'..tostring(p.rank or ''))
+ return p
+end
+function I.CaptureLocalProfile()
+ local g=book(true);local member=K.LocalGuildMember and K.LocalGuildMember()
+ if not (g and member) then return false end
+ local p=localProfile('player');p.at=time();p.source='native-self'
+ g.profiles[member:lower()]=p
+ return p
+end
 
 -- Live roster index: GUID -> roster name and lower name -> GUID.
 local rosterByGUID,rosterByName,rosterAt={},{},0
@@ -170,9 +231,18 @@ function I.Status()
 end
 
 ------------------------------------------------------------------ peer messages
-local function send(msg)
+send=function(msg)
  if not K.Net or not K.Net.Send or #msg>240 then return false end
  return K.Net.Send(PREFIX,msg,'GUILD')
+end
+local function encodeProfile(p)
+ return 'P|'..(p.race or '')..'|'..(p.class or '')..'|'..tostring(p.sex or '')..'|'..tostring(p.rank or '')
+end
+function I.AnnounceProfile()
+ local g=book(true);local member=K.LocalGuildMember and K.LocalGuildMember()
+ if not (g and member) then return false end
+ local p=localProfile('player');p.at=time();p.source='native-self';g.profiles[member:lower()]=p
+ return send(encodeProfile(p))
 end
 local lastAnnounce=0
 -- Announce this character's own GUID and the names it has been known by.
@@ -222,6 +292,34 @@ local function onMessage(prefix,msg,channel,sender)
  if not (K.IsMember and K.IsMember(sender)) then return end
  local g=book(true);if not g then return end
  readRoster()
+ -- Profile packets carry only native enum tokens. The transport sender is
+ -- resolved against the live guild roster above, and the packet has no field
+ -- with which to claim a different character's identity.
+ local enemyName,enemyRace,enemyClass,enemySex,enemyRank=msg:match('^E|([%w _%-]+)|([%w_]*)|([%w_]*)|(%d*)|(%d*)$')
+ if enemyName then
+  local key=enemyName:lower();local p={race=profileValue(enemyRace,'^[%w_]+$',24),class=profileValue(enemyClass,'^[%w_]+$',24),at=time(),source='guild-peer-observation'}
+  enemySex=tonumber(enemySex);enemyRank=tonumber(enemyRank)
+  if enemySex==2 or enemySex==3 then p.sex=enemySex end
+  if enemyRank and enemyRank%1==0 and enemyRank>=1 and enemyRank<=14 then p.rank=enemyRank end
+  if p.race or p.class or p.sex or p.rank then
+   local records=g.observedEnemies;records[key]={name=enemyName,profile=p,at=p.at}
+   local count=0;for _ in pairs(records) do count=count+1 end
+   while count>256 do local oldest,at=nil,math.huge;for k,v in pairs(records) do if (v.at or 0)<at then oldest,at=k,v.at or 0 end end;if not oldest then break end;records[oldest]=nil;count=count-1 end
+  end
+  return
+ end
+ local race,class,sex,rank=msg:match('^P|([%w_]*)|([%w_]*)|(%d*)|(%d*)$')
+ if race then
+  local key=profileKey(sender);if not key then return end
+  local p={race=profileValue(race,'^[%w_]+$',24),class=profileValue(class,'^[%w_]+$',24),at=time(),source='guild-peer-native'}
+  sex=tonumber(sex);rank=tonumber(rank)
+  if sex==2 or sex==3 then p.sex=sex end
+  if rank and rank%1==0 and rank>=0 and rank<=14 then p.rank=rank end
+  if not p.race and not p.class and not p.sex and p.rank==nil then return end
+  g.profiles[key]=p
+  if K.UI and K.UI.Refresh then K.UI.Refresh() end
+  return
+ end
  local kind,guid,rest=msg:match('^([IL])|(Player%-%w+%-%w+)|(.*)$')
  if not kind then return end
  if kind=='I' then
@@ -263,8 +361,12 @@ local pendingScan=false
 K.On('GUILD_ROSTER_UPDATE',function()
  if pendingScan then return end
  pendingScan=true
- local function run() pendingScan=false;local ok,err=pcall(I.Scan);if not ok and K.Log then K.Log('IDENTITY',tostring(err)) end;pcall(I.Announce) end
+ local function run() pendingScan=false;local ok,err=pcall(I.Scan);if not ok and K.Log then K.Log('IDENTITY',tostring(err)) end;pcall(I.Announce);pcall(I.AnnounceProfile) end
  if C_Timer and C_Timer.After then C_Timer.After(2,run) else run() end
+end)
+K.On('PLAYER_ENTERING_WORLD',function()
+ local function announce() pcall(I.Scan);pcall(I.Announce);pcall(I.AnnounceProfile) end
+ if C_Timer and C_Timer.After then C_Timer.After(3,announce) else announce() end
 end)
 
 ------------------------------------------------------------------ migrators

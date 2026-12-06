@@ -16,7 +16,7 @@ local function has(fragment) for _,o in ipairs(c.allWidgets) do if o.kind=='Font
 local function exists(path) local f=io.open((path:gsub('^Interface\\AddOns\\',''):gsub('\\','/'))..'.tga','rb');if f then f:close();return true end end
 
 W.Show('dashboard');W.Frame():SetSize(1180,760);W.FitWindow()
-for _,case in ipairs({{'pvp','RallyBanner'},{'records','RecordsArt'},{'services','EmptyGroup'},{'alerts','Nav_Alerts'}}) do
+for _,case in ipairs({{'pvp','RallyBanner'},{'records','RecordsArt'},{'alerts','Nav_Alerts'}}) do
  W.Show(case[1]);w:Advance(0.5);W.UpdateHeaderArtwork()
  H.Check(case[1]..' header shows its own illustration',W.headerCrest:IsShown() and W.headerCrest.texture:find(case[2],1,true)~=nil and exists(W.headerCrest.texture),W.headerCrest.texture)
 end
@@ -46,10 +46,6 @@ H.Check('and opens it',click('Open contract') and W.Current().id=='bounties' and
 click('More options')
 H.Check('a contract links back to the enemy record',click('Enemy record') and W.Current().id=='pvp' and has('Guild reports')~=nil)
 
-local shared=assert(K.GuildServices.Context())
-shared.characters[K.CurrentGuildMember('Ash Ember')]={professions={Alchemy={rank=300,at=c.env.time(),recipes={{id=1,item=2}}}}}
-W.Show('services');w:Advance(1)
-H.Check('profession filters use the game icons',#textures('Interface\\Icons\\Trade_Alchemy')>=1 and #textures('Trade_Mining')>=1,c.errors[1])
 for _,case in ipairs({{900,560},{1180,760},{1600,960}}) do
  W.Show('dashboard');W.Frame():SetSize(case[1],case[2]);W.FitWindow()
  for _,p in ipairs({'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}) do W.Show(p);w:Advance(0.3) end

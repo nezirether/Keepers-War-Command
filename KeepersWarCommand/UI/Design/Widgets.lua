@@ -63,7 +63,6 @@ D.Nav.Groups={
  {key='warroom',label='War Room',items={
   {key='dashboard',label='Dashboard'},{key='leaderboards',label='Leaderboards'},{key='pvp',label='World PvP'},{key='rivalries',label='Guild Rivalries'},
   {key='bounties',label='Bounty Board'},{key='cta',label='Calls to Arms'},{key='records',label='Guild Records'}}},
- {key='support',label='Guild Support',items={{key='services',label='Guild Services'}}},
  {key='advanced',label='Advanced',items={{key='alerts',label='Alerts'},{key='settings',label='Settings'}}},
 }
 function D.Nav.Find(key)

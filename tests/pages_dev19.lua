@@ -74,7 +74,7 @@ K.PvP.Rankings=original
 
 for _,case in ipairs({{900,560},{1180,760},{1600,960}}) do
  W.Show('dashboard');W.Frame():SetSize(case[1],case[2]);W.FitWindow();w:Advance(0.5)
- for _,p in ipairs({'dashboard','records','leaderboards','services','pvp','cta','bounties'}) do W.Show(p);w:Advance(0.5) end
+ for _,p in ipairs({'dashboard','records','leaderboards','pvp','cta','bounties'}) do W.Show(p);w:Advance(0.5) end
  H.Check(('Dev.19 pages run at %dx%d'):format(case[1],case[2]),#c.errors==0,table.concat(c.errors,'|'))
 end
 os.exit(H.Summary('pages_dev19') and 0 or 1)
