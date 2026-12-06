@@ -2,7 +2,7 @@
   "schema": "kwc3-artwork-validation-r1-v1",
   "delivery_id": "kwc3-original-masters-r1",
   "branch": "kwc3/visual-dev5",
-  "base_head": "d45e9ef7951cc70ec347b10ce3269ea38d1f7be9",
+  "base_head": "fd6b2670811d1cbf9a15d4cf5a606ee9abf8d249",
   "archive_sha256": "123c29d38d332140d59237e8a2d5f149ff429688e5314531cb8613f73f728e5a",
   "archive_integrity": "passed",
   "source_hashes": "all 13 present PNG byte counts and SHA-256 values match manifest.json",
@@ -12,7 +12,17 @@
     "rights_status": "Owner must confirm redistribution authorization and review third-party similarity before public release. No legal exclusivity or cleared trademark claim."
   },
   "registry_addition": {
-    "D.Art.portraitRing.Shared": "portrait_ring"
+    "D.Art.portraitRing.Shared": "portrait_ring",
+    "D.Art.titleBar.Horde": "title_bar",
+    "D.Art.titleBar.Alliance": "title_bar",
+    "D.Art.railCloth.Horde": "rail_cloth",
+    "D.Art.railCloth.Alliance": "rail_cloth",
+    "D.Art.navActive.Horde": "nav_active",
+    "D.Art.navActive.Alliance": "nav_active",
+    "D.Art.buttonPrimary.Shared": "button_primary",
+    "D.Art.buttonSecondary": "unregistered; original master missing; old secondary fallback retained",
+    "D.Art.frameEdge/D.Art.frameCorner": "unregistered; pair failed alignment validation",
+    "D.Art.rowLegendary/rowEpic/rowBronze": "unregistered as a set pending silver contrast correction"
   },
   "secondary_button_fallback": "preserved; no D.Art.buttonSecondary registration",
   "visual_approval": "not granted by this technical conversion",
@@ -109,8 +119,8 @@
         64
       ],
       "target_mode": "RGB",
-      "status": "converted_unregistered",
-      "decision": "Correct RGB/target conversion; current WindowFrame title surface stretches the full image and has no 9-slice cap handling.",
+      "status": "accepted_registered",
+      "decision": "Registered using the new W.SliceArt 32px caps; faction path is active only when Horde is detected.",
       "crop_box_xyxy": [
         0,
         220,
@@ -124,7 +134,8 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "be2c9ef621385f84e2cb3bfe5eb2520b568f63ea321b6d76a4d5ebc6edfcafaa"
     },
     {
       "id": "alliance_title_bar",
@@ -143,8 +154,8 @@
         64
       ],
       "target_mode": "RGB",
-      "status": "converted_unregistered",
-      "decision": "Correct RGB/target conversion; current WindowFrame title surface stretches the full image and has no 9-slice cap handling.",
+      "status": "accepted_registered",
+      "decision": "Registered using the new W.SliceArt 32px caps; faction path is active only when Alliance is detected.",
       "crop_box_xyxy": [
         0,
         220,
@@ -158,7 +169,8 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "6456287576923390a2fa2743705be46509701d5076724f34f11a650447dc44eb"
     },
     {
       "id": "horde_rail_cloth",
@@ -177,8 +189,8 @@
         256
       ],
       "target_mode": "RGB",
-      "status": "converted_unregistered",
-      "decision": "RGB target conversion and vertical seam pass; current shell draws the full texture without vertical tiling, contrary to the repeat-Y source contract.",
+      "status": "accepted_registered",
+      "decision": "Registered; the updated shell uses vertical tiling. Converted repeat seam mean/max is 2.44/17 RGB levels.",
       "crop_box_xyxy": [
         0,
         0,
@@ -192,7 +204,8 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "6faa289c34ff05575aaf53f2e07124ec752f664f87167ed79f10cd45c1e1862e"
     },
     {
       "id": "alliance_rail_cloth",
@@ -211,8 +224,8 @@
         256
       ],
       "target_mode": "RGB",
-      "status": "converted_unregistered",
-      "decision": "RGB target conversion and vertical seam pass; current shell draws the full texture without vertical tiling, contrary to the repeat-Y source contract.",
+      "status": "accepted_registered",
+      "decision": "Registered; the updated shell uses vertical tiling. Converted repeat seam mean/max is 1.34/6 RGB levels.",
       "crop_box_xyxy": [
         0,
         0,
@@ -226,7 +239,8 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "1ddbe89373f96afe3d1d3ea243d1b59d671d318a4cea3b322e97bc70dfbf1d86"
     },
     {
       "id": "horde_nav_active",
@@ -245,8 +259,8 @@
         64
       ],
       "target_mode": "RGBA",
-      "status": "converted_unregistered",
-      "decision": "RGBA target conversion; NavList stretches the full plate and has no 9-slice fixed endcaps.",
+      "status": "accepted_registered",
+      "decision": "Registered using W.SliceArt 20px caps for the active nav plate.",
       "crop_box_xyxy": [
         0,
         90,
@@ -263,7 +277,8 @@
       "candidate_alpha_extrema": [
         0,
         255
-      ]
+      ],
+      "committed_tga_sha256": "fc5f841f1cbd0bec49a464b3f9ecd16a8ed4290b536f349703c060b770d192a2"
     },
     {
       "id": "alliance_nav_active",
@@ -282,8 +297,8 @@
         64
       ],
       "target_mode": "RGBA",
-      "status": "converted_unregistered",
-      "decision": "RGBA target conversion; NavList stretches the full plate and has no 9-slice fixed endcaps.",
+      "status": "accepted_registered",
+      "decision": "Registered using W.SliceArt 20px caps for the active nav plate.",
       "crop_box_xyxy": [
         0,
         90,
@@ -300,7 +315,8 @@
       "candidate_alpha_extrema": [
         0,
         255
-      ]
+      ],
+      "committed_tga_sha256": "1bf4b6babf0b264d001b40154d21dbed3175d88e2198c62f22ee6ca67aecb573"
     },
     {
       "id": "shared_podium_gold",
@@ -320,7 +336,7 @@
       ],
       "target_mode": "RGB",
       "status": "converted_unregistered",
-      "decision": "RGB target conversion and X seam pass; held because the complete podium set is not accepted and current row renderer does not tile horizontally.",
+      "decision": "Source and X seam pass; held together until the complete podium set is readable. Current rowEpic tint yields only 3.41:1 white-text contrast for silver; gold/bronze are not applied alone.",
       "crop_box_xyxy": [
         0,
         0,
@@ -354,7 +370,7 @@
       ],
       "target_mode": "RGB",
       "status": "rejected",
-      "decision": "Converted output center luminance is 169.94; white text contrast is approximately 1.50:1, too low for the leaderboard. No existing row tint corrects it.",
+      "decision": "Rejected for current registration: with the latest rowEpic vertex tint (0.42,0.44,0.5), converted source average center luminance is 74.84 and white-text contrast is approximately 3.41:1. A darker runtime tone or darker original is needed before podium set acceptance.",
       "crop_box_xyxy": [
         190,
         256,
@@ -388,7 +404,7 @@
       ],
       "target_mode": "RGB",
       "status": "converted_unregistered",
-      "decision": "RGB target conversion and X seam pass; held because the complete podium set is not accepted and current row renderer does not tile horizontally.",
+      "decision": "Source and X seam pass; held together until the complete podium set is readable. Current rowEpic tint yields only 3.41:1 white-text contrast for silver; gold/bronze are not applied alone.",
       "crop_box_xyxy": [
         0,
         220,
@@ -459,8 +475,8 @@
         64
       ],
       "target_mode": "RGBA",
-      "status": "converted_unregistered",
-      "decision": "RGBA target conversion; W.Button stretches the full image and does not implement the declared 9-slice caps.",
+      "status": "accepted_registered",
+      "decision": "Registered using W.SliceArt 16px caps. No secondary button mapping was added.",
       "crop_box_xyxy": [
         0,
         90,
@@ -477,7 +493,8 @@
       "candidate_alpha_extrema": [
         0,
         255
-      ]
+      ],
+      "committed_tga_sha256": "f00e529795fbe236083fc75624d2af9aafb57d59931162a149e824672d72d4cf"
     },
     {
       "id": "shared_button_secondary",
