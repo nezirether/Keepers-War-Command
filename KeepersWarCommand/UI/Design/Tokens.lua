@@ -88,6 +88,7 @@ local LIBRARY={rowLegendary='rank_gold',rowEpic='rank_silver',rowBronze='rank_br
 D.WR3Root='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoom3\\'
 D.Art={frameEdge={},frameCorner={},titleBar={},railCloth={},navActive={},rowLegendary={},rowEpic={},rowBronze={},
  portraitRing={},buttonPrimary={},buttonSecondary={}}
+D.Art.frameEdge.Shared='frame_edge';D.Art.frameCorner.Shared='frame_corner'
 D.Art.portraitRing.Shared='portrait_ring'
 D.Art.titleBar.Horde='title_bar';D.Art.titleBar.Alliance='title_bar'
 D.Art.railCloth.Horde='rail_cloth';D.Art.railCloth.Alliance='rail_cloth'
