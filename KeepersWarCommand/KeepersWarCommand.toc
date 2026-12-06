@@ -86,5 +86,9 @@ UI/V3/ListPage.lua
 UI/V3/Records.lua
 UI/V3/Rivalries.lua
 UI/V3/Hook.lua
+UI/Dispatch/Theme.lua
+UI/Dispatch/Data.lua
+UI/Dispatch/Board.lua
+UI/Dispatch/Hook.lua
 UI/Minimap.lua
 UI/TacticalMap.lua
