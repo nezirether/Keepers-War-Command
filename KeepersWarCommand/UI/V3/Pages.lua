@@ -60,10 +60,7 @@ function LB.Build(self,host)
  self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.searchHint:SetShown(self.query=='');self.offset=0;Sh.Update() end)
  self.mine=button(host,'My rank',78,nil,function() self:JumpToMe() end);self.mine:SetPoint('TOPLEFT',host,'TOPLEFT',576,0)
  self.refresh=button(host,'Refresh',120,'primary',function()
-  if previewing() then return end -- fixtures: no live reads or network requests
-  if K.PvP and K.PvP.RefreshMyStats then K.PvP.RefreshMyStats() end
-  if K.PvP and K.PvP.RequestGuildHonor then K.PvP.RequestGuildHonor(true) end
-  Sh.Refresh(true)
+  LB.Refresh()
  end);self.refresh:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,0)
  -- Column header strip, aligned to the row columns.
  local rowW=host:GetWidth()>0 and host:GetWidth()-264 or 534
@@ -100,6 +97,22 @@ end
 function LB.JumpToMe(self)
  local pos,_,entry=Data.MyPosition(self.board)
  if pos then self.offset=math.floor((pos-1)/self.perPage)*self.perPage;self.selected=entry;Sh.Update() end
+end
+
+-- One safe refresh path: RefreshMyStats already requests peer snapshots, so
+-- avoid sending a duplicate request. Redraw even if a client API fails.
+function LB.Refresh()
+ if previewing() then return false end
+ local p=K.PvP
+ if p and type(p.RefreshMyStats)=='function' then
+  local ok,err=pcall(p.RefreshMyStats)
+  if not ok then K.Say('Leaderboard refresh failed: '..tostring(err):sub(1,140)) end
+ elseif p and type(p.RequestGuildHonor)=='function' then
+  local ok,err=pcall(p.RequestGuildHonor,true)
+  if not ok then K.Say('Leaderboard refresh failed: '..tostring(err):sub(1,140)) end
+ end
+ Sh.Refresh(true)
+ return true
 end
 
 function LB.Update(self)
