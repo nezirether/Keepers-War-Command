@@ -24,6 +24,8 @@ function S.Implements(key) return S.pages[key]~=nil end
 -- Optional KWCDB.settings.ui3Skin = 'neutral'|'trogdor' overrides the automatic choice.
 function S.Brand()
  local pref=KWCDB and KWCDB.settings and KWCDB.settings.ui3Skin
+ -- The dev preview shows the faction library on the neutral skin unless asked for the guild skin.
+ if V.Preview and V.Preview.active and V.Preview.state.skin=='neutral' then pref='neutral' end
  return D.Brand.Apply(pref)
 end
 
@@ -81,6 +83,8 @@ local TITLES={dashboard={'War Room','Your guild at a glance.'},leaderboards={'Le
 
 function S.Show(key,arg)
  key=D.Nav.Find(key) and key or 'dashboard'
+ -- The dev preview is isolated: it only ever shows the Leaderboards page.
+ if V.Preview and V.Preview.active and key~='leaderboards' then return false end
  if not S.Implements(key) then
   -- Not rebuilt yet: use the 2.0 page and keep 3.0 out of the way.
   if frame then frame:Hide() end
@@ -104,7 +108,7 @@ function S.Show(key,arg)
  frame:Show()
  if page.OnShow then K.Kit.Safe(page.OnShow,page,arg) end
  S.Update()
- if KWCDB and KWCDB.settings then KWCDB.settings.ui3LastPage=key end
+ if KWCDB and KWCDB.settings and not (V.Preview and V.Preview.active) then KWCDB.settings.ui3LastPage=key end
  return true
 end
 

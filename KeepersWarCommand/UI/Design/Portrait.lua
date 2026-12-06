@@ -17,6 +17,15 @@ P.raceAtlas=true
 -- shows the male face and reports state.sexKnown=false; set nil to show the
 -- letter fallback instead.
 P.unknownSexFace='male'
+-- Race-face source: 'auto' (client atlas when present), 'atlas', 'temp' (client
+-- TemporaryPortrait files), 'sheet' (legacy races sheet). /kt visual cycles it.
+P.source='auto'
+P.sources={'auto','atlas','temp','sheet'}
+local tempRace={NightElf='NightElf',Undead='Scourge'}
+function P.TempPath(raceKey,sexKey)
+ if not (raceKey and sexKey) then return nil end
+ return 'Interface\\CharacterFrame\\TemporaryPortrait-'..(sexKey=='female' and 'Female' or 'Male')..'-'..(tempRace[raceKey] or raceKey)
+end
 local atlasRace={NightElf='nightelf'}
 
 -- key -> {label, abbr, faction, coords (male atlas cell)}
@@ -96,8 +105,11 @@ function P.Resolve(race,class,sex)
  out.classCoords=P.classArt and ck and (tc and {tc[1],tc[2],tc[3],tc[4]} or c.coords) or nil
  local sk=P.SexKey(sex)
  out.sexKnown=sk~=nil
- out.raceAtlas=rk and P.RaceAtlas(rk,sk or P.SexKey(P.unknownSexFace)) or nil
- out.raceCoords=(not out.raceAtlas) and P.raceArt and r and r.coords or nil
+ local face=sk or P.SexKey(P.unknownSexFace)
+ local src=P.source
+ if src=='auto' or src=='atlas' then out.raceAtlas=rk and P.RaceAtlas(rk,face) or nil end
+ if src=='temp' then out.raceTemp=P.TempPath(rk,face) end
+ out.raceCoords=(not out.raceAtlas and not out.raceTemp and (P.raceArt or src=='sheet') and r) and r.coords or nil
  return out
 end
 

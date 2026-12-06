@@ -39,7 +39,8 @@ Pg.pager=pager
 ------------------------------------------------------------- Leaderboards
 local LB={key='leaderboards',board='world',query='',offset=0,selected=nil,perPage=8}
 local BOARDS={{'world','World PvP'},{'weekly','This week'},{'battleground','Battlegrounds'},{'lifetime','Lifetime HKs'}}
-local function weeklyAvailable() return K.PvP and type(K.PvP.WeeklyRankings)=='function' end
+local function previewing() return V.Preview and V.Preview.active end
+local function weeklyAvailable() return previewing() or (K.PvP and type(K.PvP.WeeklyRankings)=='function') end
 Pg.Leaderboards=LB
 
 function LB.Build(self,host)
@@ -52,6 +53,7 @@ function LB.Build(self,host)
  self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.offset=0;Sh.Update() end)
  self.mine=button(host,'Show my rank',120,nil,function() self:JumpToMe() end);self.mine:SetPoint('TOPRIGHT',host,'TOPRIGHT',-170,0)
  self.refresh=button(host,'Refresh my stats',150,'primary',function()
+  if previewing() then return end -- fixtures: no live reads or network requests
   if K.PvP and K.PvP.RefreshMyStats then K.PvP.RefreshMyStats() end
   if K.PvP and K.PvP.RequestGuildHonor then K.PvP.RequestGuildHonor(true) end
   Sh.Refresh(true)
@@ -65,7 +67,7 @@ function LB.Build(self,host)
   self.rows[i]=r
  end
  self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('TOPRIGHT',host,'TOPRIGHT',-300,-44-self.perPage*(D.size.rowHeight+2)-4)
- self.detail=W.PlayerDetail(host,280,{onPostBounty=function(entry) Sh.Show('bounties',{compose=entry.name}) end})
+ self.detail=W.PlayerDetail(host,280,{onPostBounty=function(entry) if previewing() then return end;Sh.Show('bounties',{compose=entry.name}) end})
  self.detail:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.detail:SetHeight(360)
  self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
  self.note=W.text(host,D.type.kicker,'faint','narrow');self.note:SetPoint('TOPLEFT',self.pager,'TOPLEFT',-(host:GetWidth()>0 and host:GetWidth()-420 or 560),0);self.note:SetWidth(host:GetWidth()>0 and host:GetWidth()-440 or 540);self.note:SetJustifyH('LEFT')
@@ -88,7 +90,7 @@ function LB.Update(self)
  if self.board=='weekly' and not weeklyAvailable() then self.board='world' end
  self.list=Data.Leaders(self.board,self.query)
  for _,t in ipairs(self.tabs) do t.bg:SetAlpha(t.id==self.board and 1 or 0.55);t:SetShown(t.id~='weekly' or weeklyAvailable() and true or false) end
- local info=self.board=='weekly' and K.PvP.WeeklyInfo and K.PvP.WeeklyInfo()
+ local info=self.board=='weekly' and K.PvP and K.PvP.WeeklyInfo and not previewing() and K.PvP.WeeklyInfo()
  self.note:SetText(info and ('WEEK '..tostring(info.week)..' - WORLD PVP HKS ONLY, RESETS '..tostring(info.boundary or 'UTC MONDAY')..'. COUNTS ONLY WHAT KWC OBSERVED; NOT BACKFILLED, MAY BE PARTIAL.') or '')
  local total=#self.list
  local ranked=0;for _,e in ipairs(self.list) do if e.value then ranked=ranked+1 end end
