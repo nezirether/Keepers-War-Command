@@ -34,3 +34,13 @@ Every widget exposes a `state` table so tests and layout code can read what it d
 
 ## Tests
 `bash tests/run_design.sh` (Lua 5.1 + LuaJIT): `design_core` 36, `design_widgets` 43, `design_assets` 6 checks; fixtures in `tests/fixtures/design_fixtures.lua`. Not yet in `run_all.sh` to avoid touching E0's file.
+
+## Design reference: operational vs configuration surfaces (dev.5)
+
+Owner-supplied direction, inspired by the general feel of native Warcraft addon settings; no third-party artwork or code is used, and KWC keeps its own military War Room identity.
+
+- Operational pages (Leaderboards, Bounties, CTA, Records) and configuration pages (Settings, Alerts) are distinct but share one window frame, typography and component set.
+- Settings: compact categorized navigation, clear section headings with one-line descriptions, native-style checkboxes, dropdowns and search, and no decorative border around individual controls.
+- Alerts: organized by event, display behavior and sound; a simplified quick setup that only reads and writes existing preferences.
+- Portraits are integrated circular character portraits; every list has a meaningful empty state.
+- Sequencing: the leaderboard is the flagship and is accepted first. Settings and Alerts adopt these principles afterwards. No feature, permission, privacy or SavedVariables change is part of this direction.
