@@ -178,13 +178,29 @@ function BB.Build(self,host)
  self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('BOTTOMLEFT',host,'BOTTOMLEFT',0,0)
  self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
  -- detail / actions
+ -- Dossier for the selected bounty: identity header, labelled facts, then one primary action and quieter secondary ones.
  local d=W.Panel(host,280,490);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
- d.poster=W.BountyPoster(d);d.poster:SetPoint('TOP',d,'TOP',0,-10)
- d.info=W.text(d,D.type.small,'muted','body');d.info:SetPoint('TOP',d.poster,'BOTTOM',0,-8);d.info:SetWidth(250)
- local acts={{'claim','Claim kill'},{'complete','Mark completed'},{'withdraw','Withdraw'},{'reopen','Reopen'},{'sight','Report sighting here'},{'pot','Pot & payments'}}
- d.btn={}
+ d.portrait=W.Portrait(d,'l');d.portrait:SetPoint('TOPLEFT',d,'TOPLEFT',14,-14)
+ d.name=W.text(d,D.type.section,'gold','display');d.name:SetPoint('TOPLEFT',d.portrait,'TOPRIGHT',12,-2);d.name:SetWidth(190);d.name:SetJustifyH('LEFT');d.name:SetWordWrap(false)
+ d.who=W.text(d,D.type.small,'muted','body');d.who:SetPoint('TOPLEFT',d.name,'BOTTOMLEFT',0,-3);d.who:SetWidth(190);d.who:SetJustifyH('LEFT');d.who:SetWordWrap(false)
+ d.rule=W.fill(d,'goldDim','ARTWORK');d.rule:SetPoint('TOPLEFT',d,'TOPLEFT',14,-84);d.rule:SetPoint('TOPRIGHT',d,'TOPRIGHT',-14,-84);d.rule:SetHeight(1)
+ local function field(label,x,y,w,size,role)
+  local l=W.text(d,D.type.kicker,'faint','narrow');l:SetPoint('TOPLEFT',d,'TOPLEFT',x,y);l:SetText(label)
+  local v=W.text(d,size or D.type.body,role or 'text','body');v:SetPoint('TOPLEFT',l,'BOTTOMLEFT',0,-2);v:SetWidth(w);v:SetJustifyH('LEFT');v:SetWordWrap(false)
+  return v,l
+ end
+ d.reward=field('REWARD',14,-96,120,D.type.number,'gold')
+ d.status=field('STATUS',148,-96,118,D.type.body,'text')
+ d.seen=field('LAST SEEN',14,-140,252,D.type.body,'text')
+ d.by=field('POSTED BY',14,-182,130,D.type.body,'text')
+ d.sightings=field('SIGHTINGS',148,-182,118,D.type.body,'text')
+ d.reason,d.reasonLabel=field('REASON',14,-224,252,D.type.small,'muted');d.reason:SetWordWrap(true);d.reason:SetHeight(32)
+ d.rule2=W.fill(d,'goldDim','ARTWORK');d.rule2:SetPoint('TOPLEFT',d,'TOPLEFT',14,-272);d.rule2:SetPoint('TOPRIGHT',d,'TOPRIGHT',-14,-272);d.rule2:SetHeight(1)
+ -- claim is the primary action; the rest are secondary, withdraw is the only danger action.
+ local acts={{'claim','Claim kill','primary',34},{'sight','Report sighting here','secondary',28},{'pot','Pot & payments','secondary',28},{'complete','Mark completed','secondary',28},{'withdraw','Withdraw','danger',28},{'reopen','Reopen','secondary',28}}
+ d.btn={};d.acts=acts
  for i,a in ipairs(acts) do
-  local b=button(d,a[2],250,nil,function() self:Act(a[1]) end);b:SetPoint('TOP',d,'TOP',0,-284-(i-1)*32);d.btn[a[1]]=b
+  local b=button(d,a[2],252,a[3],function() self:Act(a[1]) end,a[4]);b:SetPoint('TOP',d,'TOP',0,-284);d.btn[a[1]]=b
  end
  d:Hide()
  -- composer
@@ -270,15 +286,18 @@ function BB.Update(self)
  local found=false
  if self.selected then for _,b in ipairs(self.list) do if b.id==self.selected.id then self.selected=b;found=true end end end
  if not found then self.selected=self.list[self.offset+1] end
+ -- Posters widen to absorb leftover row width (no dead strip at the right), without changing the column count.
+ local pw=D.size.posterW
+ if grid.columns>0 then pw=math.max(D.size.posterW,math.min(176,math.floor((avail-(grid.columns-1)*12)/grid.columns))) end
  for i=1,per do
   local b=self.list[self.offset+i];if not b then break end
   if self.view=='posters' then
-   local g=D.Layout.Grid(avail,D.size.posterW,D.size.posterH,12,i).slots[i]
+   local g=D.Layout.Grid(avail,pw,D.size.posterH,12,i).slots[i]
    local p=self.posters[i]
    if not p then p=W.BountyPoster(self.host);p:EnableMouse(true);self.posters[i]=p end
    p:ClearAllPoints();p:SetPoint('TOPLEFT',self.host,'TOPLEFT',g.x,-44-g.y)
-   p.bounty=b;p:SetScript('OnMouseUp',function() self.selected=p.bounty;Sh.Update() end)
-   p:Set(b);p:Show()
+   p:SetWidth(pw);p.bounty=b;p:SetScript('OnMouseUp',function() self.selected=p.bounty;Sh.Update() end)
+   p:Set(b,self.selected and self.selected.id==b.id);p:Show()
   else
    local r=self.items[i]
    if not r then r=W.BountyListRow(self.host,avail);r:EnableMouse(true);self.items[i]=r end
@@ -293,16 +312,28 @@ function BB.Update(self)
  local d=self.drawer
  if self.selected then
   local b=self.selected
-  d:Show();d.poster:Set(b)
-  local bits={}
-  if b.reason and b.reason~='' then bits[#bits+1]='Why: '..b.reason end
-  if b.author then bits[#bits+1]='Posted by '..tostring(b.author) end
-  bits[#bits+1]=(b.sightings or 0)..' sighting(s)'
-  d.info:SetText(table.concat(bits,'\n'))
+  d:Show();d.portrait:Set(b.race,b.class,b.sex)
+  d.name:SetText(b.target or 'Unknown')
+  local who=D.Portrait.Describe(b.race,b.class);if who=='Unknown' then who='Identity unknown' end
+  local lv=tonumber(b.level);d.who:SetText(who..(lv and (' · '..lv) or ''))
+  local rw=tostring(b.reward or '');if rw=='' then rw='—' end
+  d.reward:SetText(rw)
+  d.status:SetText((b.status and b.status~='') and (b.status:sub(1,1):upper()..b.status:sub(2)) or '—')
+  local seen=b.zone or '';if b.seenAge then seen=(seen~='' and (seen..' · ') or '')..D.Age(b.seenAge) end
+  d.seen:SetText(seen~='' and seen or 'Not seen yet')
+  d.by:SetText(b.author and tostring(b.author) or '—')
+  d.sightings:SetText(tostring(b.sightings or 0))
+  d.reason:SetText((b.reason and b.reason~='') and b.reason or 'No reason given.')
   local active=b.status=='active'
   local manage=canManage(b)
   d.btn.claim:SetShown(active);d.btn.sight:SetShown(active);d.btn.pot:SetShown(V.Ledger and V.Ledger.Available() or false)
   d.btn.complete:SetShown(active and manage);d.btn.withdraw:SetShown(active and manage);d.btn.reopen:SetShown((not active) and manage)
+  -- Stack only the visible actions so there are no gaps; the primary action keeps its larger size.
+  local ay=-284
+  for _,a in ipairs(d.acts) do
+   local bt=d.btn[a[1]]
+   if bt:IsShown() then bt:ClearAllPoints();bt:SetPoint('TOP',d,'TOP',0,ay);ay=ay-(a[4]+(a[1]=='claim' and 10 or 6)) end
+  end
  else d:Hide() end
  if V.Ledger then V.Ledger.Refresh(self) end
  self.state={filter=self.filter,view=self.view,total=total,perPage=per,selected=self.selected and self.selected.id}

@@ -57,6 +57,12 @@ local function build()
  header:SetPoint('TOPLEFT',frame,'TOPLEFT',4,-38)
  nav=D.Widgets.NavList(frame,function(key) S.Show(key) end,D.size.navWidth)
  nav:SetPoint('TOPLEFT',frame,'TOPLEFT',10,-112)
+ -- Recessed content well: a darker inset with its own rim so pages read as set into the frame.
+ frame.well=D.Widgets.Panel(frame,10,10)
+ frame.well:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+28,-36);frame.well:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT',-10,10)
+ -- Rail edge: a gold rule with a dark channel, separating the command rail from the work area.
+ frame.railRule=D.Widgets.fill(frame,'goldDim','OVERLAY');frame.railRule:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+20,-36);frame.railRule:SetPoint('BOTTOMLEFT',frame,'BOTTOMLEFT',D.size.navWidth+20,10);frame.railRule:SetWidth(2)
+ frame.railShade=D.Widgets.fill(frame,'base','OVERLAY');frame.railShade:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+22,-36);frame.railShade:SetPoint('BOTTOMLEFT',frame,'BOTTOMLEFT',D.size.navWidth+22,10);frame.railShade:SetWidth(3)
  content=CreateFrame('Frame',nil,frame)
  content:SetPoint('TOPLEFT',frame,'TOPLEFT',D.size.navWidth+36,-46)
  content:SetPoint('BOTTOMRIGHT',frame,'BOTTOMRIGHT',-16,16)

@@ -33,7 +33,7 @@ c.env.C_Texture={GetAtlasInfo=function(n) if n=='raceicon128-orc-female' then re
 p:Set('Orc','WARRIOR','female')
 H.Check('portrait uses client race atlas, hides letters',p.state.raceAtlas=='raceicon128-orc-female' and p.state.sexKnown==true and p.race.atlas=='raceicon128-orc-female' and p.abbr.shown==false)
 p:Set('Troll','MAGE','female')
-H.Check('missing atlas falls back to the client TemporaryPortrait, unknown race to letters',p.state.raceAtlas==nil and p.state.raceTemp~=nil and p.state.raceArt==true and (function() p:Set(nil,'MAGE');return p.state.raceTemp==nil and p.state.raceArt==false and p.abbr.shown~=false end)())
+H.Check('missing atlas falls back to the client TemporaryPortrait, unknown race to a question-mark seal',p.state.raceAtlas==nil and p.state.raceTemp~=nil and p.state.raceArt==true and (function() p:Set(nil,'MAGE');return p.state.raceTemp==nil and p.state.raceArt==false and p.unk.shown~=false and p.abbr.shown==false end)())
 c.env.C_Texture=nil
 local sizes={}
 for _,k in ipairs({'s','m','l'}) do sizes[k]=W.Portrait(root,k):GetWidth() end

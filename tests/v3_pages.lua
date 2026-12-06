@@ -54,6 +54,14 @@ V.Shell.Show('bounties');local BB=V.Pages.Bounties;V.Shell.Update()
 H.Check('poster board shows the active bounty',BB.state.total==1 and BB.posters[1].state.target=='Arthasx' and BB.posters[1].state.tier=='legendary')
 BB.view='list';V.Shell.Update()
 H.Check('list mode shows a bounty row',BB.items[1] and BB.items[1].state.target=='Arthasx' and BB.items[1].state.stamp=='ACTIVE')
+-- dossier: facts are labelled once (no embedded poster), one primary action, visible actions stacked without gaps
+do
+ local d=BB.drawer
+ local ys={}
+ for _,a in ipairs(d.acts) do local bt=d.btn[a[1]];if bt:IsShown() then local _,_,_,_,y=bt:GetPoint(#bt.points);ys[#ys+1]=y end end
+ local ordered=true;for i=2,#ys do if ys[i]>=ys[i-1] then ordered=false end end
+ H.Check('drawer is a dossier with no duplicated poster and stacked actions',d.poster==nil and d.reward.text~=nil and d.status.text~=nil and d.btn.claim.variant=='primary' and ordered)
+end
 BB.selected=nil;V.Shell.Update()
 BB:Act('complete')
 V.Shell.Update()

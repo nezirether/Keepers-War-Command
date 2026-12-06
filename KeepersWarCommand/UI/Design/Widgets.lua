@@ -119,21 +119,28 @@ function W.NavList(parent,onSelect,width)
    if row.header then
     hi=hi+1
     local h=self.headers[hi] or text(self,D.type.kicker,'faint','narrow');self.headers[hi]=h
-    h:ClearAllPoints();h:SetPoint('TOPLEFT',self,'TOPLEFT',8,-y-6);h:SetText(row.label);h:Show()
-    y=y+26
+    h:ClearAllPoints();h:SetPoint('TOPLEFT',self,'TOPLEFT',8,-y-8);h:SetText(row.label);h:Show()
+    local rl=h.rule or fill(self,'goldDim','ARTWORK');h.rule=rl
+    rl:ClearAllPoints();rl:SetPoint('TOPLEFT',self,'TOPLEFT',6,-y-24);rl:SetPoint('TOPRIGHT',self,'TOPRIGHT',-6,-y-24);rl:SetHeight(1);rl:SetAlpha(0.7);rl:Show()
+    y=y+30
    else
     bi=bi+1
     local b=self.buttons[bi]
     if not b then
      b=CreateFrame('Button',nil,self);b:SetSize(self:GetWidth(),34)
+     -- Structured rail: every entry is a dark slab with a rim and an icon socket; the active entry lights up.
+     b.slab=fill(b,'row','BACKGROUND');b.slab:SetPoint('TOPLEFT',b,'TOPLEFT',2,-1);b.slab:SetPoint('BOTTOMRIGHT',b,'BOTTOMRIGHT',-2,1);b.slab:SetAlpha(0.75)
+     b.slabEdge=fill(b,'rowEdge','BACKGROUND');b.slabEdge:SetPoint('BOTTOMLEFT',b,'BOTTOMLEFT',2,0);b.slabEdge:SetPoint('BOTTOMRIGHT',b,'BOTTOMRIGHT',-2,0);b.slabEdge:SetHeight(1)
+     b.sockRim=fill(b,'goldDim','BORDER');b.sockRim:SetSize(26,26);b.sockRim:SetPoint('LEFT',b,'LEFT',9,0)
+     b.sock=fill(b,'base','BORDER');b.sock:SetSize(24,24);b.sock:SetPoint('CENTER',b.sockRim,'CENTER',0,0)
      b.bg=skinned(b,'navActive','selected','BACKGROUND');b.slice=W.SliceArt(b,'navActive',{ends=20,srcW=256,srcH=64},'ARTWORK',nil);b.label=text(b,D.type.body,'text','body');b.badge=text(b,D.type.small,'gold','body')
      b.glow=fill(b,'gold','BORDER');b.glow:SetAllPoints(b);b.glow:SetAlpha(0.16);b.glow:Hide()
      b.lineT=fill(b,'gold','ARTWORK');b.lineT:SetPoint('TOPLEFT');b.lineT:SetPoint('TOPRIGHT');b.lineT:SetHeight(1);b.lineT:SetAlpha(0.6);b.lineT:Hide()
      b.lineB=fill(b,'goldDim','ARTWORK');b.lineB:SetPoint('BOTTOMLEFT');b.lineB:SetPoint('BOTTOMRIGHT');b.lineB:SetHeight(1);b.lineB:Hide()
      b.bar=fill(b,'gold','ARTWORK');b.bar:SetPoint('TOPLEFT');b.bar:SetPoint('BOTTOMLEFT');b.bar:SetWidth(4);b.bar:Hide()
      b.hover=fill(b,'selected','BORDER');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.35);b.hover:Hide()
-     b.icon=b:CreateTexture(nil,'ARTWORK');b.icon:SetSize(20,20);b.icon:SetPoint('LEFT',b,'LEFT',12,0);b.icon:SetTexCoord(0.08,0.92,0.08,0.92)
-     b.label:SetPoint('LEFT',b.icon,'RIGHT',9,0);b.badge:SetPoint('RIGHT',b,'RIGHT',-10,0)
+     b.icon=b:CreateTexture(nil,'ARTWORK');b.icon:SetSize(20,20);b.icon:SetPoint('CENTER',b.sockRim,'CENTER',0,0);b.icon:SetTexCoord(0.08,0.92,0.08,0.92)
+     b.label:SetPoint('LEFT',b.sockRim,'RIGHT',9,0);b.badge:SetPoint('RIGHT',b,'RIGHT',-10,0)
      b:SetScript('OnEnter',function(x) if not x.kwcActive then x.hover:Show() end end)
      b:SetScript('OnLeave',function(x) x.hover:Hide() end)
      b:SetScript('OnClick',function() if onSelect then onSelect(b.key) end end)
@@ -146,15 +153,16 @@ function W.NavList(parent,onSelect,width)
      if row.active then b.slice.l:Show();b.slice.m:Show();b.slice.r:Show() else b.slice.l:Hide();b.slice.m:Hide();b.slice.r:Hide() end
      b.bg:Hide()
     end
+    if row.active then b.slab:Hide();b.slabEdge:Hide() else b.slab:Show();b.slabEdge:Show() end
     if row.active then if not (b.slice and b.slice.active) then b.bg:Show() end;b.bar:Show();b.glow:Show();b.lineT:Show();b.lineB:Show();b.hover:Hide() else b.bg:Hide();b.bar:Hide();b.glow:Hide();b.lineT:Hide();b.lineB:Hide() end
     local ic=D.Nav.Icons[row.key];if ic then b.icon:SetTexture(ic);b.icon:Show() else b.icon:Hide() end
     local lc=color(row.active and 'gold' or 'text');if b.label.SetTextColor then b.label:SetTextColor(lc[1],lc[2],lc[3],1) end
     b.kwcActive=row.active
-    y=y+36
+    y=y+38
    end
   end
   for i=bi+1,#self.buttons do self.buttons[i]:Hide() end
-  for i=hi+1,#self.headers do self.headers[i]:Hide() end
+  for i=hi+1,#self.headers do self.headers[i]:Hide();if self.headers[i].rule then self.headers[i].rule:Hide() end end
   self.state={active=active,count=bi,height=y}
   self:SetHeight(y)
  end
@@ -177,6 +185,12 @@ function W.Button(parent,label,width,variant,onClick,height)
  b.hover=fill(b,'gold','HIGHLIGHT');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.14);b.hover:Hide()
  b.press=fill(b,'base','OVERLAY');b.press:SetAllPoints(b);b.press:SetAlpha(0.35);b.press:Hide()
  b.label=text(b,D.type.body,'text','body');b.label:SetPoint('CENTER');b.label:SetText(label or '')
+ -- Hierarchy: primary is the lit action (gold label and rim); secondary stays quiet; ghost recedes.
+ if variant=='primary' then
+  b.rimT=fill(b,'gold','ARTWORK');b.rimT:SetPoint('TOPLEFT');b.rimT:SetPoint('TOPRIGHT');b.rimT:SetHeight(1);b.rimT:SetAlpha(0.85)
+  b.rimB=fill(b,'goldDim','ARTWORK');b.rimB:SetPoint('BOTTOMLEFT');b.rimB:SetPoint('BOTTOMRIGHT');b.rimB:SetHeight(1)
+  b.label.kwcRole='gold';local gc=color('gold');if b.label.SetTextColor then b.label:SetTextColor(gc[1],gc[2],gc[3],1) end
+ elseif variant=='ghost' then b.label.kwcRole='muted';local mc=color('muted');if b.label.SetTextColor then b.label:SetTextColor(mc[1],mc[2],mc[3],1) end end
  b:SetScript('OnEnter',function(x) if x.enabled then x.hover:Show() end end)
  b:SetScript('OnLeave',function(x) x.hover:Hide();x.press:Hide() end)
  b:SetScript('OnMouseDown',function(x) if x.enabled then x.press:Show() end end)
@@ -207,8 +221,21 @@ end
 function W.WindowFrame(frame)
  frame.trim={}
  for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
-  local e=fill(frame,'goldDim','OVERLAY');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;frame.trim[i]=e
+  local e=fill(frame,'goldDim','OVERLAY');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(4) else e:SetWidth(4) end;frame.trim[i]=e
  end
+ -- Dimensional bezel inside the outer band: bright lip, deep shadow channel, then a fine inner rule.
+ frame.bezel={}
+ local function ring(inset,th,role,alpha)
+  local L,R,T,B=inset,-inset,-inset,inset
+  local defs={{'TOPLEFT',L,T,'TOPRIGHT',R,T,true},{'BOTTOMLEFT',L,B,'BOTTOMRIGHT',R,B,true},{'TOPLEFT',L,T,'BOTTOMLEFT',L,B,false},{'TOPRIGHT',R,T,'BOTTOMRIGHT',R,B,false}}
+  for _,d in ipairs(defs) do
+   local e=fill(frame,role,'OVERLAY');e:SetAlpha(alpha or 1)
+   e:SetPoint(d[1],frame,d[1],d[2],d[3]);e:SetPoint(d[4],frame,d[4],d[5],d[6])
+   if d[7] then e:SetHeight(th) else e:SetWidth(th) end
+   frame.bezel[#frame.bezel+1]=e
+  end
+ end
+ ring(4,1,'gold',0.75);ring(5,3,'base',1);ring(8,1,'trim',0.9)
  frame.titleBar=skinned(frame,'titleBar','panel','BORDER');frame.titleBar:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleBar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleBar:SetHeight(28)
  frame.titleHost=CreateFrame('Frame',nil,frame);frame.titleHost:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleHost:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleHost:SetHeight(28)
  frame.titleSlice=W.SliceArt(frame.titleHost,'titleBar',{ends=32,srcW=512,srcH=64},'ARTWORK',nil)
@@ -221,7 +248,7 @@ function W.WindowFrame(frame)
  end
  frame.studs={}
  for i,pt in ipairs({{'TOPLEFT',1,-1},{'TOPRIGHT',-1,-1},{'BOTTOMLEFT',1,1},{'BOTTOMRIGHT',-1,1}}) do
-  local e=fill(frame,'gold','OVERLAY');e:SetSize(7,7);e:SetPoint(pt[1],frame,pt[1],pt[2],pt[3]);frame.studs[i]=e
+  local e=fill(frame,'gold','OVERLAY');e:SetSize(11,11);e:SetPoint(pt[1],frame,pt[1],pt[2],pt[3]);frame.studs[i]=e
  end
  frame.titleGlow=fill(frame,'gold','BORDER');frame.titleGlow:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleGlow:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleGlow:SetHeight(28);frame.titleGlow:SetAlpha(0.10)
  -- Art layer (hidden until the library supplies frameEdge/frameCorner).
@@ -237,6 +264,7 @@ function W.WindowFrame(frame)
   local on=(edge and corner) and true or false
   for _,t in ipairs(self.trim) do t:SetShown(not on) end
   for _,t in ipairs(self.bevel) do t:SetShown(not on) end
+  for _,t in ipairs(self.bezel) do t:SetShown(not on) end
   for _,t in ipairs(self.studs) do t:SetShown(not on) end
   for _,e in ipairs(self.art.edges) do e:SetShown(on) end
   for _,c in ipairs(self.art.corners) do c:SetShown(on) end
@@ -322,6 +350,7 @@ function W.Portrait(parent,sizeKey,opts)
  f.face=fill(f,'row','BORDER');f.face:SetPoint('TOPLEFT',f,'TOPLEFT',2,-2);f.face:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-2,2)
  f.race=f:CreateTexture(nil,'ARTWORK');f.race:SetAllPoints(f.face)
  f.abbr=text(f,math.max(9,math.floor(px*0.32)),'text','body');f.abbr:SetPoint('CENTER',f,'CENTER',0,0)
+ f.unk=f:CreateTexture(nil,'ARTWORK');f.unk:SetPoint('TOPLEFT',f.face,'TOPLEFT',4,-4);f.unk:SetPoint('BOTTOMRIGHT',f.face,'BOTTOMRIGHT',-4,4);f.unk:SetTexture('Interface\\Icons\\INV_Misc_QuestionMark');f.unk:SetTexCoord(0.08,0.92,0.08,0.92);if f.unk.SetVertexColor then f.unk:SetVertexColor(0.55,0.5,0.42,1) end;f.unk:Hide()
  -- Decorative ring (original art only): sits above the native portrait, never replaces it or the class badge.
  f.artRing=f:CreateTexture(nil,'OVERLAY');f.artRing:SetPoint('TOPLEFT',f,'TOPLEFT',-3,3);f.artRing:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',3,-3);f.artRing:Hide()
  function f:ApplyRingArt()
@@ -349,8 +378,11 @@ function W.Portrait(parent,sizeKey,opts)
    self.race:SetTexture(D.Portrait.raceTexture);self.race:SetTexCoord(r.raceCoords[1],r.raceCoords[2],r.raceCoords[3],r.raceCoords[4])
    self.race:Show();self.abbr:Hide()
   else
-   self.race:Hide();self.abbr:SetText(r.raceAbbr);self.abbr:Show()
+   -- Unobserved race: a muted native question-mark seal in the socket instead of a bare letter.
+   self.race:Hide()
+   if r.raceAbbr=='?' then self.abbr:Hide();self.unk:Show() else self.abbr:SetText(r.raceAbbr);self.abbr:Show() end
   end
+  if r.raceAbbr~='?' or r.raceAtlas or r.raceTemp or r.raceCoords then self.unk:Hide() end
   if opts and opts.noBadge then self.badge:Hide();return end
   self.badge:Show()
   if r.classColor then paintTex(self.badge.bg,r.classColor) else paintTex(self.badge.bg,color('faint')) end
@@ -358,7 +390,8 @@ function W.Portrait(parent,sizeKey,opts)
    self.badge.icon:SetTexture(D.Portrait.classTexture);self.badge.icon:SetTexCoord(r.classCoords[1],r.classCoords[2],r.classCoords[3],r.classCoords[4])
    self.badge.icon:Show();self.badge.letter:Hide()
   else
-   self.badge.icon:Hide();self.badge.letter:SetText(r.classAbbr);self.badge.letter:Show()
+   if r.classAbbr=='?' then self.badge.icon:SetTexture('Interface\\Icons\\INV_Misc_QuestionMark');self.badge.icon:SetTexCoord(0.08,0.92,0.08,0.92);self.badge.icon:Show();self.badge.letter:Hide()
+   else self.badge.icon:Hide();self.badge.letter:SetText(r.classAbbr);self.badge.letter:Show() end
   end
  end
  f:Set(nil,nil)
@@ -559,23 +592,44 @@ local function stampFor(status) return STAMP[tostring(status or ''):lower()] or 
 -- bounty: {target,race,class,level,rank,faction,zone,seenAge,reward,status,poster}
 function W.BountyPoster(parent)
  local f=frame(parent,D.size.posterW,D.size.posterH)
- -- Dark aged-leather card with a tier-coloured band and 1px trim (no flat cream sheet).
- f.paper=fill(f,'panel','BACKGROUND');f.paper:SetAllPoints(f)
- f.sheen=fill(f,'base','BACKGROUND');f.sheen:SetPoint('TOPLEFT',f,'TOPLEFT',1,-1);f.sheen:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-1,1)
- f.band=fill(f,'danger','ARTWORK');f.band:SetPoint('TOPLEFT',f,'TOPLEFT',1,-1);f.band:SetPoint('TOPRIGHT',f,'TOPRIGHT',-1,-1);f.band:SetHeight(24)
+ local W_,H_=D.size.posterW,D.size.posterH
+ -- A pinned parchment WANTED sheet: ink on aged paper, a framed portrait, the reward in a ruled panel and
+ -- a status ribbon across the foot. Colours are fixed paper/ink values so it reads the same under every skin.
+ local INK,INK2,RED,BROWN={0.20,0.10,0.05,1},{0.34,0.23,0.12,1},{0.52,0.10,0.07,1},{0.40,0.25,0.04,1}
+ local function ink(fs,c) if fs.SetTextColor then fs:SetTextColor(c[1],c[2],c[3],1) end end
+ local function solid(layer,c,a) local t=f:CreateTexture(nil,layer);paintTex(t,{c[1],c[2],c[3],a or 1});return t end
+ f.shadow=solid('BACKGROUND',{0,0,0},0.55);f.shadow:SetPoint('TOPLEFT',f,'TOPLEFT',3,-3);f.shadow:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',3,-3)
+ f.paper=fill(f,'parchment','BACKGROUND');f.paper:SetAllPoints(f)
+ f.foot=solid('BACKGROUND',{0.35,0.22,0.08},0.22);f.foot:SetPoint('BOTTOMLEFT',f,'BOTTOMLEFT',0,0);f.foot:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',0,0);f.foot:SetHeight(96)
  f.trim={}
  for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT'},{'TOPRIGHT','BOTTOMRIGHT'}}) do
-  local e=fill(f,'trim','BORDER');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(1) else e:SetWidth(1) end;f.trim[i]=e
+  local e=solid('BORDER',INK2,1);e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;f.trim[i]=e
  end
- f.head=text(f,D.type.section,'text','display');f.head:SetPoint('TOP',f,'TOP',0,-6);f.head:SetText('WANTED')
- f.frameArt=skinned(f,'frameStandard','goldDim','BORDER');f.frameArt:SetSize(96,96);f.frameArt:SetPoint('TOP',f,'TOP',0,-30)
+ f.inner={}
+ for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT'},{'TOPRIGHT','BOTTOMRIGHT'}}) do
+  local e=solid('BORDER',INK2,0.55);e:SetPoint(pt[1],f,pt[1],pt[1]:find('LEFT') and 5 or -5,pt[1]:find('TOP') and -5 or 5);e:SetPoint(pt[2],f,pt[2],pt[2]:find('LEFT') and 5 or -5,pt[2]:find('TOP') and -5 or 5)
+  if pt[3] then e:SetHeight(1) else e:SetWidth(1) end;f.inner[i]=e
+ end
+ f.select={}
+ for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT'},{'TOPRIGHT','BOTTOMRIGHT'}}) do
+  local e=fill(f,'gold','OVERLAY');e:SetPoint(pt[1],f,pt[1],pt[1]:find('LEFT') and -2 or 2,pt[1]:find('TOP') and 2 or -2);e:SetPoint(pt[2],f,pt[2],pt[2]:find('LEFT') and -2 or 2,pt[2]:find('TOP') and 2 or -2)
+  if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;e:Hide();f.select[i]=e
+ end
+ f.pin=solid('OVERLAY',{0.45,0.33,0.12},1);f.pin:SetSize(9,9);f.pin:SetPoint('TOP',f,'TOP',0,-3)
+ f.pinGlint=solid('OVERLAY',{0.95,0.85,0.55},1);f.pinGlint:SetSize(3,3);f.pinGlint:SetPoint('TOPLEFT',f.pin,'TOPLEFT',2,-2)
+ f.head=text(f,D.type.section+3,'text','display');f.head:SetPoint('TOP',f,'TOP',0,-15);f.head:SetText('WANTED');ink(f.head,RED)
+ f.rule1=solid('ARTWORK',INK2,0.8);f.rule1:SetPoint('TOP',f,'TOP',0,-38);f.rule1:SetSize(W_-30,1)
+ f.frameArt=skinned(f,'frameStandard','goldDim','BORDER');f.frameArt:SetSize(78,78);f.frameArt:SetPoint('TOP',f,'TOP',0,-44)
+ f.socket=solid('ARTWORK',{0.07,0.05,0.04},1);f.socket:SetSize(68,68);f.socket:SetPoint('CENTER',f.frameArt,'CENTER',0,0)
  f.portrait=W.Portrait(f,'l');f.portrait:SetPoint('CENTER',f.frameArt,'CENTER',0,0)
- f.name=text(f,D.type.body+2,'text','display');f.name:SetPoint('TOP',f.frameArt,'BOTTOM',0,-6);f.name:SetWidth(D.size.posterW-16);f.name:SetWordWrap(false)
- f.who=text(f,D.type.small,'muted','body');f.who:SetPoint('TOP',f.name,'BOTTOM',0,-2);f.who:SetWidth(D.size.posterW-16);f.who:SetWordWrap(false)
- f.where=text(f,D.type.small,'muted','body');f.where:SetPoint('TOP',f.who,'BOTTOM',0,-1);f.where:SetWidth(D.size.posterW-16);f.where:SetWordWrap(false)
- f.reward=text(f,D.type.numberLarge-5,'gold','display');f.reward:SetPoint('BOTTOM',f,'BOTTOM',0,10)
- f.stamp=text(f,D.type.small,'success','narrow');f.stamp:SetPoint('BOTTOM',f,'BOTTOM',0,36);f.stamp:SetWidth(D.size.posterW-16);f.stamp:SetJustifyH('CENTER')
- function f:Set(b)
+ f.name=text(f,D.type.body+2,'text','display');f.name:SetPoint('TOP',f.frameArt,'BOTTOM',0,-7);f.name:SetWidth(W_-18);f.name:SetWordWrap(false);ink(f.name,INK)
+ f.who=text(f,D.type.small,'muted','body');f.who:SetPoint('TOP',f.name,'BOTTOM',0,-2);f.who:SetWidth(W_-18);f.who:SetWordWrap(false);ink(f.who,INK2)
+ f.where=text(f,D.type.small,'muted','body');f.where:SetPoint('TOP',f.who,'BOTTOM',0,-1);f.where:SetWidth(W_-18);f.where:SetWordWrap(false);ink(f.where,INK2)
+ f.rewardLabel=text(f,D.type.kicker,'muted','narrow');f.rewardLabel:SetPoint('BOTTOM',f,'BOTTOM',0,60);f.rewardLabel:SetText('REWARD');ink(f.rewardLabel,INK2)
+ f.reward=text(f,D.type.numberLarge-3,'gold','display');f.reward:SetPoint('BOTTOM',f,'BOTTOM',0,36);ink(f.reward,BROWN)
+ f.ribbon=solid('ARTWORK',RED,1);f.ribbon:SetPoint('BOTTOMLEFT',f,'BOTTOMLEFT',5,5);f.ribbon:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-5,5);f.ribbon:SetHeight(20)
+ f.stamp=text(f,D.type.small,'success','narrow');f.stamp:SetPoint('CENTER',f.ribbon,'CENTER',0,0);f.stamp:SetWidth(W_-20);f.stamp:SetJustifyH('CENTER');f.stamp:SetTextColor(0.96,0.92,0.80,1)
+ function f:Set(b,selected)
   b=b or {}
   local tier=D.PotTier(b.reward)
   local key='frame'..tier:sub(1,1):upper()..tier:sub(2)
@@ -594,12 +648,17 @@ function W.BountyPoster(parent)
   if b.seenAge then where=(where~='' and (where..' · ') or '')..D.Age(b.seenAge) end
   if where=='' then where='Last seen: unknown' end
   self.where:SetText(where)
-  local band=D.Tier(tier).edge
-  paintTex(self.band,{band[1]*0.55,band[2]*0.55,band[3]*0.55,1})
   local reward=tostring(b.reward or '');if reward=='' then reward='—' end
   self.reward:SetText(reward)
-  self.stamp:SetText(stampFor(b.status))
-  self.state={tier=tier,target=b.target,reward=reward,stamp=stampFor(b.status),textured=path~=nil,portrait=self.portrait.state}
+  local stamp=stampFor(b.status)
+  self.stamp:SetText(stamp)
+  -- Ribbon colour follows the outcome: green while active, deep red once closed or withdrawn.
+  if stamp=='' then self.ribbon:Hide() else
+   self.ribbon:Show()
+   if (b.status or ''):lower()=='active' then paintTex(self.ribbon,{0.18,0.36,0.17,1}) else paintTex(self.ribbon,RED) end
+  end
+  for _,e in ipairs(self.select) do e:SetShown(selected and true or false) end
+  self.state={tier=tier,target=b.target,reward=reward,stamp=stamp,textured=path~=nil,portrait=self.portrait.state,selected=selected and true or false}
  end
  return f
 end
