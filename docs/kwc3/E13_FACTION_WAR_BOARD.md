@@ -4,7 +4,7 @@ Owner directive: issue #11 comment 7444345862. Status: **design and feasibility 
 
 ## 1. Transport feasibility (verified vs assumed)
 
-Evidence level: **Doc** = public API documentation (warcraft.wiki.gg `C_ChatInfo.SendAddonMessage`, `InChatMessagingLockdown`, `AreOutgoingAddonChatMessagesRestricted`), third-party and possibly stale; **Lib** = MIT LibForever README/source shipped with Grudgekeeper 1.15.0; **Repo** = proven by KWC's own code; **UNVERIFIED** = must be proven in a real Forever client. I have no game client, so *nothing below is verified in WoW Forever itself*.
+Evidence level: **Doc** = public API documentation (warcraft.wiki.gg `C_ChatInfo.SendAddonMessage`, `InChatMessagingLockdown`, `AreOutgoingAddonChatMessagesRestricted`), third-party and possibly stale; **Lib** = MIT LibForever README/source shipped with a third-party addon 1.15.0; **Repo** = proven by KWC's own code; **UNVERIFIED** = must be proven in a real Forever client. I have no game client, so *nothing below is verified in WoW Forever itself*.
 
 | Fact | Evidence | Consequence |
 |---|---|---|

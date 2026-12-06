@@ -66,11 +66,11 @@ Addon-message prefixes in use (must remain wire-compatible with 2.0.5+ peers): `
 
 ## 4. Competitive research (what I could verify)
 
-Method: CurseForge pages fetched 2026-12-05. **Grudgekeeper's page describes features but not layout; gallery images were not inspectable as images, only named** (`leaderboard`, `kill_order`, `kill_order_dashboard`, `grudges`, `shame`). Visual conclusions below about Grudgekeeper are therefore from its text and file names, not pixels — owner/Dot please attach screenshots if you want a pixel-level comparison. Wago/WowUp/WoWInterface were not separately searched; results are CurseForge-only. No code or art is to be copied (Grudgekeeper is MIT; others All Rights Reserved/Apache — original KWC assets only, license review before any reuse).
+Method: CurseForge pages fetched 2026-12-05. **a third-party addon's page describes features but not layout; gallery images were not inspectable as images, only named** (`leaderboard`, `kill_order`, `kill_order_dashboard`, `grudges`, `shame`). Visual conclusions below about a third-party addon are therefore from its text and file names, not pixels — owner/Dot please attach screenshots if you want a pixel-level comparison. Wago/WowUp/WoWInterface were not separately searched; results are CurseForge-only. No code or art is to be copied (a third-party addon is MIT; others All Rights Reserved/Apache — original KWC assets only, license review before any reuse).
 
 | Addon | Worth borrowing (pattern, not assets) | Avoid |
 |---|---|---|
-| **Grudgekeeper** (WoW Forever, 25k DL, MIT) | One "ledger" window with sections: leaderboard (week / all-time), kill-order dashboard, Grudges, Death Note, Versus (enemy guild), Shame. Bounty = pot guildies add gold to; "mailbox reminds you what you owe". "Letters, never popups": news held until combat ends. Titles/ranks ("Cutthroat → Dread Reaper"). Per-event effect+sound. Streaming-privacy presets (Only mine / All but where I am / Nothing). | Its payout split is honor-system; do not imply enforcement |
+| **a third-party addon** (WoW Forever, 25k DL, MIT) | One "ledger" window with sections: leaderboard (week / all-time), kill-order dashboard, Grudges, Death Note, Versus (enemy guild), Shame. Bounty = pot guildies add gold to; "mailbox reminds you what you owe". "Letters, never popups": news held until combat ends. Titles/ranks ("Cutthroat → Dread Reaper"). Per-event effect+sound. Streaming-privacy presets (Only mine / All but where I am / Nothing). | Its payout split is honor-system; do not imply enforcement |
 | **Tripwire** | Bounty receipts Unpaid → Paid → Received; avenge board; sortable alternating rows; hover tooltip dossier; sound picker with preview; explicit "never touches your gold" | |
 | **WarlordsPvP** | Bounties on player or whole enemy guild, claim log (who/where/when), minimap click map, sync paused in combat, staggered login catch-up (3/5/7 s) | ~50 slash commands as the main UI; shared-password channel |
 | **Akk Guild PvP Ranking** (Forever) | Hall of Fame podium, weekly points, "Me vs Him" sheet, Archive of finished weeks, `/gpr diag`, documented counting rules (min 10 min between repeat victims, cap 3/24 h) | GM-only Wanted |
@@ -226,5 +226,5 @@ Parallelisable: E0/E1/E2 first; E4/E5/E6 after E3; E8a/E8b in parallel after E7.
 
 1. **(Blocking E9)** Where is the KWCC source?
 2. Keep the Warlords-of-Trogdor titles as a Trogdor-only skin, or replace with a neutral "Warlord" title for all guilds?
-3. Pixel-level Grudgekeeper comparison: please attach screenshots if wanted (page text only was readable here).
+3. Pixel-level a third-party addon comparison: please attach screenshots if wanted (page text only was readable here).
 4. Approve proposed neutral-guild officer default (rank ≤ 1) with leader-configurable threshold.
