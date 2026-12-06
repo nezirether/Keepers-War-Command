@@ -22,7 +22,7 @@ local function show(title,message,kind,eventID,preview)
   title=title,detail=(kind=='Urgent War Council Notice' and 'URGENT • ' or '')..message,
   eventID=eventID,tone='warn'}
  if preview then return channel:Present(content,false) end
- return K.Toast.Notice('officerNotice',title,content.detail,eventID and {label='Open War Room',fn=function()K.WarRoom2.Show('dashboard')end} or nil,eventID,content.kicker)
+ return K.Toast.Notice('officerNotice',title,content.detail,eventID and {label='Open War Room',fn=function()K.UI.Open('dashboard')end} or nil,eventID,content.kicker)
 end
 
 function B.Preview(title,message,urgent)

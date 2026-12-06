@@ -92,7 +92,7 @@ H.Check('poster shows race+class portrait, reward and status',poster.portrait.st
 poster:Set(F.bounties[5])
 H.Check('unknown status has no stamp; empty reward is a dash',poster.stamp.text=='' and poster.reward.text=='—')
 poster:Set(F.bounties[6])
-H.Check('bounty with no data renders safely',poster.name.text=='Unknown Enemy' and poster.who.text=='Identity not yet observed' and poster.where.text=='Last seen: unknown' and poster.portrait.state.complete==false)
+H.Check('bounty with no data renders safely',poster.name.text=='Unknown Enemy' and poster.who.text=='Identity unknown' and poster.where.text=='Last seen: unknown' and poster.portrait.state.complete==false)
 local brow=W.BountyListRow(root,520)
 brow:Set(F.bounties[3],true)
 H.Check('list row mirrors the poster data and selection',brow.name.text=='Jainax' and brow.reward.text=='120g' and brow.stamp.text=='CLAIMED' and brow.state.selected and brow.state.tier=='epic' and brow.where.text:find('Human Mage',1,true) and brow.where.text:find('3h',1,true))

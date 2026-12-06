@@ -260,7 +260,9 @@ function BB.Update(self)
  local avail=hostW-300
  local grid=D.Layout.Grid(avail,D.size.posterW,D.size.posterH,12,1)
  local per
- if self.view=='posters' then per=math.max(1,grid.columns*math.max(1,math.floor((self.host:GetHeight()>0 and self.host:GetHeight()-80 or 420)/(D.size.posterH+12)))) else per=8 end
+ local hostH=self.host:GetHeight()
+ if not hostH or hostH<=0 then hostH=(Sh.Frame() and Sh.Frame():GetHeight() or 680)-62 end
+ if self.view=='posters' then per=math.max(1,grid.columns*math.max(1,math.floor((hostH-80)/(D.size.posterH+12)))) else per=8 end
  self.perPage=per
  if self.offset>=#self.list then self.offset=0 end
  for _,p in ipairs(self.posters) do p:Hide() end

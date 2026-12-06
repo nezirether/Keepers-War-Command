@@ -436,7 +436,7 @@ function W.BountyPoster(parent)
   local level=tonumber(b.level)
   -- Honest unknowns: say what has not been observed instead of printing a bare "Unknown".
   local who=D.Portrait.Describe(b.race,b.class)
-  if who=='Unknown' then who='Identity not yet observed' end
+  if who=='Unknown' then who='Identity unknown' end
   self.who:SetText(who..(level and (' · '..level) or ''))
   local where=b.zone or ''
   if b.seenAge then where=(where~='' and (where..' · ') or '')..D.Age(b.seenAge) end
