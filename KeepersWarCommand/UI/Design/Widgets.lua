@@ -131,6 +131,96 @@ function W.NavList(parent,onSelect,width)
  return f
 end
 
+---------------------------------------------------------------- components
+-- Shared button: variants primary | secondary | danger | ghost, hover and pressed feedback, an explicit
+-- enabled flag (no protected SetEnabled call), and one place to attach button art later (buttonPrimary/buttonSecondary).
+local BUTTON={primary={'buttonPrimary','button'},secondary={'buttonSecondary','row'},danger={'buttonSecondary','selected'},ghost={'buttonSecondary','panel'}}
+function W.Button(parent,label,width,variant,onClick,height)
+ variant=BUTTON[variant] and variant or 'secondary'
+ local b=CreateFrame('Button',nil,parent);b:SetSize(width or 120,height or 28)
+ b:SetFrameLevel((parent.GetFrameLevel and parent:GetFrameLevel() or 1)+6);b:EnableMouse(true)
+ if b.RegisterForClicks then b:RegisterForClicks('LeftButtonUp') end
+ b.variant=variant;b.enabled=true
+ b.bg=skinned(b,BUTTON[variant][1],BUTTON[variant][2],'BACKGROUND');b.bg:SetAllPoints(b)
+ b.edge=fill(b,'trim','BORDER');b.edge:SetPoint('BOTTOMLEFT');b.edge:SetPoint('BOTTOMRIGHT');b.edge:SetHeight(1)
+ b.hover=fill(b,'gold','HIGHLIGHT');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.14);b.hover:Hide()
+ b.press=fill(b,'base','OVERLAY');b.press:SetAllPoints(b);b.press:SetAlpha(0.35);b.press:Hide()
+ b.label=text(b,D.type.body,'text','body');b.label:SetPoint('CENTER');b.label:SetText(label or '')
+ b:SetScript('OnEnter',function(x) if x.enabled then x.hover:Show() end end)
+ b:SetScript('OnLeave',function(x) x.hover:Hide();x.press:Hide() end)
+ b:SetScript('OnMouseDown',function(x) if x.enabled then x.press:Show() end end)
+ b:SetScript('OnMouseUp',function(x) x.press:Hide() end)
+ b:SetScript('OnClick',function(x) if x.enabled and onClick then if K.Kit and K.Kit.Safe then K.Kit.Safe(onClick,x) else onClick(x) end end end)
+ function b:SetLabel(t) self.label:SetText(t or '') end
+ function b:SetActive(on) self.enabled=on and true or false;self.bg:SetAlpha(self.enabled and 1 or 0.4);self.label:SetAlpha(self.enabled and 1 or 0.5) end
+ return b
+end
+
+-- Shared panel: flat or skinned surface with a 1px trim. Callers add content; art attaches via 'panelBg'.
+function W.Panel(parent,width,height,opts)
+ opts=opts or {}
+ local f=frame(parent,width,height)
+ f.bg=skinned(f,opts.key or 'panelBg',opts.role or 'panel','BACKGROUND');f.bg:SetAllPoints(f)
+ f.trim={}
+ if opts.trim~=false then
+  for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
+   local e=fill(f,'trim','BORDER');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(1) else e:SetWidth(1) end;f.trim[i]=e
+  end
+ end
+ return f
+end
+
+-- Window chrome for the shell: metallic frame (flat trim, bevel, studs, lit title strip) with an art path.
+-- Original art attaches through D.Texture keys frameEdge (256x32 tiling strip) and frameCorner (32x32);
+-- without them the flat chrome stays, so the window is complete with or without artwork.
+function W.WindowFrame(frame)
+ frame.trim={}
+ for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
+  local e=fill(frame,'goldDim','OVERLAY');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;frame.trim[i]=e
+ end
+ frame.titleBar=skinned(frame,'titleBar','panel','BORDER');frame.titleBar:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleBar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleBar:SetHeight(28)
+ frame.titleRule=fill(frame,'trim','OVERLAY');frame.titleRule:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-30);frame.titleRule:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-30);frame.titleRule:SetHeight(1)
+ frame.bevel={}
+ for _,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
+  local e=fill(frame,'gold','OVERLAY');e:SetAlpha(0.55);e:SetPoint(pt[1],frame,pt[1],0,0);e:SetPoint(pt[2],frame,pt[2],0,0)
+  if pt[3] then e:SetHeight(1) else e:SetWidth(1) end
+  frame.bevel[#frame.bevel+1]=e
+ end
+ frame.studs={}
+ for i,pt in ipairs({{'TOPLEFT',1,-1},{'TOPRIGHT',-1,-1},{'BOTTOMLEFT',1,1},{'BOTTOMRIGHT',-1,1}}) do
+  local e=fill(frame,'gold','OVERLAY');e:SetSize(7,7);e:SetPoint(pt[1],frame,pt[1],pt[2],pt[3]);frame.studs[i]=e
+ end
+ frame.titleGlow=fill(frame,'gold','BORDER');frame.titleGlow:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleGlow:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleGlow:SetHeight(28);frame.titleGlow:SetAlpha(0.10)
+ -- Art layer (hidden until the library supplies frameEdge/frameCorner).
+ frame.art={edges={},corners={}}
+ for i=1,4 do
+  local e=frame:CreateTexture(nil,'OVERLAY');e:Hide();frame.art.edges[i]=e
+  local c=frame:CreateTexture(nil,'OVERLAY');c:SetSize(32,32);c:Hide();frame.art.corners[i]=c
+ end
+ function frame:ApplyFrameArt()
+  local edge,corner=D.Texture('frameEdge'),D.Texture('frameCorner')
+  local on=(edge or corner) and true or false
+  for _,t in ipairs(self.trim) do t:SetShown(not on) end
+  for _,t in ipairs(self.bevel) do t:SetShown(not on) end
+  for _,t in ipairs(self.studs) do t:SetShown(not corner) end
+  if edge then
+   local E=self.art.edges
+   E[1]:SetTexture(edge);E[1]:ClearAllPoints();E[1]:SetPoint('TOPLEFT',self,'TOPLEFT',16,0);E[1]:SetPoint('TOPRIGHT',self,'TOPRIGHT',-16,0);E[1]:SetHeight(16);E[1]:SetTexCoord(0,1,0,0.5)
+   E[2]:SetTexture(edge);E[2]:ClearAllPoints();E[2]:SetPoint('BOTTOMLEFT',self,'BOTTOMLEFT',16,0);E[2]:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',-16,0);E[2]:SetHeight(16);E[2]:SetTexCoord(0,1,0.5,0)
+   E[3]:SetTexture(edge);E[3]:ClearAllPoints();E[3]:SetPoint('TOPLEFT',self,'TOPLEFT',0,-16);E[3]:SetPoint('BOTTOMLEFT',self,'BOTTOMLEFT',0,16);E[3]:SetWidth(16);E[3]:SetTexCoord(0,0,1,0,0,0.5,1,0.5)
+   E[4]:SetTexture(edge);E[4]:ClearAllPoints();E[4]:SetPoint('TOPRIGHT',self,'TOPRIGHT',0,-16);E[4]:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',0,16);E[4]:SetWidth(16);E[4]:SetTexCoord(0,0.5,1,0.5,0,0,1,0)
+  end
+  for i,e in ipairs(self.art.edges) do e:SetShown(edge and true or false) end
+  if corner then
+   local C,pts,tc=self.art.corners,{'TOPLEFT','TOPRIGHT','BOTTOMLEFT','BOTTOMRIGHT'},{{0,1,0,1},{1,0,0,1},{0,1,1,0},{1,0,1,0}}
+   for i,c in ipairs(C) do c:SetTexture(corner);c:ClearAllPoints();c:SetPoint(pts[i],self,pts[i],0,0);c:SetTexCoord(tc[i][1],tc[i][2],tc[i][3],tc[i][4]);c:Show() end
+  else for _,c in ipairs(self.art.corners) do c:Hide() end end
+  self.artApplied=on
+ end
+ frame:ApplyFrameArt()
+ return frame
+end
+
 ------------------------------------------------------------------- branding
 function W.Crest(parent,size)
  size=size or 44
@@ -347,12 +437,7 @@ end
 -- Detail pane for the selected leaderboard player.
 function W.PlayerDetail(parent,width,handlers)
  handlers=handlers or {}
- local f=frame(parent,width or D.size.detailMin,296)
- f.bg=skinned(f,'panelBg','panel','BACKGROUND');f.bg:SetAllPoints(f)
- f.trim={}
- for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
-  local e=fill(f,'trim','BORDER');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(1) else e:SetWidth(1) end;f.trim[i]=e
- end
+ local f=W.Panel(parent,width or D.size.detailMin,296)
  f.portrait=W.Portrait(f,'l',{badgeBelow=true});f.portrait:SetPoint('TOPLEFT',f,'TOPLEFT',14,-12)
  f.name=text(f,D.type.section,'gold','body');f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,-1);f.name:SetWidth((width or D.size.detailMin)-100)
  f.name:SetJustifyH('LEFT');if f.name.SetWordWrap then f.name:SetWordWrap(false) end

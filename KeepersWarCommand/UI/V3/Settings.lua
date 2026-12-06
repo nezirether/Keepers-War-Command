@@ -65,10 +65,64 @@ function S.Rows()
  add{page='alerts',section='Alerts',label='Lock alert frames',kind='action',keys='position drag',run=function() if K.Tutorial then K.Tutorial.Lock() end end}
  -- Legacy-only tools
  add{page='settings',section='More',label='Tutorial',hint='Replay the guided tour.',kind='action',keys='help guide',run=function() if K.Tutorial then K.Tutorial.Start() end end}
- add{page='settings',section='More',label='Diagnostics, identity and addon checker',hint='Opens the 2.0 settings page.',kind='action',keys='debug version rename addon',
-  run=function() Sh.Frame():Hide();if Sh.legacyShow then Sh.legacyShow('settings') end end}
- add{page='alerts',section='More',label='Alert positions, timing and sounds',hint='Opens the 2.0 alerts page.',kind='action',keys='duration scale sound',
-  run=function() Sh.Frame():Hide();if Sh.legacyShow then Sh.legacyShow('alerts') end end}
+ -- Diagnostics, character identity and the addon checker (read-only views of the same engine data the 2.0 page showed).
+ local function info(section,label,hint,keys) add{page='settings',section=section,label=label,hint=hint,kind='info',keys=(keys or '')..' diagnostics identity addon version'} end
+ local okD,err=pcall(function()
+  info('Diagnostics','Version '..tostring(K.version)..'  -  protocols '..tostring(K.protocolFamily)..'  -  Interface 16001',nil)
+  local state,guild,actor,reason=K.GuildReadiness()
+  info('Diagnostics','Guild identity: '..tostring(state)..(actor and ('  -  verified as '..actor) or ''),reason and ('Reason: '..tostring(reason)) or nil)
+  if K.InstanceStatusLine then info('Diagnostics',tostring(K.InstanceStatusLine()),nil,'build') end
+  if K.Sync and K.Sync.RecoveryStatus then info('Diagnostics','Recovery: '..tostring(K.Sync.RecoveryStatus()),nil) end
+  local q,sent,failed,dropped,lock=K.Net.Status()
+  info('Diagnostics',('Network: %d queued, %d sent, %d errors, %d dropped, %d lockdown pauses'):format(q or 0,sent or 0,failed or 0,dropped or 0,lock or 0),nil)
+  local d=K.Sync.BoardDiagnostics()
+  info('Diagnostics',('CTA sync: sent %d, received %d, applied %d, rejected %d'):format(d.CTA.sent,d.CTA.received,d.CTA.applied,d.CTA.rejected),nil)
+  info('Diagnostics',('Bounty sync: sent %d, received %d, applied %d, rejected %d'):format(d.Bounty.sent,d.Bounty.received,d.Bounty.applied,d.Bounty.rejected),nil)
+  local px=K.PvP.Diagnostics()
+  info('Diagnostics',('PvP sync: sent %d, received %d, rejected %d, pending %d'):format(px.sent or 0,px.received or 0,px.rejected or 0,px.pending or 0),'Chat commands with more detail: /kt guilddebug, /kt syncdiag, /kt pvpdiag')
+ end)
+ if not okD then info('Diagnostics','Diagnostics are unavailable right now.',tostring(err):sub(1,120)) end
+ pcall(function()
+  local ist=K.Identity.Status()
+  info('Identity',('Characters known by GUID in this guild: %d'):format(ist.known),('Verified renames this session: %d. Pending self-claims awaiting an officer: %d.'):format(ist.renames,ist.claims))
+  for i,e in ipairs(K.Identity.Log()) do
+   if i>4 then break end
+   info('Identity',tostring(e.from)..' is now '..tostring(e.to),'Evidence: '..tostring(e.evidence)..'; moved: '..((e.moved and e.moved~='') and e.moved or 'nothing'))
+  end
+ end)
+ add{page='settings',section='Addon checker',label='Check online guildmates',hint='Asks online guildmates which KWC version they run.',kind='action',keys='addon version checker',
+  run=function() if K.AddonChecker then K.AddonChecker.Request() end end}
+ pcall(function()
+  info('Addon checker',tostring((K.AddonChecker.Status())),nil)
+  local entries=K.AddonChecker.Entries()
+  for i,e in ipairs(entries) do
+   if i>12 then break end
+   info('Addon checker',tostring(e.name)..'  -  '..tostring(e.version),tostring(e.version)==tostring(K.version) and 'Same version as you' or 'Different version from yours')
+  end
+  if #entries==0 then info('Addon checker','No replies yet.',nil) end
+ end)
+ -- Per-alert timing, size, opacity and placement (same Toast channel API the 2.0 page used).
+ local function clamp(x,lo,hi) x=tonumber(x) or lo;if x<lo then return lo end;if x>hi then return hi end;return x end
+ if K.Toast and K.Toast.order then
+  for _,ch in ipairs(K.Toast.order) do
+   local name=tostring(ch.label or ch.key)
+   local dkey=ch.durationKey or (ch.key..'Duration')
+   add{page='alerts',section=name,label=name..': seconds on screen',kind='step',keys='duration time '..tostring(ch.key),step=1,
+    get=function() return tonumber(v()[dkey]) or ch.defaultDuration or 8 end,set=function(x) v()[dkey]=math.floor(clamp(x,3,30)) end,fmt=function(x) return math.floor(x)..'s' end}
+   add{page='alerts',section=name,label=name..': size',kind='step',keys='scale size '..tostring(ch.key),step=0.1,
+    get=function() return ch:Scale() end,set=function(x) ch:SetScale(clamp(x,0.5,2)) end,fmt=function(x) return math.floor(x*100+0.5)..'%' end}
+   add{page='alerts',section=name,label=name..': opacity',kind='step',keys='opacity transparency '..tostring(ch.key),step=0.05,
+    get=function() return ch:Opacity() end,set=function(x) ch:SetOpacity(clamp(x,0.25,1)) end,fmt=function(x) return math.floor(x*100+0.5)..'%' end}
+   add{page='alerts',section=name,label=name..': move on screen',hint='Unlocks this alert so you can drag it.',kind='toggle',keys='position drag unlock '..tostring(ch.key),
+    get=function() return ch:Unlocked() end,set=function(x) ch:SetUnlocked(x) end}
+   add{page='alerts',section=name,label=name..': reset layout',kind='action',keys='position reset '..tostring(ch.key),run=function() ch:Reset() end}
+   if ch.demo then add{page='alerts',section=name,label=name..': preview',kind='action',keys='test demo '..tostring(ch.key),run=function() ch.demo() end} end
+  end
+ end
+ if K.QOL and K.QOL.Enabled then
+  add{page='alerts',section='Sounds',label='All alert sounds',kind='toggle',keys='sound audio mute',
+   get=function() return K.QOL.Enabled('alertSound') end,set=function(x) v().alertSound=x end}
+ end
  return rows
 end
 
@@ -138,6 +192,7 @@ local function makePage(key)
      local on=false;local ok,res=pcall(s.get);on=ok and res and true or false
      r.btn:SetLabel(on and 'ON' or 'OFF');r.btn:Show();r.on=on
     elseif s.kind=='action' then r.btn:SetLabel('Run');r.btn:Show()
+    elseif s.kind=='info' then r.btn:Hide()
     elseif s.kind=='step' then
      local ok,res=pcall(s.get);r.value:SetText(ok and s.fmt(res or 1) or '—');r.minus:Show();r.plus:Show()
     end

@@ -21,7 +21,7 @@ local P=V.Pages.Settings
 H.Check('settings page opens and lists its own rows only',Sh.IsShown() and P.state.total>=15 and not P.state.searching and P.list[1].page=='settings')
 local all=S.Rows()
 local ids={};for _,r in ipairs(all) do ids[#ids+1]=r.label end
-H.Check('every row has a label, a section and a kind',(function() for _,r in ipairs(all) do if not (r.label and r.section and (r.kind=='toggle' or r.kind=='action' or r.kind=='step')) then return false end end return true end)())
+H.Check('every row has a label, a section and a kind',(function() for _,r in ipairs(all) do if not (r.label and r.section and (r.kind=='toggle' or r.kind=='action' or r.kind=='step' or r.kind=='info')) then return false end end return true end)())
 H.Check('no retired Raid Tools or LFG settings',(function() for _,r in ipairs(all) do local l=(r.label..(r.keys or '')):lower();if l:find('raid') or l:find('lfg') then return false end end return true end)())
 
 -- search spans both pages
@@ -60,9 +60,16 @@ local was=(db.settings.pvpKillAlerts~=false)
 A:Activate(rowFor(A,'Enemy slain popup'))
 H.Check('alert popup toggle reaches the engine',(db.settings.pvpKillAlerts~=false)==(not was))
 H.Check('preview runs without error',pcall(A.Activate,A,rowFor(A,'Preview: bounty spotted')) and #c.errors==0)
--- legacy hand-off
-local legacy;Sh.legacyShow=function(k) legacy=k end
-A:Activate(rowFor(A,'Alert positions*'));H.Check('alert positions hand off to the 2.0 page',legacy=='alerts' and not Sh.IsShown())
+-- per-alert controls live in 3.0 (no hand-off to the 2.0 page)
+local ch=K.Toast.order[1];local nm=tostring(ch.label or ch.key);local dk=ch.durationKey or (ch.key..'Duration')
+local before=tonumber(db.settings[dk]) or ch.defaultDuration or 8
+A:Step(rowFor(A,nm..': seconds on screen'),1)
+H.Check('alert duration step changes the saved setting within 3-30',tonumber(db.settings[dk])==math.min(30,before+1))
+local sz=ch:Scale();A:Step(rowFor(A,nm..': size'),1)
+H.Check('alert size step changes the channel scale',math.abs(ch:Scale()-math.min(2,sz+0.1))<1e-6)
+A:Activate(rowFor(A,nm..': move on screen'));H.Check('move toggle unlocks the channel',ch:Unlocked()==true)
+A:Activate(rowFor(A,nm..': move on screen'));A:Activate(rowFor(A,nm..': reset layout'))
+H.Check('alert controls never open the 2.0 window',not (K.WarRoom2.IsShown and K.WarRoom2.IsShown()) and #c.errors==0,tostring(c.errors[1]))
 K.UI.Open('settings');H.Check('K.UI routes settings to 3.0',Sh.IsShown() and Sh.Current().key=='settings')
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('v3_settings') and 0 or 1)

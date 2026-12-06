@@ -33,7 +33,7 @@ function U.Toggle(page)
  if retired(page) then return legacyToggle(page) end
  if not Sh.Enabled() then return legacyToggle(page) end
  local key=v3page(page)
- if key and not Sh.Implements(key) then return legacyToggle(page) end
+ if key and not Sh.Implements(key) then key='dashboard' end
  Sh.Toggle(key)
 end
 function U.Open(page,arg)
@@ -44,8 +44,8 @@ function U.Open(page,arg)
   if W2 and W2.IsShown and W2.IsShown() then W2.Frame():Hide() end
   return Sh.Show(key,arg)
  end
- if Sh.IsShown() then Sh.Frame():Hide() end
- return legacyOpen(page,arg)
+ -- A name 3.0 does not know opens the dashboard; the 2.0 window is reached only through /kt v3 off.
+ return Sh.Show('dashboard',arg)
 end
 function U.Refresh() legacyRefresh();Sh.Refresh() end
 U.GuildRecordsRefresh,U.CheckerRefresh=U.Refresh,U.Refresh

@@ -7,7 +7,7 @@ local D=K.Design
 local S={pages={}};V.Shell=S
 V.defaultOn=true -- dev builds route /kt here; stored setting overrides
 
-local frame,nav,header,content,current,built
+local frame,nav,header,content,current,built,council
 local FRAME_W,FRAME_H=1040,680
 
 function S.Enabled()
@@ -47,25 +47,7 @@ local function build()
  frame.bg=D.Widgets.skinned(frame,'windowBg','base','BACKGROUND');frame.bg:SetAllPoints(frame)
  frame.rail=D.Widgets.skinned(frame,'railBg','panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
  if UISpecialFrames then tinsert(UISpecialFrames,'KWC3_WarRoom') end
- -- Outer trim (thin gold line + dark inner line) and a slim title bar.
- frame.trim={}
- for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
-  local e=D.Widgets.fill(frame,'goldDim','OVERLAY');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(2) else e:SetWidth(2) end;frame.trim[i]=e
- end
- frame.titleBar=D.Widgets.skinned(frame,'titleBar','panel','BORDER');frame.titleBar:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleBar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleBar:SetHeight(28)
- frame.titleRule=D.Widgets.fill(frame,'trim','OVERLAY');frame.titleRule:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-30);frame.titleRule:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-30);frame.titleRule:SetHeight(1)
- -- Bevel: bright outer line, dark inner channel, corner studs and a lit title strip (flat fills; works with or without library art).
- frame.bevel={}
- for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true,2,-2},{'BOTTOMLEFT','BOTTOMRIGHT',true,2,2},{'TOPLEFT','BOTTOMLEFT',false,2,-2},{'TOPRIGHT','BOTTOMRIGHT',false,-2,-2}}) do
-  local e=D.Widgets.fill(frame,'gold','OVERLAY');e:SetAlpha(0.55)
-  if pt[3] then e:SetPoint(pt[1],frame,pt[1],0,0);e:SetPoint(pt[2],frame,pt[2],0,0);e:SetHeight(1) else e:SetPoint(pt[1],frame,pt[1],0,0);e:SetPoint(pt[2],frame,pt[2],0,0);e:SetWidth(1) end
-  frame.bevel[#frame.bevel+1]=e
- end
- frame.studs={}
- for i,pt in ipairs({{'TOPLEFT',1,-1},{'TOPRIGHT',-1,-1},{'BOTTOMLEFT',1,1},{'BOTTOMRIGHT',-1,1}}) do
-  local e=D.Widgets.fill(frame,'gold','OVERLAY');e:SetSize(7,7);e:SetPoint(pt[1],frame,pt[1],pt[2],pt[3]);frame.studs[i]=e
- end
- frame.titleGlow=D.Widgets.fill(frame,'gold','BORDER');frame.titleGlow:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleGlow:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleGlow:SetHeight(28);frame.titleGlow:SetAlpha(0.10)
+ D.Widgets.WindowFrame(frame)
  frame.barText=D.Widgets.text(frame,D.type.body+1,'gold','body');frame.barText:SetPoint('LEFT',frame,'TOPLEFT',14,-16);frame.barText:SetText('KEEPERS WAR COMMAND');if K.Kit and K.Kit.SetFont then K.Kit.SetFont(frame.barText,'body',D.type.body+1,'OUTLINE') end
  frame.barVersion=D.Widgets.text(frame,D.type.kicker,'muted','narrow');frame.barVersion:SetPoint('RIGHT',frame,'TOPRIGHT',-40,-16);frame.barVersion:SetText(tostring(K.version or ''))
  header=D.Widgets.ShellHeader(frame,D.size.navWidth+20)
@@ -78,6 +60,9 @@ local function build()
  S.content=content
  frame.title=D.Widgets.text(content,D.type.title,'text','display');frame.title:SetPoint('TOPLEFT',content,'TOPLEFT',0,0)
  frame.sub=D.Widgets.text(content,D.type.body,'muted','body');frame.sub:SetPoint('TOPLEFT',frame.title,'BOTTOMLEFT',0,-2)
+ -- War Council: private officer workspace launcher (shown only to officers with the officer add-on).
+ council=D.Widgets.Button(frame,'War Council',D.size.navWidth,'danger',function() if S.OfficerAvailable() then K.Officer.Open() end end,34)
+ council:SetPoint('BOTTOMLEFT',frame,'BOTTOMLEFT',10,16);council:Hide()
  local close=CreateFrame('Button',nil,frame);close:SetSize(24,24);close:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-8,-5)
  close.label=D.Widgets.text(close,D.type.section,'muted','body');close.label:SetPoint('CENTER');close.label:SetText('x')
  close:SetScript('OnClick',function() frame:Hide() end)
@@ -95,7 +80,8 @@ function S.ApplyBrand()
 end
 
 function S.Frame() build();return frame end
-function S.Parts() build();return {header=header,nav=nav,content=content} end
+function S.Parts() build();return {header=header,nav=nav,content=content,council=council} end
+function S.OfficerAvailable() return K.Officer and type(K.Officer.Open)=='function' and K.IsOfficer and K.IsOfficer() and true or false end
 function S.IsShown() return frame and frame:IsShown() end
 function S.Current() return current end
 
@@ -112,13 +98,8 @@ function S.Show(key,arg)
  key=D.Nav.Find(key) and key or 'dashboard'
  -- The dev preview is isolated: it only ever shows the Leaderboards page.
  if V.Preview and V.Preview.active and key~='leaderboards' then return false end
- if not S.Implements(key) then
-  -- Not rebuilt yet: use the 2.0 page and keep 3.0 out of the way.
-  if frame then frame:Hide() end
-  local W2=K.WarRoom2
-  if W2 and S.legacyShow then S.legacyShow(key,arg) end
-  return false
- end
+ -- Every navigable page is a 3.0 page; an unknown key opens the dashboard instead of switching shells.
+ if not S.Implements(key) then key='dashboard' end
  build()
  S.ApplyBrand()
  local page=S.pages[key]
@@ -142,6 +123,7 @@ end
 function S.Update()
  if not (frame and frame:IsShown() and current) then return end
  nav:Refresh(current.key,V.Data.Badges())
+ if council then council:SetShown(S.OfficerAvailable() and not (V.Preview and V.Preview.active)) end
  if current.Update then K.Kit.Safe(current.Update,current) end
 end
 

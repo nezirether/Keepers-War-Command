@@ -60,7 +60,7 @@ local calls={}
 V.Shell.legacyShow=function(k) calls[#calls+1]=k end
 local keep=V.Shell.pages.settings;V.Shell.pages.settings=nil
 V.Shell.Show('settings');V.Shell.pages.settings=keep
-H.Check('a page without a 3.0 implementation falls back to the 2.0 War Room',calls[1]=='settings' and not V.Shell.IsShown())
+H.Check('a page without a 3.0 implementation opens the 3.0 dashboard, never the 2.0 window',#calls==0 and V.Shell.IsShown() and V.Shell.Current().key=='dashboard')
 K.UI.Open('bounties')
 H.Check('K.UI.Open routes implemented pages to 3.0',V.Shell.IsShown() and V.Shell.Current().key=='bounties')
 V.Shell.SetEnabled(false)

@@ -7,17 +7,7 @@ local W=D.Widgets
 local Sh,Data=V.Shell,V.Data
 local Pg={};V.Pages=Pg
 
-local function button(parent,label,w,variant,onClick)
- local b=CreateFrame('Button',nil,parent);b:SetSize(w,28)
- b.bg=W.skinned(b,variant=='primary' and 'buttonPrimary' or 'buttonSecondary',variant=='primary' and 'button' or 'row','BACKGROUND');b.bg:SetAllPoints(b)
- b.label=W.text(b,D.type.body,'text','body');b.label:SetPoint('CENTER');b.label:SetText(label)
- b:SetFrameLevel((parent:GetFrameLevel() or 1)+6);b:EnableMouse(true);if b.RegisterForClicks then b:RegisterForClicks('LeftButtonUp') end
- b.hover=W.fill(b,'gold','HIGHLIGHT');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.14);b.hover:Hide()
- b:SetScript('OnEnter',function(x) x.hover:Show() end);b:SetScript('OnLeave',function(x) x.hover:Hide() end)
- b:SetScript('OnClick',function() if onClick then K.Kit.Safe(onClick,b) end end)
- function b:SetLabel(t) self.label:SetText(t) end
- return b
-end
+local function button(parent,label,w,variant,onClick) return W.Button(parent,label,w,variant,onClick) end
 local function input(parent,w,maxLetters)
  local e=CreateFrame('EditBox',nil,parent);e:SetSize(w,26);e:SetAutoFocus(false);e:SetMaxLetters(maxLetters or 60)
  e:SetTextInsets(8,8,0,0)
@@ -178,8 +168,7 @@ function BB.Build(self,host)
  self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('BOTTOMLEFT',host,'BOTTOMLEFT',0,0)
  self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
  -- detail / actions
- local d=CreateFrame('Frame',nil,host);d:SetSize(280,490);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
- d.bg=W.fill(d,'panel','BACKGROUND');d.bg:SetAllPoints(d)
+ local d=W.Panel(host,280,490);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
  d.poster=W.BountyPoster(d);d.poster:SetPoint('TOP',d,'TOP',0,-10)
  d.info=W.text(d,D.type.small,'muted','body');d.info:SetPoint('TOP',d.poster,'BOTTOM',0,-8);d.info:SetWidth(250)
  local acts={{'claim','Claim kill'},{'complete','Mark completed'},{'withdraw','Withdraw'},{'reopen','Reopen'},{'sight','Report sighting here'},{'pot','Pot & payments'}}
