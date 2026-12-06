@@ -190,12 +190,14 @@ local function applyFrameChrome(frame,flatEdges,kind)
  local keys={'frame_edge_h','frame_edge_h','frame_edge_v','frame_edge_v',
   'frame_tl','frame_tr','frame_bl','frame_br'}
  local function refresh()
+  local any=false
   for i,texture in ipairs(t)do
    local path=Library and Library.Path(keys[i])
-   if path then texture:SetTexture(path);texture:SetAlpha(1);texture:Show()
+   if path then texture:SetTexture(path);texture:SetAlpha(1);texture:Show();any=true
    else texture:Hide()end
   end
-  for _,edge in ipairs(flatEdges or {})do edge:SetAlpha(0.25)end
+  -- Without library art the flat edges stay fully visible.
+  for _,edge in ipairs(flatEdges or {})do edge:SetAlpha(any and 0.25 or 0.85)end
  end
  registerSkinWidget(frame,refresh)
  return chrome
@@ -237,10 +239,6 @@ end
 function S.Current() return Themes.Saved() end
 function S.Active() return active end
 function S.Restore() activate(Themes.Saved()) end
-local factionEvents=CreateFrame('Frame')
-factionEvents:RegisterEvent('PLAYER_ENTERING_WORLD')
-factionEvents:RegisterEvent('PLAYER_FACTION_CHANGED')
-factionEvents:SetScript('OnEvent',function() activate(Themes.Saved()) end)
 local factionEvents=CreateFrame('Frame')
 factionEvents:RegisterEvent('PLAYER_ENTERING_WORLD')
 factionEvents:RegisterEvent('PLAYER_FACTION_CHANGED')
@@ -519,7 +517,6 @@ end
 function S.Stat(parent,label,icon)
  local t=CreateFrame('Button',nil,parent)
  S.Art(t,'panel','BACKGROUND')
- S.PaintSurface(t,'stat_card')
  S.PaintSurface(t,'stat_card')
  S.FrameChrome(t,nil,'stat')
  t.icon=S.ThemedTexture(t,icon,20,'ARTWORK');t.icon:SetPoint('TOPLEFT',10,-9)

@@ -331,7 +331,7 @@ function World:Client(name,opts)
  env.UnitIsConnected=function() return true end
  env.UnitIsDeadOrGhost=function() return c.dead==true end
  env.UnitIsDead=env.UnitIsDeadOrGhost
- env.UnitFactionGroup=function(unit) if unit=='target' and c.target then return c.target.faction or 'Alliance' end;return 'Horde' end
+ env.UnitFactionGroup=function(unit) if unit=='target' and c.target then return c.target.faction or 'Alliance' end;return c.faction or 'Horde' end
  env.UnitLevel=function() return 60 end
  env.UnitIsEnemy=function(a,unit) local u=unit or a;return u=='target' and c.target~=nil and (c.target.faction or 'Alliance')~='Horde' end
  env.UnitCanAttack=function(a,b) return env.UnitIsEnemy('player',b) end

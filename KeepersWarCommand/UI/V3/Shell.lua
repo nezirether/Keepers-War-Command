@@ -36,8 +36,8 @@ local function build()
  frame:SetMovable(true);frame:EnableMouse(true);frame:RegisterForDrag('LeftButton')
  frame:SetScript('OnDragStart',function(f) f:StartMoving() end)
  frame:SetScript('OnDragStop',function(f) f:StopMovingOrSizing() end)
- frame.bg=D.Widgets.fill(frame,'base','BACKGROUND');frame.bg:SetAllPoints(frame)
- frame.rail=D.Widgets.fill(frame,'panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
+ frame.bg=D.Widgets.skinned(frame,'windowBg','base','BACKGROUND');frame.bg:SetAllPoints(frame)
+ frame.rail=D.Widgets.skinned(frame,'railBg','panel','BORDER');frame.rail:SetPoint('TOPLEFT');frame.rail:SetPoint('BOTTOMLEFT');frame.rail:SetWidth(D.size.navWidth+20)
  if UISpecialFrames then tinsert(UISpecialFrames,'KWC3_WarRoom') end
  header=D.Widgets.ShellHeader(frame,D.size.navWidth+20)
  header:SetPoint('TOPLEFT',frame,'TOPLEFT',4,-8)
@@ -53,8 +53,8 @@ local function build()
  close.label=D.Widgets.text(close,D.type.section,'muted','body');close.label:SetPoint('CENTER');close.label:SetText('x')
  close:SetScript('OnClick',function() frame:Hide() end)
  -- Brand follows guild changes and skin switches.
- frame:RegisterEvent('PLAYER_GUILD_UPDATE')
- frame:SetScript('OnEvent',function() S.ApplyBrand() end)
+ frame:RegisterEvent('PLAYER_GUILD_UPDATE');frame:RegisterEvent('PLAYER_FACTION_CHANGED');frame:RegisterEvent('PLAYER_ENTERING_WORLD')
+ frame:SetScript('OnEvent',function() D.Repaint();S.ApplyBrand() end)
  frame:Hide()
 end
 

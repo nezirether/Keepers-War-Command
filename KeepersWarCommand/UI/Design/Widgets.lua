@@ -235,6 +235,7 @@ function W.LeaderRow(parent,width)
   local tier=D.PositionTier(position)
   local style=D.Tier(tier)
   local key='row'..tier:sub(1,1):upper()..tier:sub(2)
+  if position==3 and D.Texture('rowBronze') then key='rowBronze' end
   self.bg.kwcKey=key
   local path=D.Texture(key)
   if path then self.bg:SetTexture(path);self.bg.kwcPath=path;self.bg.kwcFlat=nil

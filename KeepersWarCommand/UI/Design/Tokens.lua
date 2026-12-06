@@ -74,7 +74,21 @@ end
 -- Register a repaint callback (kept for the session; frames are never freed in WoW).
 function D.OnSkinChange(owner,fn) listeners[fn]=owner or true;return fn end
 function D.Color(role) return active.colors[role] or neutral.colors[role] or neutral.colors.text end
-function D.Texture(key) return active.textures[key] end
+-- Faction-aware library art (K.TextureLibrary) backs skins that ship no art of
+-- their own (the neutral guild skin). A skin with its own textures keeps them.
+local LIBRARY={rowLegendary='rank_gold',rowEpic='rank_silver',rowBronze='rank_bronze',rowElite='row_normal',
+ rowStandard='row_normal',navActive='button_selected',navHover='button_hover',buttonPrimary='primary_normal',
+ buttonSecondary='button_normal',tableHeader='header',windowBg='window',railBg='sidebar'}
+function D.Texture(key)
+ local own=active.textures[key]
+ if own then return own end
+ if next(active.textures)==nil and LIBRARY[key] then
+  local lib=KWC and KWC.TextureLibrary
+  return lib and lib.Path(LIBRARY[key]) or nil
+ end
+end
+-- Re-run every registered painter (faction change, world entry).
+function D.Repaint() for fn in pairs(listeners) do pcall(fn,active) end end
 function D.Tier(tier) return active.tiers[tier] or neutral.tiers.standard end
 
 -- Leaderboard position -> tier (matches the approved concepts).
