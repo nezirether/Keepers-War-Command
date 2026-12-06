@@ -12,6 +12,7 @@ Engine/Schema.lua
 Engine/FactionBoard/Protocol.lua
 Engine/FactionBoard/Store.lua
 UI/Kit.lua
+UI/TextureLibrary.lua
 UI/PublicThemes.lua
 UI/ThemeCatalog.lua
 UI/WarRoomClassicHeraldry.lua
