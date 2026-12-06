@@ -446,7 +446,7 @@ function W.LeaderRow(parent,width)
     -- Original podium material repeats along X; silver is toned down so light row text stays readable.
     if self.bg.SetHorizTile then self.bg:SetHorizTile(true) end
     self.bg:SetTexCoord(0,math.max(1,(self:GetWidth() or 256)/256),0,1)
-    if self.bg.SetVertexColor then if key=='rowEpic' then self.bg:SetVertexColor(0.42,0.44,0.5,1) else self.bg:SetVertexColor(0.8,0.8,0.8,1) end end
+    if self.bg.SetVertexColor then if key=='rowEpic' then self.bg:SetVertexColor(0.30,0.32,0.36,1) else self.bg:SetVertexColor(0.8,0.8,0.8,1) end end
    end
   else paintTex(self.bg,style.bg);self.bg.kwcPath=nil;self.bg.kwcFlat=tier end
   local top1=tier=='legendary'
