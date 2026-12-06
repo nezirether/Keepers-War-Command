@@ -69,7 +69,7 @@ V.Shell.SetEnabled(true)
 
 -- retired features: no nav entry, no 3.0 page, notice instead of a window
 local keys={};for _,r in ipairs(D.Nav.Rows('dashboard')) do if r.key then keys[r.key]=true end end
-H.Check('3.0 nav has no LFG or raid entries',not keys.lfg and not keys.raids and keys.services)
+H.Check('3.0 nav has no LFG or raid entries',not keys.lfg and not keys.raids and not keys.services)
 V.Shell.Frame():Hide()
 c.printed={};K.UI.Open('Guild LFG');K.UI.Toggle('raids');K.Commands.Run('lfg')
 H.Check('retired names print the notice and open nothing',not V.Shell.IsShown() and not (K.WarRoom2.IsShown and K.WarRoom2.IsShown()))

@@ -11,6 +11,9 @@ local function button(parent,label,w,variant,onClick)
  local b=CreateFrame('Button',nil,parent);b:SetSize(w,28)
  b.bg=W.skinned(b,variant=='primary' and 'buttonPrimary' or 'buttonSecondary',variant=='primary' and 'button' or 'row','BACKGROUND');b.bg:SetAllPoints(b)
  b.label=W.text(b,D.type.body,'text','body');b.label:SetPoint('CENTER');b.label:SetText(label)
+ b:SetFrameLevel((parent:GetFrameLevel() or 1)+6);b:EnableMouse(true);if b.RegisterForClicks then b:RegisterForClicks('LeftButtonUp') end
+ b.hover=W.fill(b,'gold','HIGHLIGHT');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.14);b.hover:Hide()
+ b:SetScript('OnEnter',function(x) x.hover:Show() end);b:SetScript('OnLeave',function(x) x.hover:Hide() end)
  b:SetScript('OnClick',function() if onClick then K.Kit.Safe(onClick,b) end end)
  function b:SetLabel(t) self.label:SetText(t) end
  return b
@@ -37,7 +40,8 @@ end
 Pg.pager=pager
 
 ------------------------------------------------------------- Leaderboards
-local LB={key='leaderboards',board='world',query='',offset=0,selected=nil,perPage=8}
+local LB={key='leaderboards',board='world',query='',offset=0,selected=nil,perPage=9}
+local SCOPE={world={'WORLD HKS','WORLD HK','THIS WEEK'},weekly={'THIS WEEK','THIS WEEK','WORLD HK'},battleground={'BG HKS','BG HK','THIS WEEK'},lifetime={'LIFETIME HKS','LIFETIME HK','THIS WEEK'}}
 local BOARDS={{'world','World PvP'},{'weekly','This week'},{'battleground','Battlegrounds'},{'lifetime','Lifetime HKs'}}
 local function previewing() return V.Preview and V.Preview.active end
 local function weeklyAvailable() return previewing() or (K.PvP and type(K.PvP.WeeklyRankings)=='function') end
@@ -45,32 +49,42 @@ Pg.Leaderboards=LB
 
 function LB.Build(self,host)
  self.tabs={}
+ -- Tabs: four equal 100px controls with 8px gaps; the selected tab gets a gold underline.
  for i,b in ipairs(BOARDS) do
-  local t=button(host,b[2],120,nil,function() self.board=b[1];self.offset=0;self.selected=nil;Sh.Update() end)
-  t:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*126,0);t.id=b[1];self.tabs[i]=t
+  local t=button(host,b[2],100,nil,function() self.board=b[1];self.offset=0;self.selected=nil;Sh.Update() end)
+  t:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*108,0);t.id=b[1];self.tabs[i]=t
+  t.under=W.fill(t,'gold','OVERLAY');t.under:SetPoint('BOTTOMLEFT',t,'BOTTOMLEFT',0,0);t.under:SetPoint('BOTTOMRIGHT',t,'BOTTOMRIGHT',0,0);t.under:SetHeight(3);t.under:Hide()
  end
- self.search=input(host,170,24);self.search:SetPoint('TOPRIGHT',host,'TOPRIGHT',-300,-1)
- self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.offset=0;Sh.Update() end)
- self.mine=button(host,'Show my rank',120,nil,function() self:JumpToMe() end);self.mine:SetPoint('TOPRIGHT',host,'TOPRIGHT',-170,0)
- self.refresh=button(host,'Refresh my stats',150,'primary',function()
-  if previewing() then return end -- fixtures: no live reads or network requests
-  if K.PvP and K.PvP.RefreshMyStats then K.PvP.RefreshMyStats() end
-  if K.PvP and K.PvP.RequestGuildHonor then K.PvP.RequestGuildHonor(true) end
-  Sh.Refresh(true)
+ self.search=input(host,126,24);self.search:SetPoint('TOPLEFT',host,'TOPLEFT',440,-2)
+ self.searchHint=W.text(self.search,D.type.small,'faint','body');self.searchHint:SetPoint('LEFT',self.search,'LEFT',8,0);self.searchHint:SetText('Search player')
+ self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.searchHint:SetShown(self.query=='');self.offset=0;Sh.Update() end)
+ self.mine=button(host,'My rank',78,nil,function() self:JumpToMe() end);self.mine:SetPoint('TOPLEFT',host,'TOPLEFT',576,0)
+ self.refresh=button(host,'Refresh',120,'primary',function()
+  LB.Refresh()
  end);self.refresh:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,0)
+ -- Column header strip, aligned to the row columns.
+ local rowW=host:GetWidth()>0 and host:GetWidth()-264 or 534
+ local C=D.Layout.LeaderColumns(rowW)
+ self.rowW=rowW
+ self.heads={}
+ for _,h in ipairs({{'#',C.mark,40,'CENTER'},{'PLAYER',96,120,'LEFT'},{'RANK',C.rank,112,'LEFT'},{'CLASS',C.class,70,'LEFT'},{'WORLD HKS',C.value-12,96,'RIGHT'}}) do
+  local fs=W.text(host,D.type.small,'muted','narrow');fs:SetPoint('TOPLEFT',host,'TOPLEFT',h[2],-41);fs:SetWidth(h[3]);fs:SetJustifyH(h[4]);fs:SetText(h[1]);self.heads[#self.heads+1]=fs
+ end
+ self.headRule=W.fill(host,'trim','BORDER');self.headRule:SetPoint('TOPLEFT',host,'TOPLEFT',0,-58);self.headRule:SetSize(rowW,1)
  self.rows={}
  for i=1,self.perPage do
-  local r=W.LeaderRow(host,host:GetWidth()>0 and host:GetWidth()-300 or 640)
-  r:SetPoint('TOPLEFT',host,'TOPLEFT',0,-44-(i-1)*(D.size.rowHeight+2))
+  local r=W.LeaderRow(host,rowW)
+  r:SetPoint('TOPLEFT',host,'TOPLEFT',0,-62-(i-1)*(D.size.rowHeight+2))
   r:EnableMouse(true)
   r:SetScript('OnMouseUp',function() self.selected=r.entry;Sh.Update() end)
   self.rows[i]=r
  end
- self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('TOPRIGHT',host,'TOPRIGHT',-300,-44-self.perPage*(D.size.rowHeight+2)-4)
- self.detail=W.PlayerDetail(host,280,{onPostBounty=function(entry) if previewing() then return end;Sh.Show('bounties',{compose=entry.name}) end})
- self.detail:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.detail:SetHeight(360)
- self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
- self.note=W.text(host,D.type.kicker,'faint','narrow');self.note:SetPoint('TOPLEFT',self.pager,'TOPLEFT',-(host:GetWidth()>0 and host:GetWidth()-420 or 560),0);self.note:SetWidth(host:GetWidth()>0 and host:GetWidth()-440 or 540);self.note:SetJustifyH('LEFT')
+ local tableEnd=-62-self.perPage*(D.size.rowHeight+2)-16
+ self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('TOPRIGHT',host,'TOPLEFT',rowW,tableEnd)
+ self.detail=W.PlayerDetail(host,252,{onPostBounty=function(entry) if previewing() then return end;Sh.Show('bounties',{compose=entry.name}) end})
+ self.detail:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-42);self.detail:SetHeight(262)
+ self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-84);self.empty:SetWidth(rowW-24);self.empty:SetJustifyH('LEFT')
+ self.note=W.text(host,D.type.kicker,'faint','narrow');self.note:SetPoint('TOPLEFT',host,'TOPLEFT',0,tableEnd-4);self.note:SetWidth(rowW-170);self.note:SetJustifyH('LEFT')
 end
 
 function LB.Page(self,d)
@@ -85,11 +99,38 @@ function LB.JumpToMe(self)
  if pos then self.offset=math.floor((pos-1)/self.perPage)*self.perPage;self.selected=entry;Sh.Update() end
 end
 
+-- One safe refresh path: RefreshMyStats already requests peer snapshots, so
+-- avoid sending a duplicate request. Redraw even if a client API fails.
+function LB.Refresh()
+ if previewing() then return false end
+ local p=K.PvP
+ if p and type(p.RefreshMyStats)=='function' then
+  local ok,err=pcall(p.RefreshMyStats)
+  if not ok then K.Say('Leaderboard refresh failed: '..tostring(err):sub(1,140)) end
+ elseif p and type(p.RequestGuildHonor)=='function' then
+  local ok,err=pcall(p.RequestGuildHonor,true)
+  if not ok then K.Say('Leaderboard refresh failed: '..tostring(err):sub(1,140)) end
+ end
+ Sh.Refresh(true)
+ return true
+end
+
 function LB.Update(self)
  if not self.rows then return end
  if self.board=='weekly' and not weeklyAvailable() then self.board='world' end
  self.list=Data.Leaders(self.board,self.query)
- for _,t in ipairs(self.tabs) do t.bg:SetAlpha(t.id==self.board and 1 or 0.55);t:SetShown(t.id~='weekly' or weeklyAvailable() and true or false) end
+ -- Re-flow visible tabs so hidden ones leave no gap; selected = full art + gold underline + gold label.
+ local x=0
+ for _,t in ipairs(self.tabs) do
+  local shown=t.id~='weekly' or weeklyAvailable() and true or false
+  t:SetShown(shown)
+  if shown then t:ClearAllPoints();t:SetPoint('TOPLEFT',self.tabs[1]:GetParent(),'TOPLEFT',x,0);x=x+108 end
+  local on=t.id==self.board
+  t.bg:SetAlpha(on and 1 or 0.5);t.under:SetShown(on)
+  local c=D.Color(on and 'gold' or 'muted');if t.label.SetTextColor then t.label:SetTextColor(c[1],c[2],c[3],1) end
+ end
+ local sc=SCOPE[self.board] or SCOPE.world
+ if self.heads and self.heads[5] then self.heads[5]:SetText(sc[1]) end
  local info=self.board=='weekly' and K.PvP and K.PvP.WeeklyInfo and not previewing() and K.PvP.WeeklyInfo()
  self.note:SetText(info and ('WEEK '..tostring(info.week)..' - WORLD PVP HKS ONLY, RESETS '..tostring(info.boundary or 'UTC MONDAY')..'. COUNTS ONLY WHAT KWC OBSERVED; NOT BACKFILLED, MAY BE PARTIAL.') or '')
  local total=#self.list
@@ -110,7 +151,10 @@ function LB.Update(self)
  if sel then
   local pos
   for i,e in ipairs(self.list) do if e.name==sel.name then pos=e.value and i or nil end end
-  self.detail:Set(sel,pos,ranked,nil)
+  -- Weekly: the selected value is this week's count; the all-time world value is not part of this board, so it stays an honest dash.
+  local weekly=self.board=='weekly'
+  self.detail:Set(weekly and {name=sel.name,race=sel.race,sex=sel.sex,class=sel.class,level=sel.level,rank=sel.rank,faction=sel.faction,value=sel.value} or sel,pos,ranked,nil,{hk=sc[2],week=sc[3]})
+  if weekly then self.detail.stats[2].value:SetText('—') end
  else self.detail:Set(nil) end
  self.state={board=self.board,total=total,ranked=ranked,offset=self.offset,shown=math.min(self.perPage,math.max(0,total-self.offset))}
 end
@@ -134,14 +178,14 @@ function BB.Build(self,host)
  self.pager=pager(host,function(d) self:Page(d) end);self.pager:SetPoint('BOTTOMLEFT',host,'BOTTOMLEFT',0,0)
  self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60)
  -- detail / actions
- local d=CreateFrame('Frame',nil,host);d:SetSize(280,452);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
+ local d=CreateFrame('Frame',nil,host);d:SetSize(280,490);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.drawer=d
  d.bg=W.fill(d,'panel','BACKGROUND');d.bg:SetAllPoints(d)
  d.poster=W.BountyPoster(d);d.poster:SetPoint('TOP',d,'TOP',0,-10)
  d.info=W.text(d,D.type.small,'muted','body');d.info:SetPoint('TOP',d.poster,'BOTTOM',0,-8);d.info:SetWidth(250)
  local acts={{'claim','Claim kill'},{'complete','Mark completed'},{'withdraw','Withdraw'},{'reopen','Reopen'},{'sight','Report sighting here'},{'pot','Pot & payments'}}
  d.btn={}
  for i,a in ipairs(acts) do
-  local b=button(d,a[2],250,nil,function() self:Act(a[1]) end);b:SetPoint('TOP',d,'TOP',0,-250-(i-1)*32);d.btn[a[1]]=b
+  local b=button(d,a[2],250,nil,function() self:Act(a[1]) end);b:SetPoint('TOP',d,'TOP',0,-284-(i-1)*32);d.btn[a[1]]=b
  end
  d:Hide()
  -- composer

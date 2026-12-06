@@ -37,7 +37,7 @@ print('PASS: alert preview, placement, reset, enable and sound controls')
 local before=#c.allWidgets
 for _=1,15 do page:Update() end
 assert(#c.allWidgets==before,'redrawing should reuse frames')
-for _,route in ipairs({'dashboard','bounties','services','records','settings'}) do
+for _,route in ipairs({'dashboard','bounties','records','settings'}) do
  W.Show(route);assert(W.Current().id==route);K.UI.Open('Alerts');assert(W.Current()==page,route)
 end
 for _,button in ipairs(page.previews) do assert(button.text:GetText()~='Artwork preview','retired control') end

@@ -106,7 +106,7 @@ for _,word in ipairs({'OnUpdate','C_Timer','PlaySound','SendAddonMessage','K.Net
 H.Check('no timers, sounds, scripts or network use in the seasonal file',clean)
 
 -- Placement across window sizes and scales
-local pages={'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}
+local pages={'dashboard','cta','bounties','pvp','leaderboards','records','alerts','settings'}
 for _,case in ipairs({{900,560,1},{900,560,0.75},{1040,640,1},{1180,760,1},{1180,760,1.35},{1700,1000,1}}) do
  local width,height,scale=unpack(case)
  w,c,K=boot(at(2026,12,10),nil,{KWCDB={settings={ui2Scale=scale,ui2Window={point='CENTER',x=0,y=0,w=width,h=height}}}})

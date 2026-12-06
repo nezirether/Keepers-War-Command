@@ -95,9 +95,12 @@ end
 local function build()
  if panel then return end
  local host=Sh.Frame()
- panel=CreateFrame('Frame','KWC3_VisualPreview',host)
- panel:SetSize(340,host:GetHeight());panel:SetPoint('TOPLEFT',host,'TOPRIGHT',6,0)
- panel:SetFrameLevel(host:GetFrameLevel()+5)
+ -- Separate dev window on the screen's right edge (never clipped by, or part of, the production frame).
+ panel=CreateFrame('Frame','KWC3_VisualPreview',UIParent)
+ panel:SetSize(340,640);panel:SetPoint('TOPRIGHT',UIParent,'TOPRIGHT',-8,-8)
+ panel:SetFrameStrata('DIALOG');panel:SetMovable(true);panel:EnableMouse(true);panel:RegisterForDrag('LeftButton')
+ panel:SetScript('OnDragStart',function(f) f:StartMoving() end);panel:SetScript('OnDragStop',function(f) f:StopMovingOrSizing() end)
+ do local h=UIParent:GetHeight() or 768;panel:SetScale(math.max(0.5,math.min(0.9,(h-16)/640))) end
  panel.bg=W.fill(panel,'panel','BACKGROUND');panel.bg:SetAllPoints(panel)
  panel.edge=W.fill(panel,'warn','BORDER');panel.edge:SetPoint('TOPLEFT');panel.edge:SetPoint('TOPRIGHT');panel.edge:SetHeight(2)
  panel.title=W.text(panel,D.type.section,'warn','body');panel.title:SetPoint('TOPLEFT',panel,'TOPLEFT',12,-10);panel.title:SetText('DEV PREVIEW')
@@ -122,27 +125,30 @@ local function build()
  panel.gridTitle=line(panel,12,-214,316,10,'faint');panel.gridTitle:SetText('RACE FACES: atlas M/F | temporary M/F | sheet  (green or blank = missing)')
  panel.grid={}
  for i,race in ipairs(RACES) do
-  local y=-228-(i-1)*27
+  local y=-228-(i-1)*24
   local row={race=race,label=line(panel,12,y-6,56,11,'text')}
   row.label:SetText(D.Portrait.races[race].label)
-  row.atlasM=cell(panel,72,y,24);row.atlasF=cell(panel,100,y,24)
-  row.tempM=cell(panel,150,y,24);row.tempF=cell(panel,178,y,24)
-  row.sheet=cell(panel,228,y,24)
-  row.note=line(panel,258,y-6,70,10,'faint')
+  row.atlasM=cell(panel,72,y,22);row.atlasF=cell(panel,98,y,22)
+  row.tempM=cell(panel,150,y,22);row.tempF=cell(panel,176,y,22)
+  row.sheet=cell(panel,228,y,22)
+  row.note=line(panel,258,y-5,70,10,'faint')
   panel.grid[i]=row
  end
- panel.classTitle=line(panel,12,-450,316,10,'faint');panel.classTitle:SetText('CLASS ICONS (client sheet)')
+ panel.classTitle=line(panel,12,-426,316,10,'faint');panel.classTitle:SetText('CLASS ICONS (client sheet)')
  panel.classes={}
- for i,class in ipairs(CLASSES) do panel.classes[i]=cell(panel,12+(i-1)*34,-464,28) end
- panel.rankTitle=line(panel,12,-498,316,10,'faint');panel.rankTitle:SetText('PVP RANK BADGES 1-14 (native PvPRankBadges)')
+ for i,class in ipairs(CLASSES) do panel.classes[i]=cell(panel,12+(i-1)*34,-440,28) end
+ panel.rankTitle=line(panel,12,-472,316,10,'faint');panel.rankTitle:SetText('PVP RANK BADGES 1-14 (native PvPRankBadges)')
  panel.ranks={}
- for i=1,14 do panel.ranks[i]=cell(panel,12+(i-1)*22,-512,20) end
- panel.fontTitle=line(panel,12,-540,316,10,'faint');panel.fontTitle:SetText('TYPOGRAPHY (client fonts)')
+ for i=1,14 do panel.ranks[i]=cell(panel,12+(i-1)*22,-486,20) end
+ panel.fontTitle=line(panel,12,-514,316,10,'faint');panel.fontTitle:SetText('TYPOGRAPHY (client fonts)')
  panel.fonts={}
  for i,face in ipairs({'body','narrow','display'}) do
-  local fs=panel:CreateFontString(nil,'OVERLAY');fs:SetPoint('TOPLEFT',panel,'TOPLEFT',12,-554-(i-1)*20);fs:SetWidth(316);fs:SetJustifyH('LEFT')
+  local fs=panel:CreateFontString(nil,'OVERLAY');fs:SetPoint('TOPLEFT',panel,'TOPLEFT',12,-528-(i-1)*18);fs:SetWidth(316);fs:SetJustifyH('LEFT')
   K.Kit.SetFont(fs,face,13,'OUTLINE');fs:SetTextColor(0.92,0.88,0.8,1);panel.fonts[i]={fs=fs,face=face}
  end
+ panel.navTitle=line(panel,12,-588,316,10,'faint');panel.navTitle:SetText('NAV ICONS (native)')
+ panel.nav={}
+ for i,key in ipairs({'dashboard','leaderboards','pvp','rivalries','bounties','cta','records','alerts','settings'}) do panel.nav[i]={key=key,tex=cell(panel,12+(i-1)*32,-602,26)} end
  panel:Hide()
 
  watermarkTop=host:CreateFontString(nil,'OVERLAY');watermarkTop:SetPoint('TOP',host,'TOP',60,-4);watermarkTop:SetWidth(520)
@@ -199,6 +205,7 @@ function P.Refresh()
   panel.classes[i]:SetTexture(D.Portrait.classTexture);panel.classes[i]:SetTexCoord(co[1],co[2],co[3],co[4]);panel.classes[i]:Show()
  end
  for i=1,14 do panel.ranks[i]:SetTexture(string.format(D.Ranks.badgePath,i));panel.ranks[i]:Show() end
+ for _,n in ipairs(panel.nav) do n.tex:SetTexture(D.Nav.Icons[n.key]);n.tex:SetTexCoord(0.08,0.92,0.08,0.92);n.tex:Show() end
  for _,f in ipairs(panel.fonts) do
   local path=f.fs:GetFont()
   f.fs:SetText('Brakka  Ægir  12,480  ('..f.face..': '..tostring(path):match('[^\\]+$')..')')

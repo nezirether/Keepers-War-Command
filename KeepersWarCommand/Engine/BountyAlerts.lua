@@ -198,6 +198,9 @@ local function check(unit,manual)
   if not ok or isSecret(result) then return end
   enemy=result and true or false
  end
+ -- Capture metadata only for a positively identified hostile player unit that
+ -- the client currently exposes as target, mouseover or a nameplate.
+ if enemy and K.Identity and K.Identity.ObserveUnit then pcall(K.Identity.ObserveUnit,unit) end
  if not enemy and not friendlyTest then return end
  local name,realm=safe(UnitName,unit)
  name=text(name);realm=text(realm)

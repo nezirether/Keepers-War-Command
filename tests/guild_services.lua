@@ -35,7 +35,11 @@ for _,size in ipairs(sizes) do
  n.run(2)
  for _,p in ipairs(n.packets) do assert(p.prefix~="KWPRO1") end
  a.event("PLAYER_LOGIN")
- assert(A.IsSharing(),"login did not enable sharing")
+ assert(A.retired and not A.IsSharing(),"retired Guild Services must not enable sharing on login")
+ n.run(2)
+ for _,p in ipairs(n.packets) do assert(p.prefix~="KWPRO1","retired Guild Services advertised") end
+ -- The wire protocol and saved records stay compatible: explicit opt-in still publishes.
+ assert(A.SetSharing(true))
  b.event("PLAYER_LOGIN")
  n.run(12)
  local db=B.Context()
@@ -106,13 +110,10 @@ for _,previous in ipairs({"fresh","off","on"}) do
  assert(not A.Context() and not a.e.KWCDB.settings.guildServicesSharingMigration)
  a.e.GetNumGuildMembers=getRoster
  a.event("GUILD_ROSTER_UPDATE")
- -- The one-time migration is remembered per character GUID.
- assert(A.IsSharing() and a.e.KWCDB.settings.guildServicesSharingMigration[a.e.UnitGUID("player")]==1)
- local notices=0
- for _,message in ipairs(a.logs) do
-  if message:find("profession and recipe sharing was enabled",1,true) then notices=notices+1 end
- end
- assert(notices==1)
+ -- The interface is retired: no automatic opt-in migration, no notice, and a saved preference is left alone.
+ assert(A.retired and not a.e.KWCDB.settings.guildServicesSharingMigration)
+ assert(A.IsSharing()==(previous=="on"))
+ for _,message in ipairs(a.logs) do assert(not message:find("profession and recipe sharing was enabled",1,true)) end
  assert(A.SetSharing(false))
  a.event("PLAYER_ENTERING_WORLD")
  assert(not A.IsSharing())

@@ -7,6 +7,15 @@ w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
 local K=c.env.KWC;local V=K.V3;local Sh=V.Shell;local S=V.SettingsRegistry
 local db=c.env.KWCDB
 
+-- The alert setting getter must remain safe when the optional engine status
+-- method is unavailable on this client/build.
+local bountyStatus=K.BountyAlerts.Status
+K.BountyAlerts.Status=nil
+local bountyRow
+for _,row in ipairs(S.Rows()) do if row.label=='Bounty target spotted popup' then bountyRow=row end end
+H.Check('bounty alert setting reads persisted preference without Status API',bountyRow and bountyRow.get()==(db.settings.bountyAlerts~=false))
+K.BountyAlerts.Status=bountyStatus
+
 Sh.Show('settings')
 local P=V.Pages.Settings
 H.Check('settings page opens and lists its own rows only',Sh.IsShown() and P.state.total>=15 and not P.state.searching and P.list[1].page=='settings')

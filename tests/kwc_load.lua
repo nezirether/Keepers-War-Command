@@ -16,7 +16,7 @@ K.V3.Shell.SetEnabled(false) -- these checks cover the 2.0 War Room path; tests/
 -- The running version must match the manifest. Companion compatibility is a separate
 -- contract number, covered by integration_contract.lua.
 local manifest=H.ReadToc and select(2,H.ReadToc('KeepersWarCommand/KeepersWarCommand.toc'))
-H.Check('version matches the manifest and the build',K.version==manifest.Version and K.build==K.version,tostring(K.version)..' / '..tostring(manifest.Version))
+H.Check('version matches manifest and unique dev.4 build is exposed',K.version==manifest.Version and K.build=='3.0.0-dev.4-p0-r1' and K.InstanceStatusLine():find(K.build,1,true)~=nil,tostring(K.version)..' / '..tostring(K.build))
 H.Check('no event errors during login',#c.errors==0,table.concat(c.errors,' | '):sub(1,800))
 c.errors={}
 H.Check('/kt, /kwc, /keepers registered once',c.env.SLASH_KEEPERSWARCOMMAND1=='/kt' and c.env.SLASH_KEEPERSWARCOMMAND2=='/kwc' and c.env.SLASH_KEEPERSWARCOMMAND3=='/keepers' and c.env.SLASH_KEEPERSWARCOMMAND4==nil)
@@ -24,14 +24,10 @@ H.Check('/kt, /kwc, /keepers registered once',c.env.SLASH_KEEPERSWARCOMMAND1=='/
 H.Check('public KWC defines no recruiter service',K.Recruiter==nil)
 for _,cmd in ipairs({'recruit','who x','report'}) do c.env.SlashCmdList.KEEPERSWARCOMMAND(cmd) end
 H.Check('recruit commands only point to the officer add-on',c.env.C_FriendList and c.whoQuery==nil and (c.chatSent==nil),'who='..tostring(c.whoQuery))
--- A real recipe record is required to exercise the Guild Services resolver.
-local serviceDB,_,actor=K.GuildServices.Context()
-assert(serviceDB and actor,'profession fixture requires a verified guild')
-serviceDB.characters[actor]={professions={Alchemy={rank=300,recipes={{id=12345}},at=c.env.time()}}}
 -- Open every page via the slash router, both skins.
-local pages={'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}
+local pages={'dashboard','cta','bounties','pvp','leaderboards','records','alerts','settings'}
 H.Check('Raid Tools, scheduling, spoils and LFG engines are not loaded',K.RaidTools==nil and K.RaidSignup==nil and K.RaidCommand==nil and K.WarSpoils==nil and K.GuildLFG==nil)
-H.Check('Guild Services remains loaded',type(K.GuildServices)=='table')
+H.Check('Guild Services engine data stays loaded for compatibility but is retired from the interface',type(K.GuildServices)=='table' and K.GuildServices.retired==true and K.WarRoom2.pages.services==nil)
 local toc=assert(io.open('KeepersWarCommand/KeepersWarCommand.toc','r')):read('*a')
 H.Check('all five SavedVariables names remain declared',toc:find('## SavedVariables: KWCDB, KeepersRaidToolsDB, KeepersRaidToolsAttendanceDB, KeepersRaidToolsRosterDB, KRTForeverNotesDB',1,true)~=nil)
 for _,skin in ipairs({'trogdor','classic'}) do
@@ -48,9 +44,9 @@ for _,skin in ipairs({'trogdor','classic'}) do
 end
 local displayed=false
 for _,widget in ipairs(c.allWidgets) do
- if type(widget.text)=='string' and widget.text:find('Spell 12345',1,true) then displayed=true end
+ if type(widget.text)=='string' and widget.text:find('Guild Services',1,true) and widget:IsShown() then displayed=widget.text end
 end
-H.Check('shared profession recipe reaches the public list',displayed)
+H.Check('no visible Guild Services text remains in the 2.0 interface',displayed==false,tostring(displayed))
 -- Removed feature routes fail closed with an informational notice.
 for _,cmd in ipairs({'lfg','raid','raids','raidtools','spoils'}) do
  c.printed={};c.env.SlashCmdList.KEEPERSWARCOMMAND(cmd)

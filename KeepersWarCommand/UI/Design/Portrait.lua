@@ -108,7 +108,7 @@ function P.Resolve(race,class,sex)
  local face=sk or P.SexKey(P.unknownSexFace)
  local src=P.source
  if src=='auto' or src=='atlas' then out.raceAtlas=rk and P.RaceAtlas(rk,face) or nil end
- if src=='temp' then out.raceTemp=P.TempPath(rk,face) end
+ if src=='temp' or (src=='auto' and rk and not out.raceAtlas) then out.raceTemp=P.TempPath(rk,face) end
  out.raceCoords=(not out.raceAtlas and not out.raceTemp and (P.raceArt or src=='sheet') and r) and r.coords or nil
  return out
 end

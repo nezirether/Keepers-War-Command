@@ -15,23 +15,26 @@ D.Hex=hex
 -- Layout and type scale (pixels).
 D.space={xs=4,sm=8,md=12,lg=16,xl=24}
 D.type={display=24,title=21,section=16,body=13,small=12,kicker=11,rank=11,number=17,numberLarge=23}
-D.size={navWidth=190,rowHeight=46,rowHeightTop=60,posterW=142,posterH=196,detailMin=250,portrait={s=20,m=34,l=56}}
+D.size={navWidth=190,rowHeight=46,rowHeightTop=60,posterW=142,posterH=232,detailMin=250,portrait={s=20,m=34,l=56,r=40}}
 
 -- Colours sampled from the KWC 2.0.8 War Room (see docs/kwc3/HYBRID_DIRECTION.md).
 local neutral={
  id='neutral',label='Neutral (all guilds)',
  colors={
-  panel=hex('070707'),row=hex('252221'),rowEdge=hex('3A332E'),frame=hex('2F1E00'),
+  base=hex('17130F'),panel=hex('0F0C0A'),row=hex('252221'),rowEdge=hex('3A332E'),frame=hex('2F1E00'),
   selected=hex('601F1C'),button=hex('592E28'),wood=hex('A67846'),woodText=hex('2A1A08'),
   gold=hex('F2CA7E'),goldDim=hex('A8741F'),text=hex('F2E8D5'),muted=hex('B3A58A'),faint=hex('7A705F'),
-  parchment=hex('D9C48F'),ink=hex('3B1B10'),danger=hex('D8574A'),success=hex('4FA84F'),warning=hex('E0A030'),
+  parchment=hex('D9C48F'),ink=hex('3B1B10'),danger=hex('D8574A'),success=hex('4FA84F'),warning=hex('E0A030'),warn=hex('E0A030'),
+  trim=hex('6E5424'),
  },
  -- Leaderboard position tiers. bg/edge are flat fills used when no texture is present.
  tiers={
-  legendary={bg=hex('2A1410'),edge=hex('A8741F'),accent=hex('FFC83D')},
-  epic={bg=hex('231533'),edge=hex('5A3A80'),accent=hex('B07CFF')},
-  elite={bg=hex('0E1D2D'),edge=hex('2D5F8C'),accent=hex('6FB4FF')},
-  standard={bg=hex('252221'),edge=hex('3A332E'),accent=hex('B3A58A')},
+  -- Flat fallbacks (no library art): coherent gold / silver / bronze, quiet ordinary rows.
+  legendary={bg=hex('33270F'),edge=hex('C9A13A'),accent=hex('FFC83D')},
+  epic={bg=hex('2A2E34'),edge=hex('9AA4B2'),accent=hex('D5DBE3')},
+  bronze={bg=hex('33200F'),edge=hex('A8683A'),accent=hex('DB8F52')},
+  elite={bg=hex('221E1B'),edge=hex('3A332E'),accent=hex('B3A58A')},
+  standard={bg=hex('1E1B18'),edge=hex('322C27'),accent=hex('B3A58A')},
  },
  textures={},
 }
@@ -78,7 +81,7 @@ function D.Color(role) return active.colors[role] or neutral.colors[role] or neu
 -- their own (the neutral guild skin). A skin with its own textures keeps them.
 local LIBRARY={rowLegendary='rank_gold',rowEpic='rank_silver',rowBronze='rank_bronze',rowElite='row_normal',
  rowStandard='row_normal',navActive='button_selected',navHover='button_hover',buttonPrimary='primary_normal',
- buttonSecondary='button_normal',tableHeader='header',windowBg='window',railBg='sidebar'}
+ buttonSecondary='button_normal',tableHeader='header',windowBg='window',railBg='sidebar',panelBg='panel',titleBar='header'}
 function D.Texture(key)
  local own=active.textures[key]
  if own then return own end

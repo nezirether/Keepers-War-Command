@@ -11,6 +11,15 @@ S.skins=Themes.entries
 local artwork=setmetatable({},{__mode='k'})
 local markers=setmetatable({},{__mode='k'})
 local skinWidgets=setmetatable({},{__mode='k'})
+local function secret(value)
+ if type(issecretvalue)~='function' then return false end
+ local ok,result=pcall(issecretvalue,value)
+ return not ok or result==true
+end
+local function readBoolean(value)
+ if secret(value) then return false end
+ return value==true
+end
 S.theme={colors=Themes.Get(Themes.default).colors,headingFace='body'}
 Kit.RegisterTheme(OWNER,S.theme)
 local active=Themes.default
@@ -241,7 +250,6 @@ function S.Active() return active end
 function S.Restore() activate(Themes.Saved()) end
 local factionEvents=CreateFrame('Frame')
 factionEvents:RegisterEvent('PLAYER_ENTERING_WORLD')
-factionEvents:RegisterEvent('PLAYER_FACTION_CHANGED')
 factionEvents:SetScript('OnEvent',function() activate(Themes.Saved()) end)
 function S.Color(role) return S.theme.colors[role] end
 function S.Code(role) return Kit.Code(S.theme.colors[role]) end
@@ -332,14 +340,15 @@ function S.Button(parent,label,variant,onClick,width,height,navTab)
  b:SetScript('OnMouseUp',function(self) self.pressed=nil;setButtonFill(self,self:IsMouseOver()) end)
  b:SetScript('OnClick',function(self) if self.enabled~=false and onClick then Kit.Safe(onClick,self) end end)
  function b:SetSelected(selected)
-  self.selected=selected and true or nil
+  self.selected=readBoolean(selected) and true or nil
   self.edge:SetShown(self.selected==true);setButtonFill(self,false)
  end
  function b:SetLabel(t) self.text:SetText(t) end
  -- Disabled buttons stay visible and explain why (no dead buttons).
  function b:SetEnabledState(enabled,reason)
-  self.enabled=enabled and true or false
-  self.reason=reason
+  -- Do not use opaque native values as button state. Unknown means disabled.
+  self.enabled=readBoolean(enabled)
+  self.reason=not secret(reason) and type(reason)=='string' and reason or nil
   -- Muted palette roles and the explanatory tooltip communicate disabled state
   -- without fading the label below readable contrast.
   self:SetAlpha(1)
@@ -401,7 +410,7 @@ function S.Segmented(parent,options,get,set,segWidth)
  end
  f:SetWidth(x)
  function f:Update()
-  local cur=get()
+  local ok,cur=pcall(get);if not ok or secret(cur) then cur=nil end
   for _,s in ipairs(self.segs) do
    local on=s.value==cur
    s.classicSlice:SetAsset((on or s.pressed) and 'tabSelected' or s.hovered and 'navHover' or 'tabNormal')
@@ -428,13 +437,21 @@ function S.Switch(parent,label,get,set,width,hint)
   self:SetHeight(math.max(26,(self.text:GetStringHeight() or 16)+8))
  end
  function b:Update()
-  local on=get() and true or false
+  local ok,value=pcall(get)
+  local readable=ok and not secret(value)
+  self.stateReadable=readable
+  local on=readable and value==true or false
   local prefix=on and 'CheckBox_Checked_' or 'CheckBox_'
   self.track:SetTexture(Kit.MEDIA..'WarRoomClassic\\'..prefix..(self:IsMouseOver() and 'Hover' or 'Normal'))
  end
  b:SetScript('OnEnter',function(self) self:Update() end)
  b:SetScript('OnLeave',function(self) self:Update() end)
- b:SetScript('OnClick',function(self) Kit.Safe(set,not get());self:Update() end)
+ b:SetScript('OnClick',function(self)
+  local ok,value=pcall(get)
+  if not ok or secret(value) then self:Update();return end
+  local current=value==true
+  Kit.Safe(set,not current);self:Update()
+ end)
  if hint then Kit.Tooltip(b,label,hint) end
  b:Update()
  return b

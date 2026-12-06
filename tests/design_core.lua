@@ -28,7 +28,7 @@ H.Check('R0 is Unranked for both factions and unknown',R.Title(0,'Horde')=='Unra
 H.Check('unknown faction never guesses a faction title',R.Title(14,nil)=='Rank 14' and R.Title(5,'Orcs')=='Rank 5')
 H.Check('invalid ranks normalise to nil',R.Normalize(15)==nil and R.Normalize(-1)==nil and R.Normalize(2.5)==nil and R.Normalize('x')==nil and R.Normalize(nil)==nil and R.Normalize('7')==7 and R.Title(99,'Horde')==nil)
 H.Check('rank labels',R.Label(14)=='R14' and R.Label(0)=='R0' and R.Label(nil)=='R?')
-H.Check('badge art stays off until verified',R.BadgeTexture(14)==nil)
+H.Check('badge art is on (verified in the native client) for R1-R14 only',R.BadgeTexture(14)=='Interface\\PvPRankBadges\\PvPRank14' and R.BadgeTexture(0)==nil and R.BadgeTexture(15)==nil)
 R.badgeArt=true
 H.Check('badge path only for R1-R14 when enabled',R.BadgeTexture(14)=='Interface\\PvPRankBadges\\PvPRank14' and R.BadgeTexture(0)==nil)
 R.badgeArt=false
@@ -44,9 +44,10 @@ H.Check('unknown race or class is never guessed',P.RaceKey('Draenei')==nil and P
 H.Check('all nine Classic classes resolve with colours',(function() for key in pairs(P.classes) do local r=P.Resolve('Human',key);if not r.classColor or r.class~=key then return false end end return true end)())
 H.Check('class names resolve case-insensitively',P.ClassKey('warlock')=='WARLOCK' and P.ClassKey('Warlock')=='WARLOCK')
 H.Check('race art stays off until the icon probe',P.Resolve('Human','MAGE').raceCoords==nil and P.Resolve('Human','MAGE').classCoords~=nil)
-P.raceArt=true
-H.Check('race coords appear only when enabled',P.Resolve('Orc','MAGE').raceCoords~=nil)
-P.raceArt=false
+P.raceArt=true;P.source='sheet'
+H.Check('race sheet coords appear only when the sheet source is selected',P.Resolve('Orc','MAGE').raceCoords~=nil)
+P.raceArt=false;P.source='auto'
+H.Check('auto source never uses the legacy sheet (atlas, then TemporaryPortrait)',P.Resolve('Orc','MAGE').raceCoords==nil and P.Resolve('Orc','MAGE').raceTemp~=nil)
 -- atlas race faces (client-provided, verified at runtime)
 H.Check('no atlas API -> no atlas face',P.Resolve('Orc','MAGE','male').raceAtlas==nil)
 c.env.C_Texture={GetAtlasInfo=function(n) if n=='raceicon128-orc-male' or n=='raceicon128-nightelf-female' or n=='raceicon128-undead-male' then return {width=128} end end}

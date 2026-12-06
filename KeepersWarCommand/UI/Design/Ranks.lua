@@ -11,8 +11,8 @@ Ranks.titles={
  Horde={'Scout','Grunt','Sergeant','Senior Sergeant','First Sergeant','Stone Guard','Blood Guard','Legionnaire','Centurion','Champion','Lieutenant General','General','Warlord','High Warlord'},
  Alliance={'Private','Corporal','Sergeant','Master Sergeant','Sergeant Major','Knight','Knight-Lieutenant','Knight-Captain','Knight-Champion','Lieutenant Commander','Commander','Marshal','Field Marshal','Grand Marshal'},
 }
--- Badge art is not verified in WoW Forever yet (E1b probe); keep it off until then.
-Ranks.badgeArt=false
+-- Verified rendering in the native WoW Forever client (dev.2 captures).
+Ranks.badgeArt=true
 Ranks.badgePath='Interface\\PvPRankBadges\\PvPRank%02d'
 
 -- Integer 0..14, or nil for anything else (nil, strings, fractions, out of range).

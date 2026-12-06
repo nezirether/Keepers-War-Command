@@ -29,9 +29,9 @@ local function pageAllowed(page)
  local ok,allowed=pcall(page.CanShow);return ok and allowed==true
 end
 local RAIL_W,STRIP_H=212,72
--- Guild Hall keeps the retained guild-service surface in the same rail position.
-local HALL={{'services','Guild Services'}}
-local inHall={services=true}
+-- Guild Services was removed from KWC 3.0 (engine data and protocol stay for compatibility).
+local HALL={}
+local inHall={}
 local hallLast,hallTabs='services',nil
 local function badgeCount(page)
  local n=page and page.Badge and select(2,pcall(page.Badge))

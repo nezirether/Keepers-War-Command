@@ -13,7 +13,7 @@ local ALIAS={
  ['World PvP Deaths']='records',['Death Leaderboard']='records',['Guild Records']='records',['Deaths & Records']='records',
  ['Scout Network']='pvp',['World PvP']='pvp',
  ['Leaderboards']='leaderboards',['PvP Leaderboard']='leaderboards',
- ['Guild Services']='services',['Guild Roster']='services',['Services']='services',
+ ['Guild Services']='dashboard',['Guild Roster']='dashboard',['Services']='dashboard',
  ['Alerts']='alerts',['Settings']='settings',['Addon Checker']='settings',
 }
 local RETIRED={
@@ -26,7 +26,7 @@ local function retired(page)
  return RETIRED[key] or key:match('^raid tools: ')~=nil
 end
 local function retiredNotice()
- K.Say('Guild LFG and Raid Tools are not part of KWC 3.0. Calls to Arms, PvP intelligence and Guild Services remain available.')
+ K.Say('Guild LFG and Raid Tools are not part of KWC 3.0. Calls to Arms and PvP intelligence remain available.')
  return false
 end
 local function resolve(page)

@@ -24,7 +24,7 @@ local savedBefore=snapshot(c.env.KWCDB)
 -- portraits
 local p=W.Portrait(root,'m')
 p:Set('Orc','WARRIOR')
-H.Check('portrait shows race abbreviation and class badge (no race art yet)',p.state.race=='Orc' and p.state.abbr=='Or' and p.state.raceArt==false and p.state.classArt==true and p.state.class=='WARRIOR' and p.state.complete)
+H.Check('portrait shows race abbreviation and class badge (no race art yet)',p.state.race=='Orc' and p.state.abbr=='Or' and p.state.raceTemp~=nil and p.state.classArt==true and p.state.class=='WARRIOR' and p.state.complete)
 p:Set(nil,nil)
 H.Check('unknown portrait shows ? and no guessed class',p.state.race==nil and p.state.abbr=='?' and p.state.class==nil and p.state.complete==false)
 D.Portrait.raceArt=true;p:Set('Troll','MAGE')
@@ -33,7 +33,7 @@ c.env.C_Texture={GetAtlasInfo=function(n) if n=='raceicon128-orc-female' then re
 p:Set('Orc','WARRIOR','female')
 H.Check('portrait uses client race atlas, hides letters',p.state.raceAtlas=='raceicon128-orc-female' and p.state.sexKnown==true and p.race.atlas=='raceicon128-orc-female' and p.abbr.shown==false)
 p:Set('Troll','MAGE','female')
-H.Check('missing atlas falls back to letters',p.state.raceAtlas==nil and p.state.raceArt==false and p.abbr.shown~=false)
+H.Check('missing atlas falls back to the client TemporaryPortrait, unknown race to letters',p.state.raceAtlas==nil and p.state.raceTemp~=nil and p.state.raceArt==true and (function() p:Set(nil,'MAGE');return p.state.raceTemp==nil and p.state.raceArt==false and p.abbr.shown~=false end)())
 c.env.C_Texture=nil
 local sizes={}
 for _,k in ipairs({'s','m','l'}) do sizes[k]=W.Portrait(root,k):GetWidth() end
@@ -92,7 +92,7 @@ H.Check('poster shows race+class portrait, reward and status',poster.portrait.st
 poster:Set(F.bounties[5])
 H.Check('unknown status has no stamp; empty reward is a dash',poster.stamp.text=='' and poster.reward.text=='—')
 poster:Set(F.bounties[6])
-H.Check('bounty with no data renders safely',poster.name.text=='Unknown Enemy' and poster.who.text=='Unknown' and poster.portrait.state.complete==false)
+H.Check('bounty with no data renders safely',poster.name.text=='Unknown Enemy' and poster.who.text=='Identity not yet observed' and poster.where.text=='Last seen: unknown' and poster.portrait.state.complete==false)
 local brow=W.BountyListRow(root,520)
 brow:Set(F.bounties[3],true)
 H.Check('list row mirrors the poster data and selection',brow.name.text=='Jainax' and brow.reward.text=='120g' and brow.stamp.text=='CLAIMED' and brow.state.selected and brow.state.tier=='epic' and brow.where.text:find('Human Mage',1,true) and brow.where.text:find('3h',1,true))
@@ -101,14 +101,14 @@ H.Check('list row mirrors the poster data and selection',brow.name.text=='Jainax
 local picked
 local nav=W.NavList(root,function(key) picked=key end,190)
 nav:Refresh('bounties',{bounties=21})
-H.Check('nav lists every approved page with the active one marked',nav.state.active=='bounties' and nav.state.count==10 and nav.buttons[5].key=='bounties' and nav.buttons[5].kwcActive==true and nav.buttons[5].badge.text=='21' and nav.buttons[1].kwcActive==false)
+H.Check('nav lists every approved page with the active one marked',nav.state.active=='bounties' and nav.state.count==9 and nav.buttons[5].key=='bounties' and nav.buttons[5].kwcActive==true and nav.buttons[5].badge.text=='21' and nav.buttons[1].kwcActive==false)
 nav.buttons[2].scripts.OnClick(nav.buttons[2])
 H.Check('nav click reports the page key',picked=='leaderboards')
 local keys={};for _,g in ipairs(D.Nav.Groups) do for _,item in ipairs(g.items) do keys[item.key]=true end end
 H.Check('raid pages are not part of the 3.0 nav model',not keys.raids and not keys.spoils and not keys.lfg and keys.dashboard and keys.leaderboards and keys.pvp and keys.bounties and keys.cta and keys.alerts and keys.settings)
 H.Check('every nav key is an existing registered War Room page',(function() for k in pairs(keys) do if not ((K.WarRoom2 and K.WarRoom2.pages[k]) or (K.V3 and K.V3.Shell.pages[k])) then return false,k end end return true end)())
 nav:Refresh('alerts',nil)
-H.Check('nav refresh reuses buttons',nav.state.count==10 and nav.buttons[9].kwcActive==true and nav.buttons[5].badge.text=='')
+H.Check('nav refresh reuses buttons',nav.state.count==9 and nav.buttons[8].kwcActive==true and nav.buttons[5].badge.text=='')
 
 -- brand header
 local hdr=W.ShellHeader(root,420)
