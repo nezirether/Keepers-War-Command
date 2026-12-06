@@ -44,7 +44,8 @@ function U.Open(page,arg)
   if W2 and W2.IsShown and W2.IsShown() then W2.Frame():Hide() end
   return Sh.Show(key,arg)
  end
- -- A name 3.0 does not know opens the dashboard; the 2.0 window is reached only through /kt v3 off.
+ -- A name 3.0 does not know says so and opens the dashboard; the 2.0 window is reached only through /kt v3 off.
+ if page and page~='' and K.Say then K.Say('No 3.0 page named "'..tostring(page)..'"; showing the War Room.') end
  return Sh.Show('dashboard',arg)
 end
 function U.Refresh() legacyRefresh();Sh.Refresh() end
