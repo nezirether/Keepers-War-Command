@@ -179,9 +179,12 @@ function W.Portrait(parent,sizeKey)
  function f:Set(race,class,sex)
   local r=D.Portrait.Resolve(race,class,sex)
   self.state={race=r.race,class=r.class,abbr=r.raceAbbr,classAbbr=r.classAbbr,complete=r.complete,
-   raceAtlas=r.raceAtlas,sexKnown=r.sexKnown,raceArt=(r.raceCoords~=nil or r.raceAtlas~=nil),classArt=r.classCoords~=nil,classColor=r.classColor,describe=D.Portrait.Describe(race,class)}
+   raceAtlas=r.raceAtlas,raceTemp=r.raceTemp,sexKnown=r.sexKnown,raceArt=(r.raceCoords~=nil or r.raceAtlas~=nil or r.raceTemp~=nil),classArt=r.classCoords~=nil,classColor=r.classColor,describe=D.Portrait.Describe(race,class)}
   if r.raceAtlas then
    self.race:SetAtlas(r.raceAtlas);self.race:SetTexCoord(0,1,0,1)
+   self.race:Show();self.abbr:Hide()
+  elseif r.raceTemp then
+   self.race:SetTexture(r.raceTemp);self.race:SetTexCoord(0.08,0.92,0.08,0.92)
    self.race:Show();self.abbr:Hide()
   elseif r.raceCoords then
    self.race:SetTexture(D.Portrait.raceTexture);self.race:SetTexCoord(r.raceCoords[1],r.raceCoords[2],r.raceCoords[3],r.raceCoords[4])
@@ -205,6 +208,7 @@ function W.RankBadge(parent)
  local f=frame(parent,120,16)
  f.chip=fill(f,'frame','BACKGROUND');f.chip:SetPoint('TOPLEFT',f,'TOPLEFT',0,0);f.chip:SetSize(26,16)
  f.label=text(f,D.type.rank,'gold','narrow');f.label:SetPoint('CENTER',f.chip,'CENTER',0,0)
+ f.icon=f:CreateTexture(nil,'ARTWORK');f.icon:SetSize(16,16);f.icon:SetPoint('LEFT',f.chip,'RIGHT',4,0);f.icon:Hide()
  f.title=text(f,D.type.rank,'muted','narrow');f.title:SetPoint('LEFT',f.chip,'RIGHT',6,0)
  -- faction nil falls back to the race's faction, then to "Rank N".
  function f:Set(rank,faction,race)
@@ -212,7 +216,11 @@ function W.RankBadge(parent)
   faction=D.Ranks.Faction(faction) or (race and (D.Portrait.Resolve(race,nil).faction)) or nil
   local title=D.Ranks.Title(n,faction)
   self.label:SetText(D.Ranks.Label(n));self.title:SetText(title or '')
-  self.state={rank=n,label=D.Ranks.Label(n),title=title,faction=faction}
+  local badge=D.Ranks.BadgeTexture(n)
+  self.title:ClearAllPoints()
+  if badge then self.icon:SetTexture(badge);self.icon:Show();self.title:SetPoint('LEFT',self.icon,'RIGHT',4,0)
+  else self.icon:Hide();self.title:SetPoint('LEFT',self.chip,'RIGHT',6,0) end
+  self.state={rank=n,label=D.Ranks.Label(n),title=title,faction=faction,badge=badge}
  end
  return f
 end
@@ -224,12 +232,21 @@ function W.LeaderRow(parent,width)
  local f=frame(parent,width or 520,top)
  f.bg=skinned(f,'rowStandard','row','BACKGROUND');f.bg:SetAllPoints(f)
  f.edge=fill(f,'rowEdge','BORDER');f.edge:SetPoint('BOTTOMLEFT');f.edge:SetPoint('BOTTOMRIGHT');f.edge:SetHeight(1)
+ -- Thin placement trim (1px, scales with the row); only shown for the top three.
+ f.trimTop=fill(f,'gold','ARTWORK');f.trimTop:SetPoint('TOPLEFT');f.trimTop:SetPoint('TOPRIGHT');f.trimTop:SetHeight(1);f.trimTop:Hide()
+ f.trimBottom=fill(f,'gold','ARTWORK');f.trimBottom:SetPoint('BOTTOMLEFT');f.trimBottom:SetPoint('BOTTOMRIGHT');f.trimBottom:SetHeight(1);f.trimBottom:Hide()
  f.sel=fill(f,'selected','ARTWORK');f.sel:SetAllPoints(f);f.sel:SetAlpha(0.28);f.sel:Hide()
- f.mark=text(f,D.type.number,'muted','narrow');f.mark:SetPoint('LEFT',f,'LEFT',10,0);f.mark:SetWidth(36)
+ f.mark=text(f,D.type.number,'muted','body');f.mark:SetPoint('LEFT',f,'LEFT',6,0);f.mark:SetWidth(40);f.mark:SetJustifyH('CENTER')
  f.portrait=W.Portrait(f,'m');f.portrait:SetPoint('LEFT',f,'LEFT',52,0)
- f.name=text(f,D.type.body+1,'text','display');f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',10,-1)
+ -- Names use the client's body face (readable at small sizes, full glyph set); the
+ -- calligraphic display face is reserved for page titles.
+ f.name=text(f,D.type.body+1,'text','body');f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',10,0)
+ f.name:SetWidth(230);f.name:SetJustifyH('LEFT');if f.name.SetWordWrap then f.name:SetWordWrap(false) end;if f.name.SetMaxLines then f.name:SetMaxLines(1) end
+ if K.Kit and K.Kit.SetFont then K.Kit.SetFont(f.name,'body',D.type.body+1,'OUTLINE') end
  f.rank=W.RankBadge(f);f.rank:SetPoint('TOPLEFT',f.name,'BOTTOMLEFT',0,-3)
- f.value=text(f,D.type.number,'text','display');f.value:SetPoint('RIGHT',f,'RIGHT',-14,0);f.value:SetJustifyH('RIGHT')
+ f.value=text(f,D.type.number+2,'text','narrow');f.value:SetPoint('RIGHT',f,'RIGHT',-14,4);f.value:SetJustifyH('RIGHT');f.value:SetWidth(120)
+ if K.Kit and K.Kit.SetFont then K.Kit.SetFont(f.value,'narrow',D.type.number+2,'OUTLINE') end
+ f.delta=text(f,D.type.kicker,'faint','narrow');f.delta:SetPoint('TOPRIGHT',f.value,'BOTTOMRIGHT',0,-1);f.delta:SetJustifyH('RIGHT');f.delta:SetWidth(120)
  function f:Set(entry,position,selected)
   entry=entry or {}
   local tier=D.PositionTier(position)
@@ -243,13 +260,23 @@ function W.LeaderRow(parent,width)
   local top1=tier=='legendary'
   self:SetHeight(top1 and D.size.rowHeightTop or D.size.rowHeight)
   self.mark:SetText('#'..tostring(position or '?'))
-  local c=style.accent;if self.mark.SetTextColor then self.mark:SetTextColor(c[1],c[2],c[3],1) end
+  local medal=position and position<=3
+  local c=style.accent
+  if position==2 then c={0.82,0.85,0.9,1} elseif position==3 then c={0.86,0.55,0.3,1} end
+  if self.mark.SetTextColor then self.mark:SetTextColor(c[1],c[2],c[3],1) end
+  if K.Kit and K.Kit.SetFont then K.Kit.SetFont(self.mark,'body',medal and D.type.number+3 or D.type.body+1,'OUTLINE') end
+  self.trimTop:SetShown(medal and true or false);self.trimBottom:SetShown(medal and true or false)
+  if medal then paintTex(self.trimTop,{c[1],c[2],c[3],0.85});paintTex(self.trimBottom,{c[1],c[2],c[3],0.85}) end
   self.portrait:Set(entry.race,entry.class,entry.sex)
   self.name:SetText(entry.name or 'Unknown')
+  local pr=D.Portrait.Resolve(entry.race,entry.class,entry.sex)
+  local nc=pr.classColor or color('text');if self.name.SetTextColor then self.name:SetTextColor(nc[1],nc[2],nc[3],1) end
   self.rank:Set(entry.rank,entry.faction,entry.race)
   self.value:SetText(D.Number(entry.value))
+  local dv=tonumber(entry.delta)
+  self.delta:SetText(dv and ((dv>=0 and '+' or '')..D.Number(dv)..' this week') or '')
   self.state={tier=tier,position=position,name=entry.name,value=entry.value,selected=selected and true or false,
-   textured=path~=nil,height=self:GetHeight()}
+   textured=path~=nil,height=self:GetHeight(),medal=medal and true or false,delta=dv}
   self.selected=selected and true or false
   if selected then self.sel:Show() else self.sel:Hide() end
  end

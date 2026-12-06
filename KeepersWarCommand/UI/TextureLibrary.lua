@@ -549,10 +549,11 @@ local function faction()
  if value=='Horde' or value=='Alliance' then return value end
  return 'Shared'
 end
-function L.Faction() return faction() end
+-- L.forced is set only by the dev preview (presentation, never the real faction).
+function L.Faction() if L.forced=='Horde' or L.forced=='Alliance' or L.forced=='Shared' then return L.forced end;return faction() end
 function L.Path(key,theme)
- if type(key)~='string' then return nil end
- theme=theme or faction()
+ if L.disabled or type(key)~='string' then return nil end -- L.disabled: preview comparison against the native/flat fallback
+ theme=theme or L.Faction()
  local file=L.assets[theme] and L.assets[theme][key]
  if not file then theme='Shared';file=L.assets.Shared[key] end
  if not file then return nil end

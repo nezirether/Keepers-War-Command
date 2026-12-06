@@ -28,6 +28,7 @@ end
 -- board: 'world' | 'battleground' | 'lifetime'. Returns leader entries in rank
 -- order; members without stats are appended unranked (value=nil).
 function Data.Leaders(board,query)
+ if V.Preview and V.Preview.active then return V.Preview.Leaders(board,query) end -- /kt visual fixtures
  local roster=Data.Roster()
  local fac=faction()
  local out={}
@@ -43,6 +44,7 @@ end
 
 function Data.MyPosition(board)
  local me=K.PvP and K.PvP.PlayerName and K.PvP.PlayerName()
+ if V.Preview and V.Preview.active then me=V.Preview.Me() end
  if not me then return end
  local list=Data.Leaders(board)
  for i,e in ipairs(list) do
