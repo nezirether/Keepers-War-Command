@@ -102,3 +102,15 @@ function T.Group(n)
  local s=tostring(n);local out=s:reverse():gsub('(%d%d%d)','%1,'):reverse()
  return (out:gsub('^,',''))
 end
+
+-- Approved pre-oriented faction art (private intake, 32-bit alpha TGA). Native
+-- texture objects point straight at the files: no tiling, rotation or recolor.
+-- Stretch happens only along a rail's long axis. When art is off, or a piece
+-- fails to load, the matte bezel underneath remains the complete frame.
+T.art=true
+T.artRoot='Interface\\AddOns\\KeepersWarCommand\\Media\\Dispatch\\'
+T.artPieces={'frame_top','frame_right','frame_bottom','frame_left','cap_tl','cap_tr','cap_br','cap_bl','standard_inset','nav_notch'}
+function T.ArtPath(faction,piece)
+ if faction~='Horde' and faction~='Alliance' then faction='Horde' end
+ return T.artRoot..faction..'\\'..piece..'.tga'
+end

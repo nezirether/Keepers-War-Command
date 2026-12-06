@@ -69,6 +69,29 @@ local first=Board.Rows()[1]
 H.Check('first row shows position 1 with gold medal edge and grouped readout',first.numeral.text=='1' and first.medal:IsShown() and first.cells[1].text=='7' and first.cells[1].shown~=false and first.entry.name=='Dun Rask')
 H.Check('untranslated em dash row has no medal',not Board.Rows()[11].medal:IsShown() and Board.Rows()[4].medal:IsShown()==false)
 
+
+-- Approved faction art: every piece exists as a power-of-two uncompressed 32-bit TGA at the manifest size.
+local sizes={frame_top={256,16},frame_bottom={256,16},frame_left={16,256},frame_right={16,256},cap_tl={32,32},cap_tr={32,32},cap_br={32,32},cap_bl={32,32},standard_inset={64,64},nav_notch={16,16}}
+local okAll=true
+for _,fac in ipairs({'Horde','Alliance'}) do
+ for _,piece in ipairs(B.Theme.artPieces) do
+  local rel=B.Theme.ArtPath(fac,piece):gsub('^Interface\\AddOns\\',''):gsub('\\','/')
+  local fh=io.open(rel,'rb')
+  if not fh then okAll=false else
+   local d=fh:read('*a');fh:close()
+   local w,h=d:byte(13)+d:byte(14)*256,d:byte(15)+d:byte(16)*256
+   if not (d:byte(3)==2 and d:byte(17)==32 and w==sizes[piece][1] and h==sizes[piece][2]) then okAll=false end
+  end
+ end
+end
+H.Check('all 20 faction TGA pieces resolve and match manifest size/format',okAll)
+local art=f.artPieces
+H.Check('art points at faction TGA files (no rotation/tiling calls)',art.frame_top.texture==B.Theme.ArtPath(K.Dispatch.faction,'frame_top') and art.cap_tl.texture~=nil)
+B.Theme.art=false;Board.Render()
+H.Check('art off falls back to matte bezel (pieces hidden, crest bar back)',not art.frame_top:IsShown() and f.crest:IsShown())
+B.Theme.art=true;Board.Render()
+H.Check('art on again hides the placeholder crest',art.frame_top:IsShown() and not f.crest:IsShown())
+
 -- Ellipsis by measured width; faction palette; routing.
 local fs=f.title
 local out,cut=B.Theme.Fit(fs,'AVeryLongKeeperNameThatOverflows',60)

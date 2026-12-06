@@ -141,6 +141,7 @@ local function navigate(route)
  if route and K.UI and K.UI.Open then K.UI.Open(route) end
 end
 
+local notchArt={}
 local function buildNav(parent,width,tops)
  local y=tops
  local items={}
@@ -155,6 +156,8 @@ local function buildNav(parent,width,tops)
    if item.current then
     local notch=fill(b,'ARTWORK','accent');notch:SetPoint('TOPLEFT');notch:SetPoint('BOTTOMLEFT');notch:SetWidth(4)
     b.notch=notch
+    local art=b:CreateTexture(nil,'OVERLAY');art:SetSize(16,16);art:SetPoint('LEFT',b,'LEFT',-2,0)
+    notchArt[#notchArt+1]={art=art,fill=notch}
    end
    y=y+34;items[#items+1]=b
   end
@@ -228,6 +231,22 @@ local function build()
  end
  edge('TOPLEFT','TOPRIGHT',nil,e);edge('BOTTOMLEFT','BOTTOMRIGHT',nil,e);edge('TOPLEFT','BOTTOMLEFT',e,nil);edge('TOPRIGHT','BOTTOMRIGHT',e,nil)
 
+ -- faction art: rails 16px deep, 32px caps; sits above the matte bezel, below content overlays
+ frame.art=CreateFrame('Frame',nil,frame);frame.art:SetAllPoints(frame);frame.art:SetFrameLevel(frame:GetFrameLevel()+5)
+ frame.art:EnableMouse(false)
+ local function piece(name,layer,w,h)
+  local t=frame.art:CreateTexture(nil,layer or 'ARTWORK');if w then t:SetSize(w,h) end
+  frame.artPieces[name]=t;return t
+ end
+ frame.artPieces={}
+ local rt,rb,rl,rr=piece('frame_top'),piece('frame_bottom'),piece('frame_left'),piece('frame_right')
+ rt:SetPoint('TOPLEFT',frame.art,'TOPLEFT',32,0);rt:SetPoint('TOPRIGHT',frame.art,'TOPRIGHT',-32,0);rt:SetHeight(16)
+ rb:SetPoint('BOTTOMLEFT',frame.art,'BOTTOMLEFT',32,0);rb:SetPoint('BOTTOMRIGHT',frame.art,'BOTTOMRIGHT',-32,0);rb:SetHeight(16)
+ rl:SetPoint('TOPLEFT',frame.art,'TOPLEFT',0,-32);rl:SetPoint('BOTTOMLEFT',frame.art,'BOTTOMLEFT',0,32);rl:SetWidth(16)
+ rr:SetPoint('TOPRIGHT',frame.art,'TOPRIGHT',0,-32);rr:SetPoint('BOTTOMRIGHT',frame.art,'BOTTOMRIGHT',0,32);rr:SetWidth(16)
+ local ctl,ctr,cbr,cbl=piece('cap_tl','OVERLAY',32,32),piece('cap_tr','OVERLAY',32,32),piece('cap_br','OVERLAY',32,32),piece('cap_bl','OVERLAY',32,32)
+ ctl:SetPoint('TOPLEFT');ctr:SetPoint('TOPRIGHT');cbr:SetPoint('BOTTOMRIGHT');cbl:SetPoint('BOTTOMLEFT')
+
  -- identity bar (drag handle)
  frame.bar=CreateFrame('Frame',nil,frame)
  frame.bar:SetPoint('TOPLEFT',frame,'TOPLEFT',0,0);frame.bar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',0,0);frame.bar:SetHeight(G.bar)
@@ -237,7 +256,9 @@ local function build()
  frame.barBg=fill(frame.bar,'ARTWORK','inset');frame.barBg:SetAllPoints(frame.bar)
  frame.seam=fill(frame.bar,'OVERLAY','shadow');frame.seam:SetPoint('BOTTOMLEFT');frame.seam:SetPoint('BOTTOMRIGHT');frame.seam:SetHeight(G.seam)
  frame.crest=fill(frame.bar,'OVERLAY','accent');frame.crest:SetSize(6,24);frame.crest:SetPoint('LEFT',frame.bar,'LEFT',16,0)
- frame.brand=text(frame.bar,14,'text');frame.brand:SetPoint('LEFT',frame.bar,'LEFT',30,0);frame.brand:SetText('KEEPERS WAR COMMAND')
+ frame.crestArt=frame.art:CreateTexture(nil,'OVERLAY');frame.crestArt:SetSize(28,28);frame.crestArt:SetPoint('LEFT',frame.bar,'LEFT',22,0)
+ frame.artPieces.standard_inset=frame.crestArt
+ frame.brand=text(frame.bar,14,'text');frame.brand:SetPoint('LEFT',frame.bar,'LEFT',58,0);frame.brand:SetText('KEEPERS WAR COMMAND')
  frame.faction=text(frame.bar,11,'muted','RIGHT');frame.faction:SetPoint('RIGHT',frame.bar,'RIGHT',-96,0)
  frame.menuBtn=button(frame.bar,'Menu',64,26,function() state.menu=not state.menu;Board.Render() end)
  frame.menuBtn:SetPoint('RIGHT',frame.bar,'RIGHT',-84,0)
@@ -288,6 +309,18 @@ local function build()
  frame:SetScript('OnEvent',function() if frame:IsShown() then Board.QueueRefresh() end end)
  frame:SetScript('OnHide',function() untip() end)
  return frame
+end
+
+-- Points every art piece at the active faction's TGA, or hides them (matte fallback).
+function Board.ApplyArt(fname)
+ local on=T.art and true or false
+ for name,tex in pairs(frame.artPieces) do
+  if on then tex:SetTexture(T.ArtPath(fname,name));tex:Show() else tex:Hide() end
+ end
+ frame.crest:SetShown(not on)
+ for _,n in ipairs(notchArt) do
+  if on then n.art:SetTexture(T.ArtPath(fname,'nav_notch'));n.art:Show();n.fill:Hide() else n.art:Hide();n.fill:Show() end
+ end
 end
 
 -- ---------------------------------------------------------------- arrange + render
@@ -352,6 +385,7 @@ function Board.Render()
  K.Dispatch.faction=fname
  applyPalette(pal)
  frame.faction:SetText(fname:upper())
+ Board.ApplyArt(fname)
  state.mode=Board.ResolveMode()
  L=Board.Layout(state.mode)
  arrange()
