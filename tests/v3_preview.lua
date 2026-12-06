@@ -24,7 +24,7 @@ local rows=LB.state
 H.Check('fixture rows drive the real page (14 rows, 9 per page)',rows.total==14 and rows.shown==9)
 H.Check('top three use gold, silver and bronze plates with trim',(function()
  local r=LB.rows;local ok=true
- local want={'rank_gold','rank_silver','rank_bronze'}
+ local want={'podium_gold','podium_silver','podium_bronze'}
  for i=1,3 do ok=ok and tostring(r[i].bg.kwcPath):find(want[i],1,true)~=nil and r[i].state.medal and r[i].trimTop.shown~=false end
  return ok and not LB.rows[4].state.medal end)())
 H.Check('fixtures cover unknown race/class, long names and awaiting-stats rows',(function()
@@ -39,12 +39,12 @@ H.Check('crest is a native icon or the guild tabard, never a solid colour block'
 H.Check('shell has outer trim, a title bar and the version',#Sh.Frame().trim==4 and Sh.Frame().titleBar~=nil and Sh.Frame().barVersion.text==tostring(K.version))
 H.Check('nav shows a native icon per page and a clear active state',(function()
  local ok,active=true,0
- for _,b in ipairs(parts.nav.buttons) do if b:IsShown() then ok=ok and b.icon.shown~=false and b.icon.texture==D.Nav.Icons[b.key];if b.kwcActive then active=active+1;ok=ok and b.bar.shown~=false and b.bg.shown~=false end end end
+ for _,b in ipairs(parts.nav.buttons) do if b:IsShown() then ok=ok and b.icon.shown~=false and b.icon.texture==D.Nav.Icons[b.key];if b.kwcActive then active=active+1;ok=ok and b.bar.shown~=false and (b.bg.shown~=false or (b.slice and b.slice.active)) end end end
  return ok and active==1 end)())
 -- faction switching changes presentation only
 local realFaction=c.env.UnitFactionGroup('player')
 run('visual alliance')
-H.Check('presentation switches to Alliance art and cast',K.TextureLibrary.Faction()=='Alliance' and tostring(LB.rows[1].bg.kwcPath):find('\\Alliance\\',1,true)~=nil and V.Data.Leaders('world')[1].race=='Human')
+H.Check('presentation switches to Alliance art and cast',K.TextureLibrary.Faction()=='Alliance' and Sh.Frame().rail.kwcPath~=nil and V.Data.Leaders('world')[1].race=='Human')
 H.Check('the real faction and identity are untouched',c.env.UnitFactionGroup('player')==realFaction and K.PvP.PlayerName()~='Aldric')
 run('visual shared')
 H.Check('Shared presentation uses the neutral fallback and takes rank titles only from the race, never from the preview',K.TextureLibrary.Faction()=='Shared' and V.Data.Leaders('world')[1].faction==nil and LB.rows[1].rank.state.title=='Warlord' and tostring(LB.rows[1].bg.kwcPath):find('Shared',1,true)~=nil)

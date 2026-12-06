@@ -23,14 +23,14 @@ c.faction='Horde';c.env.UnitFactionGroup=function() return c.faction end
 V.Shell.Show('leaderboards');V.Shell.Update()
 local row=V.Pages.Leaderboards.rows[1]
 local function setRow(pos) row:Set({name='Brakka',class='WARRIOR',value=10},pos,false);return row.bg.kwcPath or '' end
-H.Check('rank 1 uses gold art',setRow(1):find('rank_gold',1,true)~=nil)
-H.Check('rank 2 uses silver art',setRow(2):find('rank_silver',1,true)~=nil)
-H.Check('rank 3 uses bronze art',setRow(3):find('rank_bronze',1,true)~=nil)
+H.Check('rank 1 uses gold art',setRow(1):find('podium_gold',1,true)~=nil)
+H.Check('rank 2 uses silver art',setRow(2):find('podium_silver',1,true)~=nil)
+H.Check('rank 3 uses bronze art',setRow(3):find('podium_bronze',1,true)~=nil)
 H.Check('rank 4 and 5 are flat rows without the ornate library plate',setRow(4)=='' and setRow(5)=='' and row.bg.kwcFlat~=nil)
-H.Check('row art follows the faction',setRow(1):find('\\Horde\\',1,true)~=nil)
+H.Check('podium art is the shared original material',setRow(1):find('WarRoom3\\Shared\\podium_gold',1,true)~=nil)
 c.faction='Alliance';V.Shell.Frame():GetScript('OnEvent')(V.Shell.Frame(),'PLAYER_FACTION_CHANGED')
 H.Check('faction change repaints the window and rail',V.Shell.Frame().bg.kwcPath:find('\\Alliance\\window',1,true)~=nil and V.Shell.Frame().rail.kwcPath:find('\\Alliance\\sidebar',1,true)~=nil)
-H.Check('and rows repaint on their next update',setRow(1):find('\\Alliance\\rank_gold',1,true)~=nil)
+H.Check('and rows repaint on their next update',setRow(1):find('podium_gold',1,true)~=nil)
 
 -- the guild-branded Trogdor skin keeps its own art; bronze falls back to its own epic row
 skin('trogdor')
@@ -39,7 +39,7 @@ H.Check('trogdor skin keeps its own heraldry (no library art)',p1:find('WarRoomC
 skin('neutral')
 
 -- library absent: flat fallback, no errors
-K.TextureLibrary=nil;V.Shell.Update()
+K.TextureLibrary=nil;D.Art.rowLegendary={};D.Art.rowEpic={};D.Art.rowBronze={};V.Shell.Update()
 H.Check('without the library rows fall back to flat fills',setRow(1)=='' and row.bg.kwcFlat~=nil)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 

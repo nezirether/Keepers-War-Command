@@ -7,6 +7,8 @@ local c=w:Client('Ash Ember')
 w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
 local K=c.env.KWC;local D=K.Design
 local root=c.env.CreateFrame('Frame',nil,c.env.UIParent)
+-- start from an empty registry so the test does not depend on shipped files
+for _,t in pairs(D.Art) do for k in pairs(t) do t[k]=nil end end
 H.Check('no art registered: keys fall back to nothing',D.ArtPath('frameEdge')==nil and D.ArtPath('portraitRing')==nil)
 D.Art.frameEdge.Shared='frame_edge';D.Art.titleBar.Horde='title_bar';D.Art.titleBar.Alliance='title_bar'
 H.Check('shared art resolves to the Shared folder',D.ArtPath('frameEdge')==D.WR3Root..'Shared\\frame_edge.tga')

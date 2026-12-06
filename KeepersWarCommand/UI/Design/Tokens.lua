@@ -100,18 +100,20 @@ local function faction()
  if f=='Horde' or f=='Alliance' then return f end
 end
 function D.ArtPath(key)
+ local lib=KWC and KWC.TextureLibrary
+ if lib and lib.disabled then return nil end -- /kt visual art: native/flat comparison turns original art off too
  local reg=D.Art[key]
- if not reg then return nil end
+ if not reg or next(active.textures)~=nil then return nil end -- a skin that ships its own art set keeps it
  local f=faction()
  local name=(f and reg[f]) or reg.Shared
  if not name then return nil end
  return D.WR3Root..((f and reg[f]) and f or 'Shared')..'\\'..name..'.tga'
 end
 function D.Texture(key)
- local art=D.ArtPath(key)
- if art then return art end
  local own=active.textures[key]
  if own then return own end
+ local art=D.ArtPath(key)
+ if art then return art end
  if next(active.textures)==nil and LIBRARY[key] then
   local lib=KWC and KWC.TextureLibrary
   return lib and lib.Path(LIBRARY[key]) or nil
