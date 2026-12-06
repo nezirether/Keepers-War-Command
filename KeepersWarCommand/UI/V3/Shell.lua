@@ -82,7 +82,7 @@ local function build()
  close.label=D.Widgets.text(close,D.type.section,'muted','body');close.label:SetPoint('CENTER');close.label:SetText('x')
  close:SetScript('OnClick',function() frame:Hide() end)
  -- Brand follows guild changes and skin switches.
- frame:RegisterEvent('PLAYER_GUILD_UPDATE');frame:RegisterEvent('PLAYER_FACTION_CHANGED');frame:RegisterEvent('PLAYER_ENTERING_WORLD')
+ frame:RegisterEvent('PLAYER_GUILD_UPDATE');frame:RegisterEvent('PLAYER_ENTERING_WORLD')
  frame:SetScript('OnEvent',function() D.Repaint();S.ApplyBrand() end)
  frame:Hide()
 end

@@ -241,7 +241,6 @@ function S.Active() return active end
 function S.Restore() activate(Themes.Saved()) end
 local factionEvents=CreateFrame('Frame')
 factionEvents:RegisterEvent('PLAYER_ENTERING_WORLD')
-factionEvents:RegisterEvent('PLAYER_FACTION_CHANGED')
 factionEvents:SetScript('OnEvent',function() activate(Themes.Saved()) end)
 function S.Color(role) return S.theme.colors[role] end
 function S.Code(role) return Kit.Code(S.theme.colors[role]) end

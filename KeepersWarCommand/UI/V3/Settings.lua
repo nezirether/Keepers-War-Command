@@ -56,7 +56,7 @@ function S.Rows()
  alert('Enemy slain popup','When a guildmate earns an honorable kill in the open world.',flag('pvpKillAlerts',true),function(x) call('WorldPvPKills','SetEnabled',x) end,'kill')
  alert('Enemy slain sound',nil,flag('pvpKillSound',true),function(x) call('WorldPvPKills','SetSound',x) end,'kill audio')
  alert('Share my kills with the guild',nil,flag('pvpKillBroadcast',true),function(x) call('WorldPvPKills','SetBroadcast',x) end,'kill privacy')
- alert('Bounty target spotted popup','When an active bounty or watched enemy appears on screen.',function() return K.BountyAlerts and K.BountyAlerts.Status() end,function(x) call('BountyAlerts','SetEnabled',x) end,'bounty watch')
+ alert('Bounty target spotted popup','When an active bounty or watched enemy appears on screen.',flag('bountyAlerts',true),function(x) call('BountyAlerts','SetEnabled',x) end,'bounty watch')
  alert('New call to arms popup',nil,flag('ctaPopup',true),function(x) v().ctaPopup=x and true or false end,'cta')
  add{page='alerts',section='Alerts',label='Preview: guildmate slain',kind='action',keys='test demo',run=function() call('WorldPvPDeaths','Demo') end}
  add{page='alerts',section='Alerts',label='Preview: enemy slain',kind='action',keys='test demo',run=function() call('WorldPvPKills','Demo') end}
