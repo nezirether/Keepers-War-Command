@@ -22,7 +22,10 @@
     "D.Art.buttonPrimary.Shared": "button_primary",
     "D.Art.buttonSecondary": "unregistered; original master missing; old secondary fallback retained",
     "D.Art.frameEdge/D.Art.frameCorner": "unregistered; pair failed alignment validation",
-    "D.Art.rowLegendary/rowEpic/rowBronze": "unregistered as a set pending silver contrast correction"
+    "D.Art.rowLegendary/rowEpic/rowBronze": "Registered as a full podium set; silver tint provides ~4.70:1 white-text contrast on the measured center crop.",
+    "D.Art.rowLegendary.Shared": "podium_gold",
+    "D.Art.rowEpic.Shared": "podium_silver",
+    "D.Art.rowBronze.Shared": "podium_bronze"
   },
   "secondary_button_fallback": "preserved; no D.Art.buttonSecondary registration",
   "visual_approval": "not granted by this technical conversion",
@@ -335,8 +338,8 @@
         32
       ],
       "target_mode": "RGB",
-      "status": "converted_unregistered",
-      "decision": "Source and X seam pass; held together until the complete podium set is readable. Current rowEpic tint yields only 3.41:1 white-text contrast for silver; gold/bronze are not applied alone.",
+      "status": "accepted_registered",
+      "decision": "Registered after the current W.LeaderRow X-tiling support; converted X seam is within measured limits. Silver uses the updated 0.30/0.32/0.36 vertex tint.",
       "crop_box_xyxy": [
         0,
         0,
@@ -350,7 +353,8 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "3c3fab89de7d7c8ebf5fd63c0e0ce757327ea3212b03c0c0464f8452fb41f58f"
     },
     {
       "id": "shared_podium_silver",
@@ -369,8 +373,8 @@
         32
       ],
       "target_mode": "RGB",
-      "status": "rejected",
-      "decision": "Rejected for current registration: with the latest rowEpic vertex tint (0.42,0.44,0.5), converted source average center luminance is 74.84 and white-text contrast is approximately 3.41:1. A darker runtime tone or darker original is needed before podium set acceptance.",
+      "status": "accepted_registered",
+      "decision": "Registered after the current W.LeaderRow X-tiling support; converted X seam is within measured limits. Silver uses the updated 0.30/0.32/0.36 vertex tint.",
       "crop_box_xyxy": [
         190,
         256,
@@ -384,7 +388,10 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "f5c6180e500fe84b4eaf3c3c09a8a0160eac76a386988981ed618a065f308abc",
+      "post_tint_center_luminance": 54.2,
+      "white_text_contrast_ratio": 4.7
     },
     {
       "id": "shared_podium_bronze",
@@ -403,8 +410,8 @@
         32
       ],
       "target_mode": "RGB",
-      "status": "converted_unregistered",
-      "decision": "Source and X seam pass; held together until the complete podium set is readable. Current rowEpic tint yields only 3.41:1 white-text contrast for silver; gold/bronze are not applied alone.",
+      "status": "accepted_registered",
+      "decision": "Registered after the current W.LeaderRow X-tiling support; converted X seam is within measured limits. Silver uses the updated 0.30/0.32/0.36 vertex tint.",
       "crop_box_xyxy": [
         0,
         220,
@@ -418,7 +425,8 @@
         "bits": 24,
         "descriptor": 0
       },
-      "candidate_alpha_extrema": null
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "2db90472f07fc4e40b47f4cfc8a4325a6cef344cc2a9a962eb1df7910bc66771"
     },
     {
       "id": "shared_portrait_ring",
@@ -513,5 +521,8 @@
       "status": "missing",
       "decision": "No source file in R1; existing secondary button fallback remains unchanged."
     }
-  ]
+  ],
+  "registration_count": 11,
+  "rejected_count": 2,
+  "missing_count": 1
 }

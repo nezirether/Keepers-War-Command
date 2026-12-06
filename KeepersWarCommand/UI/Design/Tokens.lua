@@ -92,6 +92,7 @@ D.Art.portraitRing.Shared='portrait_ring'
 D.Art.titleBar.Horde='title_bar';D.Art.titleBar.Alliance='title_bar'
 D.Art.railCloth.Horde='rail_cloth';D.Art.railCloth.Alliance='rail_cloth'
 D.Art.navActive.Horde='nav_active';D.Art.navActive.Alliance='nav_active'
+D.Art.rowLegendary.Shared='podium_gold';D.Art.rowEpic.Shared='podium_silver';D.Art.rowBronze.Shared='podium_bronze'
 D.Art.buttonPrimary.Shared='button_primary'
 local function faction()
  local lib=KWC and KWC.TextureLibrary
