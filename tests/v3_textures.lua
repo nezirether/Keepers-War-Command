@@ -26,7 +26,7 @@ local function setRow(pos) row:Set({name='Brakka',class='WARRIOR',value=10},pos,
 H.Check('rank 1 uses gold art',setRow(1):find('rank_gold',1,true)~=nil)
 H.Check('rank 2 uses silver art',setRow(2):find('rank_silver',1,true)~=nil)
 H.Check('rank 3 uses bronze art',setRow(3):find('rank_bronze',1,true)~=nil)
-H.Check('rank 4 and 5 use the normal row',setRow(4):find('row_normal',1,true)~=nil and setRow(5):find('row_normal',1,true)~=nil)
+H.Check('rank 4 and 5 are flat rows without the ornate library plate',setRow(4)=='' and setRow(5)=='' and row.bg.kwcFlat~=nil)
 H.Check('row art follows the faction',setRow(1):find('\\Horde\\',1,true)~=nil)
 c.faction='Alliance';V.Shell.Frame():GetScript('OnEvent')(V.Shell.Frame(),'PLAYER_FACTION_CHANGED')
 H.Check('faction change repaints the window and rail',V.Shell.Frame().bg.kwcPath:find('\\Alliance\\window',1,true)~=nil and V.Shell.Frame().rail.kwcPath:find('\\Alliance\\sidebar',1,true)~=nil)

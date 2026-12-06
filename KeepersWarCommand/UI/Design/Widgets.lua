@@ -102,7 +102,10 @@ function W.NavList(parent,onSelect,width)
     if not b then
      b=CreateFrame('Button',nil,self);b:SetSize(self:GetWidth(),34)
      b.bg=skinned(b,'navActive','selected','BACKGROUND');b.label=text(b,D.type.body,'text','body');b.badge=text(b,D.type.small,'gold','body')
-     b.bar=fill(b,'gold','ARTWORK');b.bar:SetPoint('TOPLEFT');b.bar:SetPoint('BOTTOMLEFT');b.bar:SetWidth(3);b.bar:Hide()
+     b.glow=fill(b,'gold','BORDER');b.glow:SetAllPoints(b);b.glow:SetAlpha(0.16);b.glow:Hide()
+     b.lineT=fill(b,'gold','ARTWORK');b.lineT:SetPoint('TOPLEFT');b.lineT:SetPoint('TOPRIGHT');b.lineT:SetHeight(1);b.lineT:SetAlpha(0.6);b.lineT:Hide()
+     b.lineB=fill(b,'goldDim','ARTWORK');b.lineB:SetPoint('BOTTOMLEFT');b.lineB:SetPoint('BOTTOMRIGHT');b.lineB:SetHeight(1);b.lineB:Hide()
+     b.bar=fill(b,'gold','ARTWORK');b.bar:SetPoint('TOPLEFT');b.bar:SetPoint('BOTTOMLEFT');b.bar:SetWidth(4);b.bar:Hide()
      b.hover=fill(b,'selected','BORDER');b.hover:SetAllPoints(b);b.hover:SetAlpha(0.35);b.hover:Hide()
      b.icon=b:CreateTexture(nil,'ARTWORK');b.icon:SetSize(20,20);b.icon:SetPoint('LEFT',b,'LEFT',12,0);b.icon:SetTexCoord(0.08,0.92,0.08,0.92)
      b.label:SetPoint('LEFT',b.icon,'RIGHT',9,0);b.badge:SetPoint('RIGHT',b,'RIGHT',-10,0)
@@ -113,7 +116,7 @@ function W.NavList(parent,onSelect,width)
     end
     b.key=row.key;b:ClearAllPoints();b:SetPoint('TOPLEFT',self,'TOPLEFT',0,-y);b:Show()
     b.label:SetText(row.label);b.badge:SetText(row.badge and tostring(row.badge) or '')
-    if row.active then b.bg:Show();b.bar:Show();b.hover:Hide() else b.bg:Hide();b.bar:Hide() end
+    if row.active then b.bg:Show();b.bar:Show();b.glow:Show();b.lineT:Show();b.lineB:Show();b.hover:Hide() else b.bg:Hide();b.bar:Hide();b.glow:Hide();b.lineT:Hide();b.lineB:Hide() end
     local ic=D.Nav.Icons[row.key];if ic then b.icon:SetTexture(ic);b.icon:Show() else b.icon:Hide() end
     local lc=color(row.active and 'gold' or 'text');if b.label.SetTextColor then b.label:SetTextColor(lc[1],lc[2],lc[3],1) end
     b.kwcActive=row.active
@@ -189,7 +192,8 @@ function W.Portrait(parent,sizeKey,opts)
  f.race=f:CreateTexture(nil,'ARTWORK');f.race:SetAllPoints(f.face)
  f.abbr=text(f,math.max(9,math.floor(px*0.32)),'text','body');f.abbr:SetPoint('CENTER',f,'CENTER',0,0)
  local bp=math.max(10,math.floor(px*0.4))
- f.badge=frame(f,bp,bp);f.badge:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',2,-2)
+ f.badge=frame(f,bp,bp)
+ if opts and opts.badgeBelow then f.badge:SetSize(22,22);f.badge:SetPoint('TOPLEFT',f,'BOTTOMLEFT',0,-3) else f.badge:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',2,-2) end
  f.badge.bg=fill(f.badge,'row','BACKGROUND');f.badge.bg:SetAllPoints(f.badge)
  f.badge.icon=f.badge:CreateTexture(nil,'ARTWORK');f.badge.icon:SetAllPoints(f.badge)
  f.badge.letter=text(f.badge,math.max(8,math.floor(bp*0.62)),'ink','body');f.badge.letter:SetPoint('CENTER')
@@ -210,6 +214,7 @@ function W.Portrait(parent,sizeKey,opts)
    self.race:Hide();self.abbr:SetText(r.raceAbbr);self.abbr:Show()
   end
   if opts and opts.noBadge then self.badge:Hide();return end
+  self.badge:Show()
   if r.classColor then paintTex(self.badge.bg,r.classColor) else paintTex(self.badge.bg,color('faint')) end
   if r.classCoords then
    self.badge.icon:SetTexture(D.Portrait.classTexture);self.badge.icon:SetTexCoord(r.classCoords[1],r.classCoords[2],r.classCoords[3],r.classCoords[4])
@@ -292,11 +297,11 @@ function W.LeaderRow(parent,width)
  if f.sub.SetWordWrap then f.sub:SetWordWrap(false) end
  f.rank=W.RankBadge(f,{compact=true});f.rank:SetPoint('LEFT',f,'LEFT',C.rank,0)
  f.classIcon=f:CreateTexture(nil,'ARTWORK');f.classIcon:SetSize(22,22);f.classIcon:SetPoint('LEFT',f,'LEFT',C.class,0)
- f.classText=text(f,D.type.kicker,'muted','narrow');f.classText:SetPoint('LEFT',f.classIcon,'RIGHT',4,0);f.classText:SetWidth(48);f.classText:SetJustifyH('LEFT')
+ f.classText=text(f,D.type.small,'text','narrow');f.classText:SetPoint('LEFT',f.classIcon,'RIGHT',4,0);f.classText:SetWidth(48);f.classText:SetJustifyH('LEFT')
  if f.classText.SetWordWrap then f.classText:SetWordWrap(false) end
  f.value=text(f,D.type.number+3,'text','narrow');f.value:SetPoint('RIGHT',f,'RIGHT',-14,5);f.value:SetJustifyH('RIGHT');f.value:SetWidth(84)
  if K.Kit and K.Kit.SetFont then K.Kit.SetFont(f.value,'narrow',D.type.number+3,'OUTLINE') end
- f.delta=text(f,D.type.kicker,'faint','narrow');f.delta:SetPoint('TOPRIGHT',f.value,'BOTTOMRIGHT',0,-1);f.delta:SetJustifyH('RIGHT');f.delta:SetWidth(84)
+ f.delta=text(f,D.type.kicker,'muted','narrow');f.delta:SetPoint('TOPRIGHT',f.value,'BOTTOMRIGHT',0,-1);f.delta:SetJustifyH('RIGHT');f.delta:SetWidth(84)
  function f:Set(entry,position,selected)
   entry=entry or {}
   local tier=D.PositionTier(position)
@@ -304,7 +309,8 @@ function W.LeaderRow(parent,width)
   local key='row'..tier:sub(1,1):upper()..tier:sub(2)
   if position==3 and D.Texture('rowBronze') then key='rowBronze' end
   self.bg.kwcKey=key
-  local path=D.Texture(key)
+  -- Only the podium (1-3) gets plate art; ordinary rows stay flat with a thin divider.
+  local path=(position and position<=3) and D.Texture(key) or nil
   if path then self.bg:SetTexture(path);self.bg.kwcPath=path;self.bg.kwcFlat=nil
   else paintTex(self.bg,style.bg);self.bg.kwcPath=nil;self.bg.kwcFlat=tier end
   local top1=tier=='legendary'
@@ -347,7 +353,7 @@ function W.PlayerDetail(parent,width,handlers)
  for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true},{'BOTTOMLEFT','BOTTOMRIGHT',true},{'TOPLEFT','BOTTOMLEFT',false},{'TOPRIGHT','BOTTOMRIGHT',false}}) do
   local e=fill(f,'trim','BORDER');e:SetPoint(pt[1]);e:SetPoint(pt[2]);if pt[3] then e:SetHeight(1) else e:SetWidth(1) end;f.trim[i]=e
  end
- f.portrait=W.Portrait(f,'l');f.portrait:SetPoint('TOPLEFT',f,'TOPLEFT',14,-14)
+ f.portrait=W.Portrait(f,'l',{badgeBelow=true});f.portrait:SetPoint('TOPLEFT',f,'TOPLEFT',14,-12)
  f.name=text(f,D.type.section,'gold','body');f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,-1);f.name:SetWidth((width or D.size.detailMin)-100)
  f.name:SetJustifyH('LEFT');if f.name.SetWordWrap then f.name:SetWordWrap(false) end
  if K.Kit and K.Kit.SetFont then K.Kit.SetFont(f.name,'body',D.type.section,'OUTLINE') end
@@ -367,8 +373,10 @@ function W.PlayerDetail(parent,width,handlers)
  f.post.label=text(f.post,D.type.body,'text','body');f.post.label:SetPoint('CENTER');f.post.label:SetText('Post bounty')
  f.post:SetScript('OnClick',function() if handlers.onPostBounty and f.entry then handlers.onPostBounty(f.entry) end end)
  f.empty=text(f,D.type.body,'muted','body');f.empty:SetPoint('CENTER');f.empty:SetWidth((width or D.size.detailMin)-30);f.empty:SetText('Select a guildmate to see their record.')
- function f:Set(entry,position,total,delta)
+ function f:Set(entry,position,total,delta,scope)
   self.entry=entry
+  scope=scope or {hk='WORLD HK',week='THIS WEEK'}
+  self.stats[1].label:SetText(scope.hk);self.stats[2].label:SetText(scope.week)
   if not entry then
    self.state={empty=true};self.empty:Show();self.post:Hide()
    for _,s in ipairs(self.stats) do s.value:SetText('');s.label:Hide();s.rule:Hide() end

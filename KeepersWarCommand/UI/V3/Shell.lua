@@ -26,7 +26,13 @@ function S.Brand()
  local pref=KWCDB and KWCDB.settings and KWCDB.settings.ui3Skin
  -- The dev preview shows the faction library on the neutral skin unless asked for the guild skin.
  if V.Preview and V.Preview.active and V.Preview.state.skin=='neutral' then pref='neutral' end
- return D.Brand.Apply(pref)
+ local brand=D.Brand.Apply(pref)
+ -- Preview only: show the previewed faction's banner, never the real guild's crest.
+ if V.Preview and V.Preview.active and brand and brand.crest and brand.crest.kind~='tabard' then
+  local f=V.Preview.state.faction
+  brand.crest={kind='shield',faction=(f=='Horde' or f=='Alliance') and f or nil}
+ end
+ return brand
 end
 
 local function build()
@@ -48,8 +54,20 @@ local function build()
  end
  frame.titleBar=D.Widgets.skinned(frame,'titleBar','panel','BORDER');frame.titleBar:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleBar:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleBar:SetHeight(28)
  frame.titleRule=D.Widgets.fill(frame,'trim','OVERLAY');frame.titleRule:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-30);frame.titleRule:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-30);frame.titleRule:SetHeight(1)
- frame.barText=D.Widgets.text(frame,D.type.small,'gold','body');frame.barText:SetPoint('LEFT',frame,'TOPLEFT',14,-16);frame.barText:SetText('KEEPERS WAR COMMAND')
- frame.barVersion=D.Widgets.text(frame,D.type.kicker,'faint','narrow');frame.barVersion:SetPoint('RIGHT',frame,'TOPRIGHT',-40,-16);frame.barVersion:SetText(tostring(K.version or ''))
+ -- Bevel: bright outer line, dark inner channel, corner studs and a lit title strip (flat fills; works with or without library art).
+ frame.bevel={}
+ for i,pt in ipairs({{'TOPLEFT','TOPRIGHT',true,2,-2},{'BOTTOMLEFT','BOTTOMRIGHT',true,2,2},{'TOPLEFT','BOTTOMLEFT',false,2,-2},{'TOPRIGHT','BOTTOMRIGHT',false,-2,-2}}) do
+  local e=D.Widgets.fill(frame,'gold','OVERLAY');e:SetAlpha(0.55)
+  if pt[3] then e:SetPoint(pt[1],frame,pt[1],0,0);e:SetPoint(pt[2],frame,pt[2],0,0);e:SetHeight(1) else e:SetPoint(pt[1],frame,pt[1],0,0);e:SetPoint(pt[2],frame,pt[2],0,0);e:SetWidth(1) end
+  frame.bevel[#frame.bevel+1]=e
+ end
+ frame.studs={}
+ for i,pt in ipairs({{'TOPLEFT',1,-1},{'TOPRIGHT',-1,-1},{'BOTTOMLEFT',1,1},{'BOTTOMRIGHT',-1,1}}) do
+  local e=D.Widgets.fill(frame,'gold','OVERLAY');e:SetSize(7,7);e:SetPoint(pt[1],frame,pt[1],pt[2],pt[3]);frame.studs[i]=e
+ end
+ frame.titleGlow=D.Widgets.fill(frame,'gold','BORDER');frame.titleGlow:SetPoint('TOPLEFT',frame,'TOPLEFT',2,-2);frame.titleGlow:SetPoint('TOPRIGHT',frame,'TOPRIGHT',-2,-2);frame.titleGlow:SetHeight(28);frame.titleGlow:SetAlpha(0.10)
+ frame.barText=D.Widgets.text(frame,D.type.body+1,'gold','body');frame.barText:SetPoint('LEFT',frame,'TOPLEFT',14,-16);frame.barText:SetText('KEEPERS WAR COMMAND');if K.Kit and K.Kit.SetFont then K.Kit.SetFont(frame.barText,'body',D.type.body+1,'OUTLINE') end
+ frame.barVersion=D.Widgets.text(frame,D.type.kicker,'muted','narrow');frame.barVersion:SetPoint('RIGHT',frame,'TOPRIGHT',-40,-16);frame.barVersion:SetText(tostring(K.version or ''))
  header=D.Widgets.ShellHeader(frame,D.size.navWidth+20)
  header:SetPoint('TOPLEFT',frame,'TOPLEFT',4,-38)
  nav=D.Widgets.NavList(frame,function(key) S.Show(key) end,D.size.navWidth)

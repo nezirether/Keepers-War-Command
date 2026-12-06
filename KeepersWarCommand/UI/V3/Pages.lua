@@ -38,6 +38,7 @@ Pg.pager=pager
 
 ------------------------------------------------------------- Leaderboards
 local LB={key='leaderboards',board='world',query='',offset=0,selected=nil,perPage=9}
+local SCOPE={world={'WORLD HKS','WORLD HK','THIS WEEK'},weekly={'THIS WEEK','THIS WEEK','WORLD HK'},battleground={'BG HKS','BG HK','THIS WEEK'},lifetime={'LIFETIME HKS','LIFETIME HK','THIS WEEK'}}
 local BOARDS={{'world','World PvP'},{'weekly','This week'},{'battleground','Battlegrounds'},{'lifetime','Lifetime HKs'}}
 local function previewing() return V.Preview and V.Preview.active end
 local function weeklyAvailable() return previewing() or (K.PvP and type(K.PvP.WeeklyRankings)=='function') end
@@ -52,7 +53,8 @@ function LB.Build(self,host)
   t.under=W.fill(t,'gold','OVERLAY');t.under:SetPoint('BOTTOMLEFT',t,'BOTTOMLEFT',0,0);t.under:SetPoint('BOTTOMRIGHT',t,'BOTTOMRIGHT',0,0);t.under:SetHeight(3);t.under:Hide()
  end
  self.search=input(host,126,24);self.search:SetPoint('TOPLEFT',host,'TOPLEFT',440,-2)
- self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.offset=0;Sh.Update() end)
+ self.searchHint=W.text(self.search,D.type.small,'faint','body');self.searchHint:SetPoint('LEFT',self.search,'LEFT',8,0);self.searchHint:SetText('Search player')
+ self.search:SetScript('OnTextChanged',function(e) self.query=e:GetText() or '';self.searchHint:SetShown(self.query=='');self.offset=0;Sh.Update() end)
  self.mine=button(host,'My rank',78,nil,function() self:JumpToMe() end);self.mine:SetPoint('TOPLEFT',host,'TOPLEFT',576,0)
  self.refresh=button(host,'Refresh',120,'primary',function()
   if previewing() then return end -- fixtures: no live reads or network requests
@@ -66,7 +68,7 @@ function LB.Build(self,host)
  self.rowW=rowW
  self.heads={}
  for _,h in ipairs({{'#',C.mark,40,'CENTER'},{'PLAYER',96,120,'LEFT'},{'RANK',C.rank,112,'LEFT'},{'CLASS',C.class,70,'LEFT'},{'WORLD HKS',C.value-12,96,'RIGHT'}}) do
-  local fs=W.text(host,D.type.kicker,'faint','narrow');fs:SetPoint('TOPLEFT',host,'TOPLEFT',h[2],-42);fs:SetWidth(h[3]);fs:SetJustifyH(h[4]);fs:SetText(h[1]);self.heads[#self.heads+1]=fs
+  local fs=W.text(host,D.type.small,'muted','narrow');fs:SetPoint('TOPLEFT',host,'TOPLEFT',h[2],-41);fs:SetWidth(h[3]);fs:SetJustifyH(h[4]);fs:SetText(h[1]);self.heads[#self.heads+1]=fs
  end
  self.headRule=W.fill(host,'trim','BORDER');self.headRule:SetPoint('TOPLEFT',host,'TOPLEFT',0,-58);self.headRule:SetSize(rowW,1)
  self.rows={}
@@ -111,6 +113,8 @@ function LB.Update(self)
   t.bg:SetAlpha(on and 1 or 0.5);t.under:SetShown(on)
   local c=D.Color(on and 'gold' or 'muted');if t.label.SetTextColor then t.label:SetTextColor(c[1],c[2],c[3],1) end
  end
+ local sc=SCOPE[self.board] or SCOPE.world
+ if self.heads and self.heads[5] then self.heads[5]:SetText(sc[1]) end
  local info=self.board=='weekly' and K.PvP and K.PvP.WeeklyInfo and not previewing() and K.PvP.WeeklyInfo()
  self.note:SetText(info and ('WEEK '..tostring(info.week)..' - WORLD PVP HKS ONLY, RESETS '..tostring(info.boundary or 'UTC MONDAY')..'. COUNTS ONLY WHAT KWC OBSERVED; NOT BACKFILLED, MAY BE PARTIAL.') or '')
  local total=#self.list
@@ -131,7 +135,10 @@ function LB.Update(self)
  if sel then
   local pos
   for i,e in ipairs(self.list) do if e.name==sel.name then pos=e.value and i or nil end end
-  self.detail:Set(sel,pos,ranked,nil)
+  -- Weekly: the selected value is this week's count; the all-time world value is not part of this board, so it stays an honest dash.
+  local weekly=self.board=='weekly'
+  self.detail:Set(weekly and {name=sel.name,race=sel.race,sex=sel.sex,class=sel.class,level=sel.level,rank=sel.rank,faction=sel.faction,value=sel.value} or sel,pos,ranked,nil,{hk=sc[2],week=sc[3]})
+  if weekly then self.detail.stats[2].value:SetText('—') end
  else self.detail:Set(nil) end
  self.state={board=self.board,total=total,ranked=ranked,offset=self.offset,shown=math.min(self.perPage,math.max(0,total-self.offset))}
 end
