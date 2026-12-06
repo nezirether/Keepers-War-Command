@@ -1,0 +1,528 @@
+{
+  "schema": "kwc3-artwork-validation-r1-v1",
+  "delivery_id": "kwc3-original-masters-r1",
+  "branch": "kwc3/visual-dev5",
+  "base_head": "fd6b2670811d1cbf9a15d4cf5a606ee9abf8d249",
+  "archive_sha256": "123c29d38d332140d59237e8a2d5f149ff429688e5314531cb8613f73f728e5a",
+  "archive_integrity": "passed",
+  "source_hashes": "all 13 present PNG byte counts and SHA-256 values match manifest.json",
+  "source_provenance": {
+    "creator": "OpenAI image generation in the KWC development conversation",
+    "source_type": "AI-generated original candidate images; no game asset extraction used in this delivery",
+    "rights_status": "Owner must confirm redistribution authorization and review third-party similarity before public release. No legal exclusivity or cleared trademark claim."
+  },
+  "registry_addition": {
+    "D.Art.portraitRing.Shared": "portrait_ring",
+    "D.Art.titleBar.Horde": "title_bar",
+    "D.Art.titleBar.Alliance": "title_bar",
+    "D.Art.railCloth.Horde": "rail_cloth",
+    "D.Art.railCloth.Alliance": "rail_cloth",
+    "D.Art.navActive.Horde": "nav_active",
+    "D.Art.navActive.Alliance": "nav_active",
+    "D.Art.buttonPrimary.Shared": "button_primary",
+    "D.Art.buttonSecondary": "unregistered; original master missing; old secondary fallback retained",
+    "D.Art.frameEdge/D.Art.frameCorner": "unregistered; pair failed alignment validation",
+    "D.Art.rowLegendary/rowEpic/rowBronze": "Registered as a full podium set; silver tint provides ~4.70:1 white-text contrast on the measured center crop.",
+    "D.Art.rowLegendary.Shared": "podium_gold",
+    "D.Art.rowEpic.Shared": "podium_silver",
+    "D.Art.rowBronze.Shared": "podium_bronze"
+  },
+  "secondary_button_fallback": "preserved; no D.Art.buttonSecondary registration",
+  "visual_approval": "not granted by this technical conversion",
+  "redistribution_status": "Owner must confirm redistribution authorization and review third-party similarity before public release. No legal exclusivity or cleared trademark claim.",
+  "assets": [
+    {
+      "id": "shared_frame_edge",
+      "source_path": "source/shared_frame_edge.png",
+      "source_sha256": "606ce2b242ffeded5afd582fa2337e6720087417de7bdf7eb88168284be7f2a2",
+      "source_bytes": 1252150,
+      "source_dimensions": [
+        1774,
+        887
+      ],
+      "source_mode": "RGBA",
+      "target_path": "Shared/frame_edge.tga",
+      "widget_alias": "frameEdge",
+      "target_dimensions": [
+        256,
+        32
+      ],
+      "target_mode": "RGBA",
+      "status": "rejected",
+      "decision": "Frame pair rejected: the edge crop gives a plain upper lip and scalloped lower half under current WindowFrame UV mapping; it does not join the NW corner profile. No safe crop preserved the required strip profile.",
+      "crop_box_xyxy": [
+        0,
+        285,
+        1774,
+        507
+      ],
+      "candidate_tga_sha256": "3b224b66d4eabfbb90c8c790db28f88cd64974758f21326c98b76dbe2402b394",
+      "candidate_tga_bytes": 32812,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 32,
+        "descriptor": 8
+      },
+      "candidate_alpha_extrema": [
+        229,
+        255
+      ]
+    },
+    {
+      "id": "shared_frame_corner_nw",
+      "source_path": "source/shared_frame_corner_nw.png",
+      "source_sha256": "0fc495b78a710ee599cbe94b9452d6066caa599050994ff494ddcec0f10e4964",
+      "source_bytes": 781118,
+      "source_dimensions": [
+        1263,
+        1246
+      ],
+      "source_mode": "RGBA",
+      "target_path": "Shared/frame_corner.tga",
+      "widget_alias": "frameCorner",
+      "target_dimensions": [
+        32,
+        32
+      ],
+      "target_mode": "RGBA",
+      "status": "rejected_with_pair",
+      "decision": "The 32\u00d732 conversion has valid alpha, but its bevel profile visibly mismatches the converted edge in current frame composition; held with the rejected edge.",
+      "crop_box_xyxy": [
+        0,
+        0,
+        512,
+        512
+      ],
+      "candidate_tga_sha256": "288fb732ab1cc39c62e61ae247d6110d4a4e14c89ecd297cba8b84d9a8b9a3ed",
+      "candidate_tga_bytes": 4140,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 32,
+        "descriptor": 8
+      },
+      "candidate_alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "horde_title_bar",
+      "source_path": "source/horde_title_bar.png",
+      "source_sha256": "62d0589cbfd3f85b7e19ef058855c5ec9e1cd22f2b6aeb347df00e043094097b",
+      "source_bytes": 921066,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGB",
+      "target_path": "Horde/title_bar.tga",
+      "widget_alias": "titleBar",
+      "target_dimensions": [
+        512,
+        64
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered using the new W.SliceArt 32px caps; faction path is active only when Horde is detected.",
+      "crop_box_xyxy": [
+        0,
+        220,
+        2172,
+        492
+      ],
+      "candidate_tga_sha256": "be2c9ef621385f84e2cb3bfe5eb2520b568f63ea321b6d76a4d5ebc6edfcafaa",
+      "candidate_tga_bytes": 98348,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "be2c9ef621385f84e2cb3bfe5eb2520b568f63ea321b6d76a4d5ebc6edfcafaa"
+    },
+    {
+      "id": "alliance_title_bar",
+      "source_path": "source/alliance_title_bar.png",
+      "source_sha256": "f2b46e59742410abc7c26cd58cc5c56dbf3f171656fd785b7a2d267ae87a49ab",
+      "source_bytes": 849884,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGB",
+      "target_path": "Alliance/title_bar.tga",
+      "widget_alias": "titleBar",
+      "target_dimensions": [
+        512,
+        64
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered using the new W.SliceArt 32px caps; faction path is active only when Alliance is detected.",
+      "crop_box_xyxy": [
+        0,
+        220,
+        2172,
+        492
+      ],
+      "candidate_tga_sha256": "6456287576923390a2fa2743705be46509701d5076724f34f11a650447dc44eb",
+      "candidate_tga_bytes": 98348,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "6456287576923390a2fa2743705be46509701d5076724f34f11a650447dc44eb"
+    },
+    {
+      "id": "horde_rail_cloth",
+      "source_path": "source/horde_rail_cloth.png",
+      "source_sha256": "62588b3dd374fdcf2b9bb32c5afadfc5494ff30b7ef1325da874cfbfc1277856",
+      "source_bytes": 2383457,
+      "source_dimensions": [
+        887,
+        1774
+      ],
+      "source_mode": "RGB",
+      "target_path": "Horde/rail_cloth.tga",
+      "widget_alias": "railCloth",
+      "target_dimensions": [
+        128,
+        256
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered; the updated shell uses vertical tiling. Converted repeat seam mean/max is 2.44/17 RGB levels.",
+      "crop_box_xyxy": [
+        0,
+        0,
+        887,
+        1774
+      ],
+      "candidate_tga_sha256": "6faa289c34ff05575aaf53f2e07124ec752f664f87167ed79f10cd45c1e1862e",
+      "candidate_tga_bytes": 98348,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "6faa289c34ff05575aaf53f2e07124ec752f664f87167ed79f10cd45c1e1862e"
+    },
+    {
+      "id": "alliance_rail_cloth",
+      "source_path": "source/alliance_rail_cloth.png",
+      "source_sha256": "0248a7fa037626ff3cec2023dcc677d134bf10d6a1b6131aaca46ab932b8c7a7",
+      "source_bytes": 2345126,
+      "source_dimensions": [
+        887,
+        1774
+      ],
+      "source_mode": "RGB",
+      "target_path": "Alliance/rail_cloth.tga",
+      "widget_alias": "railCloth",
+      "target_dimensions": [
+        128,
+        256
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered; the updated shell uses vertical tiling. Converted repeat seam mean/max is 1.34/6 RGB levels.",
+      "crop_box_xyxy": [
+        0,
+        0,
+        887,
+        1774
+      ],
+      "candidate_tga_sha256": "1ddbe89373f96afe3d1d3ea243d1b59d671d318a4cea3b322e97bc70dfbf1d86",
+      "candidate_tga_bytes": 98348,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "1ddbe89373f96afe3d1d3ea243d1b59d671d318a4cea3b322e97bc70dfbf1d86"
+    },
+    {
+      "id": "horde_nav_active",
+      "source_path": "source/horde_nav_active.png",
+      "source_sha256": "554bf9ab3315261cad8d9b617828439249ea848ae05eb95ff13e0ae905dfce9e",
+      "source_bytes": 1751256,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGBA",
+      "target_path": "Horde/nav_active.tga",
+      "widget_alias": "navActive",
+      "target_dimensions": [
+        256,
+        64
+      ],
+      "target_mode": "RGBA",
+      "status": "accepted_registered",
+      "decision": "Registered using W.SliceArt 20px caps for the active nav plate.",
+      "crop_box_xyxy": [
+        0,
+        90,
+        2172,
+        633
+      ],
+      "candidate_tga_sha256": "fc5f841f1cbd0bec49a464b3f9ecd16a8ed4290b536f349703c060b770d192a2",
+      "candidate_tga_bytes": 65580,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 32,
+        "descriptor": 8
+      },
+      "candidate_alpha_extrema": [
+        0,
+        255
+      ],
+      "committed_tga_sha256": "fc5f841f1cbd0bec49a464b3f9ecd16a8ed4290b536f349703c060b770d192a2"
+    },
+    {
+      "id": "alliance_nav_active",
+      "source_path": "source/alliance_nav_active.png",
+      "source_sha256": "a24e84c08eade38f678a45a701d0ed2d0a7326aac8b498910fc89f9befd801c6",
+      "source_bytes": 1550171,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGBA",
+      "target_path": "Alliance/nav_active.tga",
+      "widget_alias": "navActive",
+      "target_dimensions": [
+        256,
+        64
+      ],
+      "target_mode": "RGBA",
+      "status": "accepted_registered",
+      "decision": "Registered using W.SliceArt 20px caps for the active nav plate.",
+      "crop_box_xyxy": [
+        0,
+        90,
+        2172,
+        633
+      ],
+      "candidate_tga_sha256": "1bf4b6babf0b264d001b40154d21dbed3175d88e2198c62f22ee6ca67aecb573",
+      "candidate_tga_bytes": 65580,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 32,
+        "descriptor": 8
+      },
+      "candidate_alpha_extrema": [
+        0,
+        255
+      ],
+      "committed_tga_sha256": "1bf4b6babf0b264d001b40154d21dbed3175d88e2198c62f22ee6ca67aecb573"
+    },
+    {
+      "id": "shared_podium_gold",
+      "source_path": "source/shared_podium_gold.png",
+      "source_sha256": "5e0c11d8186d8484f91879e820b55a2fc00b25631b9f1a60235011be648f0d85",
+      "source_bytes": 1630067,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGB",
+      "target_path": "Shared/podium_gold.tga",
+      "widget_alias": "rowLegendary",
+      "target_dimensions": [
+        256,
+        32
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered after the current W.LeaderRow X-tiling support; converted X seam is within measured limits. Silver uses the updated 0.30/0.32/0.36 vertex tint.",
+      "crop_box_xyxy": [
+        0,
+        0,
+        2172,
+        272
+      ],
+      "candidate_tga_sha256": "3c3fab89de7d7c8ebf5fd63c0e0ce757327ea3212b03c0c0464f8452fb41f58f",
+      "candidate_tga_bytes": 24620,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "3c3fab89de7d7c8ebf5fd63c0e0ce757327ea3212b03c0c0464f8452fb41f58f"
+    },
+    {
+      "id": "shared_podium_silver",
+      "source_path": "source/shared_podium_silver.png",
+      "source_sha256": "788d14c61c6bca4adaea47c8c06ca6c267e69b5255464d72fc5a5b5bbaaebe4b",
+      "source_bytes": 1042721,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGB",
+      "target_path": "Shared/podium_silver.tga",
+      "widget_alias": "rowEpic",
+      "target_dimensions": [
+        256,
+        32
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered after the current W.LeaderRow X-tiling support; converted X seam is within measured limits. Silver uses the updated 0.30/0.32/0.36 vertex tint.",
+      "crop_box_xyxy": [
+        190,
+        256,
+        1982,
+        480
+      ],
+      "candidate_tga_sha256": "f5c6180e500fe84b4eaf3c3c09a8a0160eac76a386988981ed618a065f308abc",
+      "candidate_tga_bytes": 24620,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "f5c6180e500fe84b4eaf3c3c09a8a0160eac76a386988981ed618a065f308abc",
+      "post_tint_center_luminance": 54.2,
+      "white_text_contrast_ratio": 4.7
+    },
+    {
+      "id": "shared_podium_bronze",
+      "source_path": "source/shared_podium_bronze.png",
+      "source_sha256": "ba9c6e490242304194145d642723ee631b28de9a32513302a1db7894f1d3eae3",
+      "source_bytes": 881824,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGB",
+      "target_path": "Shared/podium_bronze.tga",
+      "widget_alias": "rowBronze",
+      "target_dimensions": [
+        256,
+        32
+      ],
+      "target_mode": "RGB",
+      "status": "accepted_registered",
+      "decision": "Registered after the current W.LeaderRow X-tiling support; converted X seam is within measured limits. Silver uses the updated 0.30/0.32/0.36 vertex tint.",
+      "crop_box_xyxy": [
+        0,
+        220,
+        2172,
+        492
+      ],
+      "candidate_tga_sha256": "2db90472f07fc4e40b47f4cfc8a4325a6cef344cc2a9a962eb1df7910bc66771",
+      "candidate_tga_bytes": 24620,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 24,
+        "descriptor": 0
+      },
+      "candidate_alpha_extrema": null,
+      "committed_tga_sha256": "2db90472f07fc4e40b47f4cfc8a4325a6cef344cc2a9a962eb1df7910bc66771"
+    },
+    {
+      "id": "shared_portrait_ring",
+      "source_path": "source/shared_portrait_ring.png",
+      "source_sha256": "8b3de1d2bd07ccea9fd20002ee45658b5325695737a0f5c02a3d4ca2d0daf50d",
+      "source_bytes": 831148,
+      "source_dimensions": [
+        1254,
+        1254
+      ],
+      "source_mode": "RGBA",
+      "target_path": "Shared/portrait_ring.tga",
+      "widget_alias": "portraitRing",
+      "target_dimensions": [
+        128,
+        128
+      ],
+      "target_mode": "RGBA",
+      "status": "accepted_registered",
+      "decision": "RGBA 128\u00d7128 TGA; transparent center and exterior preserved, visible ring retained, and current W.Portrait has a compatible overlay consumer.",
+      "crop_box_xyxy": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "candidate_tga_sha256": "bfffdd2a20121d5cf21f92218d43f59c0e43a3a1b2f7973b8d550993cefb506e",
+      "candidate_tga_bytes": 65580,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 32,
+        "descriptor": 8
+      },
+      "candidate_alpha_extrema": [
+        0,
+        255
+      ],
+      "committed_tga_sha256": "bfffdd2a20121d5cf21f92218d43f59c0e43a3a1b2f7973b8d550993cefb506e"
+    },
+    {
+      "id": "shared_button_primary",
+      "source_path": "source/shared_button_primary.png",
+      "source_sha256": "8f635e140075dbf93a53981672e6a5b6012441b7e9c4580eb2e402b1a61f9865",
+      "source_bytes": 1907843,
+      "source_dimensions": [
+        2172,
+        724
+      ],
+      "source_mode": "RGBA",
+      "target_path": "Shared/button_primary.tga",
+      "widget_alias": "buttonPrimary",
+      "target_dimensions": [
+        256,
+        64
+      ],
+      "target_mode": "RGBA",
+      "status": "accepted_registered",
+      "decision": "Registered using W.SliceArt 16px caps. No secondary button mapping was added.",
+      "crop_box_xyxy": [
+        0,
+        90,
+        2172,
+        633
+      ],
+      "candidate_tga_sha256": "f00e529795fbe236083fc75624d2af9aafb57d59931162a149e824672d72d4cf",
+      "candidate_tga_bytes": 65580,
+      "candidate_tga_header": {
+        "type": 2,
+        "bits": 32,
+        "descriptor": 8
+      },
+      "candidate_alpha_extrema": [
+        0,
+        255
+      ],
+      "committed_tga_sha256": "f00e529795fbe236083fc75624d2af9aafb57d59931162a149e824672d72d4cf"
+    },
+    {
+      "id": "shared_button_secondary",
+      "source_path": null,
+      "source_sha256": null,
+      "source_bytes": null,
+      "source_dimensions": null,
+      "source_mode": null,
+      "target_path": "Shared/button_secondary.tga",
+      "widget_alias": "buttonSecondary",
+      "target_dimensions": [
+        256,
+        64
+      ],
+      "target_mode": "RGBA",
+      "status": "missing",
+      "decision": "No source file in R1; existing secondary button fallback remains unchanged."
+    }
+  ],
+  "registration_count": 11,
+  "rejected_count": 2,
+  "missing_count": 1
+}

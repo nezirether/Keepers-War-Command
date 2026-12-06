@@ -88,6 +88,12 @@ local LIBRARY={rowLegendary='rank_gold',rowEpic='rank_silver',rowBronze='rank_br
 D.WR3Root='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoom3\\'
 D.Art={frameEdge={},frameCorner={},titleBar={},railCloth={},navActive={},rowLegendary={},rowEpic={},rowBronze={},
  portraitRing={},buttonPrimary={},buttonSecondary={}}
+D.Art.portraitRing.Shared='portrait_ring'
+D.Art.titleBar.Horde='title_bar';D.Art.titleBar.Alliance='title_bar'
+D.Art.railCloth.Horde='rail_cloth';D.Art.railCloth.Alliance='rail_cloth'
+D.Art.navActive.Horde='nav_active';D.Art.navActive.Alliance='nav_active'
+D.Art.rowLegendary.Shared='podium_gold';D.Art.rowEpic.Shared='podium_silver';D.Art.rowBronze.Shared='podium_bronze'
+D.Art.buttonPrimary.Shared='button_primary'
 local function faction()
  local lib=KWC and KWC.TextureLibrary
  local f=lib and lib.Faction and lib.Faction() or nil
