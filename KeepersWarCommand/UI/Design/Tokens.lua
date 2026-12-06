@@ -15,7 +15,7 @@ D.Hex=hex
 -- Layout and type scale (pixels).
 D.space={xs=4,sm=8,md=12,lg=16,xl=24}
 D.type={display=24,title=21,section=16,body=13,small=12,kicker=11,rank=11,number=17,numberLarge=23}
-D.size={navWidth=190,rowHeight=46,rowHeightTop=60,posterW=142,posterH=196,detailMin=250,portrait={s=20,m=34,l=56,r=40}}
+D.size={navWidth=190,rowHeight=46,rowHeightTop=60,posterW=142,posterH=232,detailMin=250,portrait={s=20,m=34,l=56,r=40}}
 
 -- Colours sampled from the KWC 2.0.8 War Room (see docs/kwc3/HYBRID_DIRECTION.md).
 local neutral={

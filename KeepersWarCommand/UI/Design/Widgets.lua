@@ -422,7 +422,7 @@ function W.BountyPoster(parent)
  f.who=text(f,D.type.small,'muted','body');f.who:SetPoint('TOP',f.name,'BOTTOM',0,-2);f.who:SetWidth(D.size.posterW-16);f.who:SetWordWrap(false)
  f.where=text(f,D.type.small,'muted','body');f.where:SetPoint('TOP',f.who,'BOTTOM',0,-1);f.where:SetWidth(D.size.posterW-16);f.where:SetWordWrap(false)
  f.reward=text(f,D.type.numberLarge-5,'gold','display');f.reward:SetPoint('BOTTOM',f,'BOTTOM',0,10)
- f.stamp=text(f,D.type.kicker,'success','narrow');f.stamp:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',-6,38)
+ f.stamp=text(f,D.type.small,'success','narrow');f.stamp:SetPoint('BOTTOM',f,'BOTTOM',0,36);f.stamp:SetWidth(D.size.posterW-16);f.stamp:SetJustifyH('CENTER')
  function f:Set(b)
   b=b or {}
   local tier=D.PotTier(b.reward)
@@ -458,8 +458,11 @@ function W.BountyListRow(parent,width)
  f.portrait=W.Portrait(f,'m');f.portrait:SetPoint('LEFT',f,'LEFT',10,0)
  f.name=text(f,D.type.body+1,'text','display');f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',10,-2)
  f.where=text(f,D.type.small,'muted','body');f.where:SetPoint('TOPLEFT',f.name,'BOTTOMLEFT',0,-2)
- f.reward=text(f,D.type.number,'gold','display');f.reward:SetPoint('RIGHT',f,'RIGHT',-90,0);f.reward:SetJustifyH('RIGHT')
- f.stamp=text(f,D.type.kicker,'success','narrow');f.stamp:SetPoint('RIGHT',f,'RIGHT',-12,0)
+ f.reward=text(f,D.type.number,'gold','display');f.reward:SetPoint('RIGHT',f,'RIGHT',-104,0);f.reward:SetJustifyH('RIGHT');f.reward:SetWidth(88)
+ f.stamp=text(f,D.type.small,'success','narrow');f.stamp:SetPoint('RIGHT',f,'RIGHT',-14,0);f.stamp:SetWidth(84);f.stamp:SetJustifyH('RIGHT')
+ local textW=math.max(120,(width or 520)-10-D.size.portrait.m-10-104-88-12)
+ f.name:SetWidth(textW);f.name:SetJustifyH('LEFT');if f.name.SetWordWrap then f.name:SetWordWrap(false) end
+ f.where:SetWidth(textW);f.where:SetJustifyH('LEFT');if f.where.SetWordWrap then f.where:SetWordWrap(false) end
  function f:Set(b,selected)
   b=b or {}
   self.portrait:Set(b.race,b.class,b.sex)
