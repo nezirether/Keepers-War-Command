@@ -4,7 +4,11 @@ local w=H.World({now=1795000000,guildName='Keepers of Trogdor'})
 w:AddMember({name='Ash Ember',rank=1,guid='Player-1-0000000A'})
 w:AddMember({name='Grom Warcry',rank=3,guid='Player-1-0000000B'})
 local function boot(name,seed)
- local c=w:Client(name);w:LoadAddon(c,'KeepersWarCommand');if seed then seed(c) end;w:Login(c);return c
+ local c=w:Client(name);w:LoadAddon(c,'KeepersWarCommand');if seed then seed(c) end
+ -- This suite explicitly drives both recovery requests. Keep scheduled login
+ -- reconciliation from resetting Sync.Request's shared 30-second cooldown.
+ c.env.KWCDB.settings=c.env.KWCDB.settings or {};c.env.KWCDB.settings.autoGuildSync=false
+ w:Login(c);return c
 end
 local epoch=w.now-90
 local killID='Player-1-0000000B:'..tostring(w.now-100)..'-0:1'
@@ -35,9 +39,12 @@ H.Check('unattributed legacy and reporter-mismatched rows are not replayed',#ret
 H.Check('recovery does not transmit local death coordinates or recap evidence',recoveredDeath and recoveredDeath.map==nil and recoveredDeath.x==nil and recoveredDeath.y==nil and recoveredDeath.evidence==nil)
 H.Check('recovered rows are scoped to the active guild partition',returning.env.KWCDB.guildPartitionBound=='4242' and #returning.env.KWCDB.worldPvPKills==1 and #returning.env.KWCDB.worldPvPDeaths==1)
 -- A later recovery request replays the same rows and must be idempotent.
-w:Advance(65) -- past the sync cooldown so the replay request is actually sent
+w:Advance(31) -- strictly past the manual request cooldown; automatic sync is disabled above.
+local lastRequest=returning.env.KWC.Sync.Health().lastRequest
+H.Check('replay fixture waits beyond the sync cooldown',lastRequest and w.now-lastRequest>=30,tostring(w.now)..'/'..tostring(lastRequest))
 local askedAgain=returning.env.KWC.Sync.Request(true);w:Advance(8)
-H.Check('replayed recovery rows are deduplicated by stable event ID',askedAgain and #returning.env.KWCDB.worldPvPKills==1 and #returning.env.KWCDB.worldPvPDeaths==1)
+H.Check('replayed recovery rows are deduplicated by stable event ID',askedAgain and #returning.env.KWCDB.worldPvPKills==1 and #returning.env.KWCDB.worldPvPDeaths==1,
+ 'requested='..tostring(askedAgain)..' kills='..#returning.env.KWCDB.worldPvPKills..' deaths='..#returning.env.KWCDB.worldPvPDeaths)
 H.Check('recovery creates no Lua errors',#officer.errors==0 and #returning.errors==0,tostring(officer.errors[1] or returning.errors[1]))
 local localWorld=H.World({now=1795000500,guildName='Keepers of Trogdor'})
 localWorld:AddMember({name='Thorn Iron',rank=3,guid='Player-1-0000000C'})
