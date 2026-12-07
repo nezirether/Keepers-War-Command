@@ -243,3 +243,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Root cause:** the replay assertion on integrated dispatch `9866346` did not reach recovery/deduplication. The test waited 65 seconds from the first manual request while scheduled login auto-sync remained enabled. A jittered login retry ran during that wait and reset `Sync.Request`'s 30-second cooldown. Reproducible state: fixture time `1795000078`, `Sync.Health().lastRequest` `1795000049`, elapsed 29 seconds; the second `Sync.Request(true)` returned false. No runtime duplicate-protection defect was found.
 - **Correction:** `tests/world_pvp_feed_recovery.lua` disables automatic guild sync in its test clients, manually requests the initial and replay snapshots, and waits 31 seconds beyond the manual cooldown. The assertion still requires exactly one recovered kill and death after replay; deduplication is not weakened.
 - **Focused validation:** recovery replay suite 9/9, Lua 5.1 syntax check and `git diff --check` passed. No broader gate or release was run.
+
+## 2026-12-07 — PR #37, PR #36 and the weekly leaderboard selector integrated (Claude)
+
+- **PR #37 (211a657)** — fixture-only fix; root cause was a jittered automatic login sync resetting the shared `Sync.Request` cooldown, not a dedupe defect. It supersedes my earlier 65 s wait; `world_pvp_feed_recovery` passed 9/9 on three runs here.
+- **PR #36 (5667875)** — weekly archive engine (`AvailableWeeklyPeriods`, `WeeklyRankings(week)`, `WeeklyInfo(week)`), integrated unchanged.
+- **Weekly selector** — World PvP tab: Lifetime (flagship, default, rank banners unchanged) or Weekly with prev/next retained weeks; weekly rows use the plain list, every row marked partial, and labels say THIS WEEK or ARCHIVED, partial retained data, no backfill.
