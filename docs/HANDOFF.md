@@ -260,8 +260,19 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **PR #38 (903f0d0)** merged into dispatch `c58ba60`; the only conflict was this handoff log (kept both sides). Read-only `Operations.MemberBountySummary`; no SavedVariables, protocol or permission change.
 - **Presentation** — The bounty dossier's Pot tab gains a "Your bounty ledger" section (pledged, active and completed pledges, recorded payouts to you) and every ledger amount now uses native gold/silver/copper icons (`GetCoinTextureString`) with a text fallback. Labels: pledges are "self-reported", payments are "manual record", and the section states KWC does not verify or move gold.
 
-## 2026-12-07 — World PvP activity unread state (Codex)
+## 2026-12-07 — Guild rivalry member standings (Codex)
 
-- Added `K.GuildActivityState.Unread()` and `MarkRead()` over the active guild's existing World PvP kill/death feed. New per-character and per-guild cursors are local SavedVariables only; they do not enter the guild partition or addon sync. Existing retained rows are baselined read on first use; later events become unread until explicitly marked.
-- Stable `syncID` values are used when available; legacy feed rows use a two-part deterministic fingerprint. Read state is bounded to 24 characters, 32 guilds per character and the 150 retained feed rows. This API covers the World PvP feed only; the Activity surface and other event types still need integration.
+- Added read-only `K.Rivalries.MemberStandings(view, query, limit)` over existing guild-scoped rivalry aggregates. It ranks live-roster-verified members by observed rivalry kill reports and includes their opposing-guild breakdown. Verified identity aliases follow member renames; unmatched names are omitted.
+- No protocol, SavedVariables, permissions or UI changes. The projection does not infer deaths, assists, or complete PvP scores; live faction-wide transport remains unverified.
+- Focused checks on base `9cf6f13`: `tests/guild_rivalries.lua` 25/25, `tests/universal_guild.lua` passed, `tests/v3_engine_integration.lua` 14/14, Lua 5.1 syntax parse and `git diff --check` passed. No broad gate or stress test.
+
+### Claude: PR 39 integrated, Guild Rivalries "Our hunters" view (directive 7490183222)
+- Merged PR 39 (ff1890f) clean against dispatch 9cf6f13. Guild Rivalries now has a "Rival guilds | Our hunters" switch under the list. "Our hunters" lists verified current guild members by observed kills, lifetime or this week, with the shared bounded search; the side panel shows the per-rival-guild kill breakdown.
+- Kill-only and observed: the panel is labelled "OBSERVED KILL REPORTS ONLY - NOT A FULL SCORE", deaths/K/D are not shown in this view, and it states deaths, assists and complete scores are not tracked. UI-only; no engine, packet, permission or SavedVariables change.
+- Tests: v3_rivalries 27/27, guild_rivalries 25/25, v3_engine_integration 14/14, v3_pages 29/29, kwc_load 38/38, universal_guild pass.
+
+## 2026-12-07 — Guild activity unread state (Codex)
+
+- Added `K.GuildActivityState.Unread()` and `MarkRead()` over the active guild's existing World PvP kill/death feed. Per-character/per-guild cursors are local SavedVariables only; they do not enter the guild partition or addon sync. Existing retained rows are baselined read on first use; later events become unread until explicitly marked.
+- Stable `syncID` values are used when available; legacy feed rows use a deterministic fingerprint with duplicate occurrence handling. Read state is bounded to 24 characters, 32 guilds per character and the 150 retained feed rows. The API is engine-only; Activity surface integration and other event types remain follow-up work.
 - Focused evidence on base `9cf6f13`: `guild_activity_state.lua` 16/16, `world_pvp_guild_partition.lua` passed, `world_pvp_feed_recovery.lua` 9/9, `kwc_load.lua` 38/38, Lua 5.1 syntax, `bash -n tests/run_all.sh`, and `git diff --check` passed. No full gate or stress test.
