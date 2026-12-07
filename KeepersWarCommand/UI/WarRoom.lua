@@ -21,6 +21,7 @@ function W.Register(page)
 end
 
 local frame,rail,strip,content,current
+local embeddedHost -- the native window this War Room is currently embedded in (nil = standalone)
 local navButtons={}
 local navScroll
 local navRows,navContent={},nil
@@ -64,7 +65,7 @@ local function settings() return KWCDB and KWCDB.settings or {} end
 local PAGE_CREST={pvp='heroCall',records='heroRecords',services='heroGroup',alerts='navAlerts'}
 
 local function saveGeometry()
- if not frame or not KWCDB then return end
+ if not frame or not KWCDB or embeddedHost then return end
  local point,_,rel,x,y=frame:GetPoint(1)
  KWCDB.settings.ui2Window={point=point,rel=rel,x=x,y=y,w=frame:GetWidth(),h=frame:GetHeight()}
 end
@@ -75,6 +76,7 @@ end
 
 function W.FitWindow()
  if not frame then return end
+ if embeddedHost then return W.LayoutEmbedded() end
  local sw,sh=availableSize()
  local requested=Kit.Clamp(settings().ui2Scale or 1,0.75,1.35)
  local scale=math.min(requested,sw/900,sh/560)
@@ -261,7 +263,12 @@ local function buildStrip()
  local seam=Kit.Rule(strip,OWNER,'accentSoft',true,2);seam:SetPoint('TOPLEFT');seam:SetPoint('TOPRIGHT')
  local close=CreateFrame('Button',nil,strip);close:SetSize(32,32);close:SetPoint('TOPRIGHT',-12,-14)
  S.ControlIcon(close,'Close')
- close:SetScript('OnClick',function() frame:Hide() end)
+ W.closeButton=close
+ close:SetScript('OnClick',function() if embeddedHost then W.Unembed(false) else frame:Hide() end end)
+ -- Pop out: leave the guild window and become the standalone War Room (only shown while embedded).
+ local pop=S.Button(strip,'Pop out','ghost',function() W.Unembed(true) end,78,26)
+ pop:SetPoint('RIGHT',close,'LEFT',-8,0);pop:Hide();W.popOutButton=pop
+ Kit.Tooltip(pop,'Pop out','Move the War Room into its own window. The minimap button and /kt open it there as well.')
  Kit.Tooltip(close,'Close the War Room','Esc also closes it. /kt opens it again.')
 end
 
@@ -327,7 +334,7 @@ local function build()
  W.content=content
  -- resize grip
  local grip=CreateFrame('Button',nil,frame);grip:SetSize(16,16);grip:SetPoint('BOTTOMRIGHT',-3,3)
- S.ControlIcon(grip,'ResizeGrip')
+ S.ControlIcon(grip,'ResizeGrip');W.grip=grip
  grip:SetScript('OnMouseDown',function() frame:StartSizing('BOTTOMRIGHT') end)
  grip:SetScript('OnMouseUp',function() frame:StopMovingOrSizing();W.FitWindow();saveGeometry();W.Refresh(true) end)
  frame:SetScript('OnShow',function() updateNav();if K.Sync and K.Sync.OnWindowOpened then Kit.Safe(K.Sync.OnWindowOpened) end end)
@@ -339,6 +346,77 @@ end
 W.Build=build
 
 function W.Frame() return frame end
+
+-- ---------------------------------------------------------------- embedded mode
+-- The War Room can live inside a native window (Guild & Communities): it becomes a child of that window,
+-- drawn over its page area only, so the window's title bar, portrait and side tabs stay native. The scale is
+-- chosen so the War Room's minimum layout fits the page area; if that would be unreadably small, embedding
+-- is refused and the caller opens the standalone War Room instead.
+local EMBED_MIN_W,EMBED_MIN_H,EMBED_MIN_SCALE=760,480,0.62
+local EMBED_INSET={left=6,top=22,right=5,bottom=5} -- the native page area inside the window's border
+local hookedHosts=setmetatable({},{__mode='k'})
+function W.Embedded() return embeddedHost end
+function W.LayoutEmbedded()
+ if not (frame and embeddedHost) then return false end
+ local hw,hh=embeddedHost:GetWidth(),embeddedHost:GetHeight()
+ if not hw or not hh or hw<=0 or hh<=0 then return false end
+ local availW,availH=hw-EMBED_INSET.left-EMBED_INSET.right,hh-EMBED_INSET.top-EMBED_INSET.bottom
+ local scale=math.min(1,availW/EMBED_MIN_W,availH/EMBED_MIN_H)
+ if scale<EMBED_MIN_SCALE then return false end
+ frame:SetScale(scale)
+ frame:SetSize(availW/scale,availH/scale)
+ frame:ClearAllPoints()
+ frame:SetPoint('TOPLEFT',embeddedHost,'TOPLEFT',EMBED_INSET.left/scale,-EMBED_INSET.top/scale)
+ return true
+end
+-- Returns true when the War Room is now inside host; false (and nothing changed) when it cannot be.
+function W.Embed(host)
+ build()
+ if type(host)~='table' or not host.GetWidth then return false end
+ if embeddedHost==host then return W.LayoutEmbedded() end
+ local ok,res=pcall(function()
+  local was=embeddedHost
+  embeddedHost=host
+  frame:SetParent(host)
+  frame:SetFrameStrata(host:GetFrameStrata() or 'HIGH')
+  frame:SetFrameLevel(1300)
+  frame:SetToplevel(false);frame:SetMovable(false);frame:SetResizable(false);frame:SetClampedToScreen(false)
+  if W.grip then W.grip:Hide() end
+  if W.popOutButton then W.popOutButton:Show() end
+  if not W.LayoutEmbedded() then error('page area too small') end
+  -- Maximizing or resizing the native window re-fits the War Room to its new page area.
+  if not hookedHosts[host] and host.HookScript then
+   hookedHosts[host]=true
+   host:HookScript('OnSizeChanged',function() if embeddedHost==host then W.LayoutEmbedded();W.Refresh(true) end end)
+  end
+  return true
+ end)
+ if not ok or not res then
+  embeddedHost=nil
+  pcall(function() frame:SetParent(UIParent);W.RestoreStandalone() end)
+  return false
+ end
+ return true
+end
+function W.RestoreStandalone()
+ frame:SetParent(UIParent)
+ frame:SetFrameStrata('HIGH');frame:SetToplevel(true);frame:SetMovable(true);frame:SetResizable(true);frame:SetClampedToScreen(true)
+ if W.grip then W.grip:Show() end
+ if W.popOutButton then W.popOutButton:Hide() end
+ restoreGeometry()
+end
+-- Leaves the native window. popOut=true keeps the War Room open as the standalone window; false just closes it.
+function W.Unembed(popOut)
+ if not (frame and embeddedHost) then return false end
+ local host=embeddedHost
+ embeddedHost=nil
+ local wasShown=frame:IsShown()
+ frame:Hide()
+ W.RestoreStandalone()
+ if popOut and wasShown then frame:Show() end
+ if W.OnUnembedded then pcall(W.OnUnembedded,host,popOut) end
+ return true
+end
 function W.IsShown() return frame and frame:IsShown() end
 function W.Current() return current end
 
@@ -387,6 +465,8 @@ function W.Show(id,arg)
 end
 function W.Toggle(id,arg)
  build()
+ -- Embedded in a window that is closed: a minimap or slash toggle opens the standalone War Room instead.
+ if embeddedHost then W.Unembed(true);return end
  if frame:IsShown() and (not id or (current and current.id==id)) then frame:Hide();return end
  W.Show(id or (KWCDB and KWCDB.settings.ui2LastPage) or 'dashboard',arg)
 end

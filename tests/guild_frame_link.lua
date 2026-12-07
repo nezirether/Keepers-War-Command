@@ -48,5 +48,37 @@ K.UI.Toggle=function(...) opened=opened+1;return toggle(...) end
 b.scripts.OnClick(b)
 H.Check('clicking the tab opens KWC and leaves it unchecked',opened==1 and b.checked==false and #c.errors==0)
 H.Check('diagnostic lists the window and the KWC tab state',(function() local d=G.Diagnose();return #d>=1 and d[1]:find('KWC tab=shown',1,true)~=nil end)())
+-- Embedded mode: the War Room is shown inside the native window.
+local W=K.WarRoom2
+CF:SetSize(814,426);CF.GetDisplayMode=function() return 'roster' end;CF.RosterTab.displayMode='roster';CF.RosterTab:SetChecked(true)
+b.scripts.OnClick(b,'LeftButton');w:Advance(1)
+local wf=W.Frame()
+H.Check('clicking the KWC tab embeds the War Room in the window',W.Embedded()==CF and wf:GetParent()==CF and wf:IsShown())
+local want=math.min(1,(814-11)/760,(426-27)/480)
+H.Check('the War Room is scaled to the page area (not a floating window)',math.abs((wf:GetScale() or 0)-want)<0.001 and wf:GetWidth()*wf:GetScale()<=814)
+H.Check('KWC is the chosen tab and the game tabs are visually unchecked',b.checked==true and CF.RosterTab.checked==false)
+H.Check('the pop-out control is offered while embedded',W.popOutButton:IsShown())
+-- Switching back to a native tab restores the game's content: the overlay is released, its tab is rechecked.
+CF.RosterTab.scripts.OnClick(CF.RosterTab)
+H.Check('clicking a game tab hides the embedded War Room and rechecks that tab',W.Embedded()==nil and not wf:IsShown() and b.checked==false and CF.RosterTab.checked==true and wf:GetParent()~=CF)
+-- Pop out becomes the standalone window.
+b.scripts.OnClick(b,'LeftButton');w:Advance(1)
+W.popOutButton.scripts.OnClick(W.popOutButton);w:Advance(1)
+H.Check('Pop out leaves the window and keeps the War Room open standalone',W.Embedded()==nil and wf:IsShown() and wf:GetParent()~=CF and not W.popOutButton:IsShown() and b.checked==false)
+wf:Hide()
+-- Closing the native window gives the page back.
+b.scripts.OnClick(b,'LeftButton');w:Advance(1)
+CF.scripts.OnHide(CF)
+H.Check('closing the guild window releases the embedded War Room',W.Embedded()==nil and not wf:IsShown())
+-- Too small a window falls back to the standalone War Room.
+CF:SetSize(300,200)
+b.scripts.OnClick(b,'LeftButton');w:Advance(1)
+H.Check('a window too small to embed falls back to the standalone War Room',W.Embedded()==nil and wf:IsShown())
+wf:Hide()
+-- The minimap/slash toggle while embedded pops out to the standalone window.
+CF:SetSize(814,426)
+b.scripts.OnClick(b,'LeftButton');w:Advance(1)
+K.UI.Toggle();w:Advance(1)
+H.Check('minimap/slash toggle while embedded opens the standalone War Room',W.Embedded()==nil and wf:IsShown() and wf:GetParent()~=CF)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('guild_frame_link: done')

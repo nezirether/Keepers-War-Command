@@ -155,3 +155,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **Root cause of the missing tab** — The window lays out and shows its side tabs inside its own `UpdateCommunitiesTabs` after `OnShow`. The earlier module placed itself only on `OnShow`, when no game tab was shown yet, so it fell back to a position the real window never exposed, and it was a plain button rather than a side tab.
 - **Fix** — `UI/GuildFrameLink.lua` now creates a `RightSideTabTemplate` CheckButton (fallback: the same three textures), re-places after `UpdateCommunitiesTabs` (via `hooksecurefunc`) and one frame after `OnShow`, anchors it `TOPLEFT` to the lowest shown game tab's `BOTTOMLEFT` with a 20-unit gap, matches the game tabs' size, and is shown only when the guild Info tab is shown. `/kt guilddiag` prints the window and tab state.
+
+## 2026-12-07 — Embedded KWC mode inside Guild & Communities (Claude)
+
+- **Behaviour** — Clicking the KWC side tab shows the War Room inside the native window: `W.Embed(host)` re-parents the War Room frame to the window and anchors it over the window's page area only (title bar, portrait, side tabs and border stay native), scaled so its minimum layout (760x480) fits; maximizing the window re-fits it. Another game tab, closing the window, the War Room's close button or `Pop out` give the page back (`W.Unembed`); the game's own content was never touched underneath. Right-click on the tab, the minimap button and `/kt` open the standalone War Room; a window too small to embed (scale under 0.62) falls back to standalone.
+- **Safety** — Only our own frame is re-parented or resized; game tabs get a `HookScript` on `OnClick` and a `SetChecked` for the checked look, nothing else. Saved standalone geometry is not overwritten while embedded.
+- **Tests** — `tests/guild_frame_link.lua` covers embed, scale, tab check state, restore on game-tab click, pop-out, window close, too-small fallback and the minimap toggle.

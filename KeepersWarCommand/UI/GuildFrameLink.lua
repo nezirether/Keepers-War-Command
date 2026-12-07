@@ -8,8 +8,10 @@
 --    This module re-places after UpdateCommunitiesTabs and again one frame after OnShow.
 --  * The GuildInfoTab is shown only for the player's guild, so the KWC tab is shown only then.
 -- The KWC tab is a sibling made from the same template and anchored 20 units under the lowest shown game
--- tab, exactly like the game's own tabs under each other. It never moves, hides or re-anchors anything the
--- game or another addon made. Supported calls only: CreateFrame, HookScript, hooksecurefunc, C_Timer.After.
+-- tab, exactly like the game's own tabs under each other. Clicking it shows the War Room INSIDE the window
+-- (embedded mode, see WarRoom.lua); another game tab, closing the window, the War Room's close button or Pop
+-- out give the page back, and right-click opens the standalone War Room. It never moves, hides or re-anchors
+-- anything the game or another addon made. Supported calls only: CreateFrame, HookScript, hooksecurefunc, C_Timer.After.
 local K=KWC
 local G={};K.GuildFrameLink=G
 
@@ -34,6 +36,34 @@ local function lowestShown(frame)
  return last,type(info)=='table' and info.IsShown and info:IsShown() or false
 end
 
+local selected={} -- frame -> true while the KWC tab is the chosen one
+local function recheckGameTabs(frame)
+ local mode=frame.GetDisplayMode and frame:GetDisplayMode() or nil
+ for _,key in ipairs(TAB_KEYS) do
+  local t=frame[key]
+  if type(t)=='table' and t.SetChecked then t:SetChecked(mode~=nil and t.displayMode==mode and true or false) end
+ end
+end
+local function deselect(frame)
+ if not selected[frame] then return end
+ selected[frame]=nil
+ local W=K.WarRoom2
+ if W and W.Embedded and W.Embedded()==frame then W.Unembed(false) end
+ recheckGameTabs(frame)
+ local b=tabs[frame];if b then b:SetChecked(false) end
+end
+-- Shows the War Room inside the native window; falls back to the standalone window if that is not possible.
+local function choose(frame)
+ local W=K.WarRoom2
+ if not (W and W.Embed and W.Show) then if K.UI and K.UI.Toggle then K.UI.Toggle() end return end
+ local ok,embedded=pcall(W.Embed,frame)
+ if not ok or not embedded then if K.UI and K.UI.Toggle then K.UI.Toggle() end return end
+ selected[frame]=true
+ for _,key in ipairs(TAB_KEYS) do local t=frame[key];if type(t)=='table' and t.SetChecked then t:SetChecked(false) end end
+ W.Show(KWCDB and KWCDB.settings and KWCDB.settings.ui2LastPage or 'dashboard')
+ local b=tabs[frame];if b then b:SetChecked(true) end
+end
+
 local function make(frame)
  -- The game's own side tab template, so the KWC tab matches size, background, highlight and check art.
  local ok,b=pcall(CreateFrame,'CheckButton',nil,frame,'RightSideTabTemplate')
@@ -48,10 +78,14 @@ local function make(frame)
  end
  if type(b.Icon)~='table' then b.Icon=b:CreateTexture(nil,'ARTWORK');b.Icon:SetSize(30,30);b.Icon:SetPoint('CENTER') end
  b.Icon:SetTexture(iconPath())
- b:SetScript('OnClick',function(self)
+ b:RegisterForClicks('LeftButtonUp','RightButtonUp')
+ b:SetScript('OnClick',function(self,button)
   if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then pcall(PlaySound,SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
-  self:SetChecked(false) -- KWC opens in its own window; this tab never holds the guild window's selection
-  if K.UI and K.UI.Toggle then K.UI.Toggle() end
+  if button=='RightButton' then -- the standalone War Room
+   deselect(frame);self:SetChecked(false)
+   if K.UI and K.UI.Toggle then K.UI.Toggle() end
+  elseif selected[frame] then deselect(frame)
+  else choose(frame) end
  end)
  b:SetScript('OnEnter',function(self)
   if not GameTooltip then return end
@@ -77,7 +111,7 @@ local function update(frame)
   b:ClearAllPoints();b:SetPoint('TOPLEFT',last,'BOTTOMLEFT',0,-GAP)
  end
  b:SetShown(show and true or false)
- b:SetChecked(false)
+ b:SetChecked(selected[frame] and true or false)
 end
 
 local function attach(frame)
@@ -88,6 +122,12 @@ local function attach(frame)
    update(self)
    if C_Timer and C_Timer.After then C_Timer.After(0,function() if tabs[self] then update(self) end end) end
   end)
+  frame:HookScript('OnHide',function(self) deselect(self) end)
+  -- A click on any game tab gives the page back (its own content was never touched underneath).
+  for _,key in ipairs(TAB_KEYS) do
+   local t=frame[key]
+   if type(t)=='table' and t.HookScript then t:HookScript('OnClick',function() deselect(frame) end) end
+  end
   -- The window lays its tabs out here; re-place after it has.
   if type(frame.UpdateCommunitiesTabs)=='function' and hooksecurefunc then
    hooksecurefunc(frame,'UpdateCommunitiesTabs',function(self) update(self) end)
@@ -129,7 +169,16 @@ function G.Diagnose()
  return out
 end
 
-K.On('PLAYER_LOGIN',function() G.Install() end)
+-- The War Room tells us when it leaves the window (its close button, Pop out, or the minimap toggle).
+local function bindWarRoom()
+ local W=K.WarRoom2
+ if W and not W.OnUnembedded then
+  W.OnUnembedded=function(host)
+   if selected[host] then selected[host]=nil;recheckGameTabs(host);local b=tabs[host];if b then b:SetChecked(false) end end
+  end
+ end
+end
+K.On('PLAYER_LOGIN',function() bindWarRoom();G.Install() end)
 K.On('ADDON_LOADED',function(name)
  if name=='Blizzard_Communities' or name=='Blizzard_GuildUI' then G.Install() end
 end)
