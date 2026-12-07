@@ -240,12 +240,12 @@ end
 page.Counts=dayCounts
 function page.Build(self,host)
  local left,right=P.Split(host,360)
- P.FitDetail(host,right,0.46,352,420,function() if side and self.host and self.host:IsShown() then self:Update() end end)
+ P.FitDetail(host,right,0.40,340,430,function() if side and self.host and self.host:IsShown() then self:Update() end end)
  header=P.FactionHeader(left,'world_pvp_header',56)
  header:SetPoint('TOPLEFT',left,'TOPLEFT',0,0);header:SetPoint('TOPRIGHT',left,'TOPRIGHT',0,0)
  local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search players and zones',
   segments={{'ALL','All'},{'KILLS','Kills'},{'DEATHS','Deaths'},{'SIGHT','Sightings'}},get=function() return state.feed end,
-  set=function(v) state.feed=v;self:Update() end,segWidth=76})
+  set=function(v) state.feed=v;self:Update() end,segWidth=66})
  bar:ClearAllPoints();bar:SetPoint('TOPLEFT',header,'BOTTOMLEFT',0,-8);bar:SetPoint('TOPRIGHT',header,'BOTTOMRIGHT',0,-8)
  list=Kit.List(left,ROW_H,ROW_GAP,buildRow,fill)
  P.ListHeading(left,list,bar,'Activity')
@@ -450,7 +450,8 @@ function page.Update(self)
  list:SetData(rows())
  local day=dayCounts(time())
  header:Set('World PvP Intelligence',
-  S.Code('faint')..'24h|r   '..S.Code('good')..day.honor..' honor|r   '..S.Code('good')..day.blow..' no honor|r   '..S.Code('danger')..day.death..' deaths|r   '..S.Code('warn')..day.sighting..' sightings|r')
+  (header:GetWidth()<430 and (S.Code('faint')..'24h|r  '..S.Code('good')..day.honor..' HK|r  '..S.Code('good')..day.blow..' NH|r  '..S.Code('danger')..day.death..' D|r  '..S.Code('warn')..day.sighting..' S|r')
+   or (S.Code('faint')..'24h|r   '..S.Code('good')..day.honor..' honor|r   '..S.Code('good')..day.blow..' no honor|r   '..S.Code('danger')..day.death..' deaths|r   '..S.Code('warn')..day.sighting..' sightings|r')))
  local st=side.stack;st.width=math.max(1,st.parent:GetWidth()>0 and st.parent:GetWidth() or 314);st:Reset()
  -- Hide controls from inactive views before reflow; Stack:Reset alone does not hide them.
  for key,group in pairs(side.groups) do if key~=state.view then for _,f in ipairs(group) do f:Hide() end end end
@@ -513,9 +514,17 @@ function page.Update(self)
   local id=PT.AnyIdentity(e.name)
   local zone=e.zone and K.Clean(e.zone,40) or nil
   side.dossierCard:SetWidthFit(st.width)
-  side.dossierCard:Set(e.name,id,id and id.level,{zone and ('Last known '..zone) or S.Code('faint')..'No zone on record|r',e.latest and e.latest>0 and (S.Code('faint')..'Last report '..Kit.Age(e.latest)..' ago|r') or nil})
+  side.dossierCard:Set(e.name,id,id and id.level,{zone and ('Last known '..zone) or S.Code('faint')..'No zone on record|r',e.latest and e.latest>0 and (S.Code('faint')..'Last report '..Kit.Age(e.latest)..' ago|r') or nil},{name=K.Clean(e.name,32)..(K.PersonalPvP.IsWatched(e.name) and S.Code('warn')..'  [Watched]|r' or '')})
   st:Place(side.dossierCard,side.dossierCard:GetHeight(),6)
  else side.dossierCard:Hide() end
+ side.watchDossier:SetEnabledState(e~=nil,'Select a recorded enemy first')
+ local watched=e and K.PersonalPvP.IsWatched(e.name)
+ -- Use the existing button label API, and keep the action explicit.
+ side.watchDossier:SetLabel(watched and 'Unwatch enemy' or 'Watch enemy')
+ local contract={side.watchDossier}
+ if side.bountyID then contract[#contract+1]=side.openBounty else side.openBounty:Hide() end
+ if side.bountyName then contract[#contract+1]=side.postBounty else side.postBounty:Hide() end
+ st:Actions(contract,8)
  st:Place(side.dossier,nil,6)
  side.dossierStats:SetWidth(st.width);side.dossierStats:Set(groups)
  if #groups>0 then st:Place(side.dossierStats,nil,8) else side.dossierStats:Hide() end
@@ -541,15 +550,6 @@ function page.Update(self)
    for _,f in ipairs({side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel}) do f:Hide() end
   end
  end
- local contract={}
- if side.bountyID then contract[#contract+1]=side.openBounty else side.openBounty:Hide() end
- if side.bountyName then contract[#contract+1]=side.postBounty else side.postBounty:Hide() end
- if #contract>0 then st:Actions(contract,8) end
- side.watchDossier:SetEnabledState(e~=nil,'Select a recorded enemy first')
- local watched=e and K.PersonalPvP.IsWatched(e.name)
- -- Use the existing button label API, and keep the action explicit.
- side.watchDossier:SetLabel(watched and 'Unwatch enemy' or 'Watch enemy')
- st:Actions({side.watchDossier},8)
  return
  end
  if state.view=='WATCH' then

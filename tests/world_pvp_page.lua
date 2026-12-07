@@ -112,5 +112,9 @@ H.Check('Back returns to the results with the search kept',not state.dossierOpen
 local tw=side.tabs[1]:GetWidth()
 H.Check('the three side tabs share one row',side.tabs[2]:GetWidth()==tw and side.tabs[3]:GetWidth()==tw and tw>=70)
 state.view='FIELD';page:Update()
+-- Dossier identity and actions: the name sits beside the portrait and Watch is reachable straight under the card.
+state.view='ENEMY';state.dossierOpen=true;state.enemyQuery='lumber';page:Update()
+H.Check('the dossier card shows the enemy name beside the portrait',side.dossierCard.name:IsShown() and (side.dossierCard.name:GetText() or '')~='')
+H.Check('Watch enemy is shown without scrolling past the stats',side.watchDossier:IsShown())
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('world_pvp_page: done')

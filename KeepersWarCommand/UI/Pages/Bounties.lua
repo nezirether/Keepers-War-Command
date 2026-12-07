@@ -96,6 +96,13 @@ end
 
 local function fillRow(row,e)
  local st=e.status or 'ACTIVE'
+ -- The approved faction row plate (as World PvP) replaces the flat grey fill; hover and selection overlays stay on top.
+ if not row.plate then
+  row.plate=P.Slices(row,'BACKGROUND',0);row.bg:SetAlpha(0)
+  row:HookScript('OnSizeChanged',function(r,w) if w>0 then P.FitSlices(r.plate,P.PlatePath('row_normal'),20,20,512,64,w,38) end end)
+ end
+ P.FitSlices(row.plate,P.PlatePath('row_normal'),20,20,512,64,row:GetWidth()>0 and row:GetWidth() or 500,38)
+ P.TintSlices(row.plate,1,0.9,0.84)
  if row.tabled then
   row.item=nil;row:LayoutText();row.sub:Show()
  end

@@ -201,9 +201,11 @@ function P.IdentityCard(parent,width,opts)
  local f=CreateFrame('Frame',nil,parent);f:SetSize(width,76)
  S.Art(f,'panel','BACKGROUND')
  f.portrait=PT.Build(f,56,opts);f.portrait:SetPoint('TOPLEFT',f,'TOPLEFT',10,-10)
+ f.name=S.Text(f,'body','text');Kit.SetFont(f.name,'body',18);f.name:SetJustifyH('LEFT');if f.name.SetWordWrap then f.name:SetWordWrap(false) end
+ f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,0);f.name:Hide()
  f.kick=S.Text(f,'kicker','accentText');f.kick:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,0)
  f.text=S.Para(f,width-84,'text',12);f.text:SetPoint('TOPLEFT',f.kick,'BOTTOMLEFT',0,-3);f.text:SetWidth(width-84)
- function f:SetWidthFit(w) self:SetWidth(w);self.text:SetWidth(math.max(1,w-84)) end
+ function f:SetWidthFit(w) self:SetWidth(w);self.text:SetWidth(math.max(1,w-84));self.name:SetWidth(math.max(1,w-84)) end
  function f:Set(name,id,level,lines,extra)
   self.portrait:Set(id,name)
   local identity=PT.Lines(id,level)
@@ -212,9 +214,17 @@ function P.IdentityCard(parent,width,opts)
   t[#t+1]=S.Code('accentText')..table.concat(identity,'  -  ')..'|r'
   for _,l in ipairs(lines or {}) do t[#t+1]=l end
   local kicker=extra and extra.kicker
+  -- A prominent name line beside the portrait (the enemy dossier); other cards keep their original layout.
+  local named=extra and extra.name
+  self.kick:ClearAllPoints();self.text:ClearAllPoints()
+  if named then
+   self.name:SetWidth(math.max(1,self:GetWidth()-84));self.name:SetText(named);self.name:Show()
+   self.kick:SetPoint('TOPLEFT',self.name,'BOTTOMLEFT',0,-2)
+  else self.name:Hide();self.kick:SetPoint('TOPLEFT',self.portrait,'TOPRIGHT',12,0) end
+  self.text:SetPoint('TOPLEFT',self.kick,'BOTTOMLEFT',0,-3)
   if kicker then S.Kick(self.kick,kicker);self.kick:Show() else self.kick:SetText('');self.kick:Hide() end
   self.text:SetText(table.concat(t,'\n'))
-  self:SetHeight(math.max(76,(self.text:GetStringHeight() or 0)+(kicker and 34 or 20)))
+  self:SetHeight(math.max(76,(self.text:GetStringHeight() or 0)+(kicker and 34 or 20)+(named and 22 or 0)))
  end
  return f
 end

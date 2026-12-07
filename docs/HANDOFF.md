@@ -201,3 +201,10 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Side panel** — The three tabs share one row at any width; the record card uses weighted columns (streak widest); enemy search shows results only and one click opens the dossier directly, with Back to results restoring search and scroll.
 - **Headers** — World PvP, Guild Records and Alerts use the same ornate V2 page header art as Settings (existing assets).
 - **Scrollbars and checker** — Slimmer scrollbars (8 px track, 6 px thumb, same hit area); Addon Checker rows 22 px, 8 visible, tighter status lines.
+
+## 2026-12-07 — Responsive panels, textured Bounty rows, compact Dashboard (Claude)
+
+- **World PvP** — Side panel now takes 40% of the width (340-430 px), leaving the feed about 60%; filter segments are 66 px so all four share one row; header counters switch to a compact form (24h 3 HK 1 NH 2 D 4 S) below 430 px.
+- **Enemy dossier** — Identity card shows the enemy name (18 pt, with [Watched]) beside the portrait; Watch / Open contract / Post bounty sit directly under the card, above the statistics.
+- **Bounty Board** — Rows use the approved faction row plate (same as World PvP) instead of the flat grey fill; hover and selection overlays remain.
+- **Dashboard** — The four stat tiles share one row from 480 px; Backup and watch cards are shorter when empty.

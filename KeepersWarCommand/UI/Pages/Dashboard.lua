@@ -454,7 +454,7 @@ function page.Layout(self)
  local gap=10
  local top=K.WinterVeil and K.WinterVeil.Dashboard(c,w) or 0
  self.seasonHeight=top
- local cols=w>=660 and 6 or 3
+ local cols=w>=480 and 4 or 2 -- the four stats share one row wherever they fit
  local tileHeight=62
  for i,tile in ipairs(tiles) do
   local slot=i-1
@@ -484,14 +484,14 @@ function page.Layout(self)
  end
  local function pair(left,right)
   local function height(card)
-   return 48+math.max(2,card.lineCount or #card.lines)*28
+   return 44+math.max(2,card.lineCount or #card.lines)*26
   end
   local h=math.max(height(left),height(right))
   put(left,0,y,half,h,true);put(right,half+gap,y,w-half-gap,h,true)
   y=y+h+gap
  end
  pair(cards.cta,cards.bounty)
- local watchHeight=48+math.max(2,cards.watch.lineCount or #cards.watch.lines)*28
+ local watchHeight=44+math.max(2,cards.watch.lineCount or #cards.watch.lines)*26
  put(cards.watch,0,y,w,watchHeight,true)
  y=y+watchHeight+gap
  local hot=cards.hot
