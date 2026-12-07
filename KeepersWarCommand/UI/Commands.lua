@@ -7,6 +7,7 @@ local C={};K.Commands=C
 
 local HELP={
  {'/kt','Open or close the War Room'},
+ {'/kt guild','Open the native Guild & Communities window'},
  {'/kt <page>','dashboard, cta, bounties, pvp, leaderboards, records, alerts, settings'},
  {'/kt command','Officer Command Table (requires KeepersWarCommand_Command and War Council rank)'},
  {'/kt cta <text>','Post a quick Call to Arms'},
@@ -49,6 +50,18 @@ local function alertChannel(A,arg,label)
  elseif a=='broadcast on' then KWCDB.settings.worldPvPDeathBroadcast=true;K.Say('Death broadcasting ON')
  elseif a=='broadcast off' then KWCDB.settings.worldPvPDeathBroadcast=false;K.Say('Death broadcasting OFF')
  else K.Say('/kt '..label..' on|off | test | status | unlock|lock | reset | scale 50-200 | sound on|off') end
+end
+
+-- Native Guild & Communities: opens the client's own guild window (roster, ranks, guild info). Guarded so a
+-- client without the call, or an unguilded player, gets a plain message instead of an error.
+function K.UI.OpenGuild()
+ if not (IsInGuild and IsInGuild()) then K.Say('You are not in a guild.');return false end
+ for _,fn in ipairs({'ToggleGuildFrame','ToggleCommunitiesFrame'}) do
+  local f=_G[fn]
+  if type(f)=='function' and pcall(f) then return true end
+ end
+ K.Say('The Guild & Communities window is not available on this client.')
+ return false
 end
 
 function C.Run(input)
@@ -97,6 +110,7 @@ function C.Run(input)
  elseif cmd=='instancestatus' then K.Say(K.InstanceStatusLine())
  elseif cmd=='deathledger' then
   if K.DeathLedger and K.DeathLedger.Summary then K.Say(K.DeathLedger.Summary());K.Say('Last ledger decision: '..K.DeathLedger.LastDecision());if K.DeathLedgerSync then K.Say(K.DeathLedgerSync.Diagnostics()) end end
+ elseif cmd=='guild' or cmd=='roster' then K.UI.OpenGuild()
  elseif cmd=='ranks' then -- development fixture: every PvP rank banner as clearly marked demo rows
   local a=arg:lower();local f=a=='horde' and 'Horde' or a=='alliance' and 'Alliance' or nil
   local page=K.WarRoom2 and K.WarRoom2.pages and K.WarRoom2.pages.leaderboards

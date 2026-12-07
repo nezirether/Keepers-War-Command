@@ -131,3 +131,10 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Implementation** — Added read-only `K.PvP.CompetitiveRanks()` in `Engine/CompetitiveRanks.lua`, after PvP in the TOC. Ranks are derived from positive available/stale `K.PvP.Rankings('world')` rows only; deterministic name tie-breaks; owner-approved caps (R14–R10 one each, R9/3, R8/6, R7/9, R6/12, R5/15, R4/20, R3/25, R2/30, R1 unlimited); zero is `unranked`, missing/invalid remains `unknown`. It does not alter actual honor rank, SavedVariables, packets, permissions, or UI.
 - **Focused verification** — `tests/competitive_ranks.lua`: 10/10 checks on Lua 5.1.5; `luac5.1 -p` passes for the new engine/test files; active TOC paths resolve; `bash -n tests/run_all.sh` and `git diff --check` pass. No full gate, stress simulation, package, or native-client test was run.
 - **Next action** — Request Claude's API/engine review and coordinate the data contract with Dot; native rank data and both-faction rendering remain separate verification items. No merge or publication.
+
+## 2026-12-07 — Crash recovery, PR #27 integrated, KWC rank banners, native Guild & Communities (Claude)
+
+- **Checkpoint** — Working tree committed locally as `717fc6b` (tag `checkpoint/claude-2026-12-07`), not pushed; the earlier frozen Dispatch pass remains in `stash@{0}`.
+- **PR #27** — Merged locally at `2308c66` (`K.PvP.CompetitiveRanks()`, feature matrix). Conflicts in `docs/HANDOFF.md` and `tests/run_all.sh` kept both sides.
+- **Leaderboard** — Banners, insignia and the rank-title column now come from the KWC-earned rank (capped ladder from World-HK position). The game's honor rank is separate and appears only in the tooltip. Zero HK is Unranked; unknown shows nothing. `/kt ranks` demo rows are fed the same way.
+- **Guild & Communities** — `K.UI.OpenGuild()` opens the client's native guild window (guarded, unguilded-safe). Entry points: War Room rail footer link, `/kt guild`, Dashboard quick action, and the guildmate right-click menu.

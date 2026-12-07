@@ -429,6 +429,7 @@ function page.Build(self,host)
   S.Button(cards.quick.body,'Post Bounty','secondary',function() W.Show('bounties',{compose=true}) end,120,32),
   S.Button(cards.quick.body,'Leaderboards','ghost',function() W.Show('leaderboards') end,120,32),
   S.Button(cards.quick.body,'World PvP','ghost',function() W.Show('pvp') end,110,32),
+  S.Button(cards.quick.body,'Guild roster','ghost',function() K.UI.OpenGuild() end,116,32),
  }
  function cards.quick:LayoutBody(st) st:Actions(self.buttons,0) end
  host:SetScript('OnSizeChanged',function() self:Layout() end)

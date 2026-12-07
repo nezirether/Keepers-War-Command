@@ -54,8 +54,9 @@ page:Update()
 local data=world.data
 H.Check('world board sorts by world HKs',data[1].name=='Ash Ember' and data[2].name==long and data[3].name=='Cinder Vale' and data[6].name=='Flint Marsh' and data[7].name=='Gale Thorne')
 H.Check('all five leaders are visible at the minimum window',shown(world)>=5,shown(world))
--- Banners follow verified PvP rank and faction, not HK position: nobody here has a verified rank.
-local expect={{'row_normal'},{'row_normal'},{'row_normal'},{'row_normal'},{'row_normal'}}
+-- Banners follow the KWC-earned rank (capped ladder from world HK position): positions 1-5 are R14-R10, all gold-band.
+local expect={{'rank_gold'},{'rank_gold'},{'rank_gold'},{'rank_gold'},{'rank_gold'}}
+local Rk=K.Design.Ranks
 local T=page.TierFor
 -- All 14 ranks have distinct banner appearances for both factions (R0 and unknown share the plain plate by design).
 local seen,distinct={},true
@@ -73,14 +74,14 @@ H.Check('bands: R10+ gold, R7-9 silver, R4-6 bronze, R0-3 and unknown plain; cro
 H.Check('banner colours are faction-specific and independent of HK position',T(14,'Horde').name[1]~=T(14,'Alliance').name[1])
 for i=1,5 do
  local row=world.rows[i]
- H.Check('rank '..i..' standard banner without a verified rank, no guild title or insignia',
-  texture(row.art[1])==expect[i][1] and texture(row.art[3])==expect[i][1] and not row.emblem:IsShown()
-  and not (row.sub:GetText() or ''):find('TROGDOR',1,true) and row.rank:GetText()=='#'..i)
+ H.Check('position '..i..' wears the KWC rank R'..(15-i)..': gold banner, insignia and faction title; no guild title',
+  texture(row.art[1])==expect[i][1] and texture(row.art[3])==expect[i][1] and row.emblem:IsShown()
+  and row.title:GetText()==Rk.Title(15-i,'Horde') and not (row.sub:GetText() or ''):find('TROGDOR',1,true) and row.rank:GetText()=='#'..i)
 end
 H.Check('large totals are grouped',world.rows[1].val:GetText()=='1,234,567',world.rows[1].val:GetText())
 size(656,700)
 local sixth=find(world,'Flint Marsh')
-H.Check('rank 6 uses the standard row with no recognition',sixth and texture(sixth.art[1])=='row_normal' and not sixth.emblem:IsShown() and not sixth.sub:IsShown())
+H.Check('position 6 is KWC rank R9: silver banner with its insignia and title',sixth and texture(sixth.art[1])=='rank_silver' and sixth.emblem:IsShown() and sixth.title:GetText()==Rk.Title(9,'Horde'))
 local waiting=find(world,'Hearth Oakes')
 H.Check('members without data show Awaiting Stats, unranked',waiting and waiting.rank:GetText()=='-' and waiting.val:GetText()=='Awaiting Stats')
 
@@ -88,7 +89,7 @@ H.Check('members without data show Awaiting Stats, unranked',waiting and waiting
 local function search(text) page.bar.search:SetText(text);page.bar.search:GetScript('OnTextChanged')(page.bar.search) end
 search('flint')
 H.Check('search keeps the global rank',shown(world)==1 and world.rows[1].rank:GetText()=='#6')
-H.Check('reused row clears Warlord art',texture(world.rows[1].art[1])=='row_normal' and not world.rows[1].emblem:IsShown() and not world.rows[1].designated)
+H.Check('a reused row repaints from its new member (R9 silver, not the previous gold)',texture(world.rows[1].art[1])=='rank_silver' and world.rows[1].title:GetText()==Rk.Title(9,'Horde'))
 search('nobody at all')
 H.Check('empty search result explains itself',shown(world)==0 and world.empty:IsShown() and world.empty.h:GetText():find('No guildmate matches',1,true))
 search('')

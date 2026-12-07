@@ -184,8 +184,10 @@ local function buildRail()
  off.s=S.Text(off,'small','muted');off.s:SetPoint('TOPLEFT',off.t,'BOTTOMLEFT',0,-2);off.s:SetPoint('RIGHT',off,'RIGHT',-10,0);off.s:SetText('Private officer workspace')
  off:SetScript('OnClick',function() if officerAvailable() then Kit.Safe(K.Officer.Open) end end)
  W.officerButton=off
- local foot=S.Text(rail,'small','muted');foot:SetPoint('BOTTOMLEFT',16,18)
- foot:SetText('/kt help')
+ -- Native Guild & Communities, one click from anywhere in the War Room (the rail footer).
+ local foot=S.Link(rail,'Guild & Communities',function() K.UI.OpenGuild() end)
+ foot:SetPoint('BOTTOMLEFT',16,16)
+ Kit.Tooltip(foot,'Guild & Communities','Opens the guild window of the game client. Type /kt help for commands.')
 end
 
 local function buildStrip()

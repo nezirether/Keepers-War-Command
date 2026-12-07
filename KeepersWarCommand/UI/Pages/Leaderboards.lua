@@ -11,7 +11,7 @@ local page={id='leaderboards',title='Leaderboards',subtitle='Honorable kills by 
 local state={board='world',query=''}
 local BOARDS={
  world={label='World PvP',icon='Icon_WorldPvP',heading='World PvP honorable kills',
-  title='World PvP Leaderboard',note='Open-world honorable kills by guildmate.'},
+  title='World PvP Leaderboard',note='Open-world honorable kills. Rank titles are KWC-earned from this board.'},
  battleground={label='Battlegrounds',icon='Icon_Battlegrounds',heading='Battleground honorable kills',
   title='Battleground Kills',note='Honorable kills earned in battlegrounds, kept separate from the world.'},
  lifetime={label='Lifetime HKs',icon='Icon_Lifetime',heading='Lifetime honorable kills',
@@ -76,6 +76,7 @@ local function fixtureRows()
  for r=14,-1,-1 do
   local n=r>=0 and r or nil
   out[#out+1]={rank=15-r,name=n and ('Demo Rank '..n) or 'Demo Unknown',value=100000-(14-r)*1000,fixture=true,
+   kwc={rank=n and n>=1 and n or nil,status=(n and n>=1) and 'ranked' or n==0 and 'unranked' or 'unknown'},
    identity={race=races[(r%4)+1],class=FIXTURE_CLASS[(r%9)+1],sex=2,rank=n,level=60}}
  end
  return out
@@ -86,6 +87,11 @@ local function rows()
  local data=K.PvP.Rankings(state.board) or {}
  for i,r in ipairs(data) do
   if P.Matches(r.name,state.query) then out[#out+1]={rank=r.value~=nil and i or nil,name=r.name,value=r.value,at=r.snapshot and r.snapshot.at,status=r.status} end
+ end
+ -- World board: attach each member's KWC-earned rank (capped ladder from world honorable-kill position).
+ if state.board=='world' and K.PvP.CompetitiveRanks then
+  local _,byName=K.PvP.CompetitiveRanks()
+  for _,r in ipairs(out) do local c=byName and byName[tostring(r.name):lower()];if c then r.kwc={rank=c.rank,status=c.rankStatus,position=c.position} end end
  end
  return out
 end
@@ -142,7 +148,8 @@ local function rowTooltip(row)
   local r=self.item
   if not r then return end
   local lines={}
-  if self.rankTitle then lines[#lines+1]='PvP rank: '..self.rankTitle end
+  if self.rankTitle then lines[#lines+1]='KWC rank: '..self.rankTitle..(self.kwcInfo and self.kwcInfo.position and ('  (world HK position #'..self.kwcInfo.position..')') or '') end
+  if self.honorTitle then lines[#lines+1]='Honor rank (game): '..self.honorTitle end
   if r.rank then lines[#lines+1]='Rank #'..r.rank end
   local idLines=K.Design.Portrait.Lines(self.identity)
   for _,l in ipairs(idLines) do lines[#lines+1]=l end
@@ -199,13 +206,18 @@ local function fillWorld(row,r)
   -- Official PvP rank insignia and title: only from a verified rank (guild profile or the local player), never from HK order.
  local PT,Rk=K.Design.Portrait,K.Design.Ranks
  local ident=r.identity or PT.AnyIdentity(r.name)
- local rank=ident and Rk.Normalize(ident.rank)
+ -- Banner, insignia and title come from the KWC-earned rank; the game's own honor rank stays separate (tooltip).
+ local kwc=r.kwc
+ local rank=kwc and (kwc.status=='ranked' and kwc.rank or kwc.status=='unranked' and 0 or nil) or nil
+ row.honorRank=ident and Rk.Normalize(ident.rank)
+ row.kwcInfo=kwc
  local faction=Rk.Faction(PT.Resolve(ident and ident.race,nil).faction) or Rk.Faction(UnitFactionGroup and UnitFactionGroup('player'))
  local tier=tierFor(rank,faction)
  row.tier=tier
  local badge=rank and Rk.BadgeTexture(rank)
  if badge then row.emblem:SetTexture(badge);row.emblem:SetSize(30,30);row.emblem:Show() else row.emblem:Hide() end
  row.rankTitle=rank and rank>=1 and Rk.Title(rank,faction) or nil
+ row.honorTitle=row.honorRank and row.honorRank>=1 and Rk.Title(row.honorRank,faction) or nil
  -- banner appearance: rank tint, crown rule from R12
  for i=1,3 do row.art[i]:SetVertexColor(tier.tint[1],tier.tint[2],tier.tint[3],1) end
  row.crownTop:SetShown(tier.crown);row.crownBottom:SetShown(tier.crown)
