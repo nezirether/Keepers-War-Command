@@ -259,3 +259,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **PR #38 (903f0d0)** merged into dispatch `c58ba60`; the only conflict was this handoff log (kept both sides). Read-only `Operations.MemberBountySummary`; no SavedVariables, protocol or permission change.
 - **Presentation** — The bounty dossier's Pot tab gains a "Your bounty ledger" section (pledged, active and completed pledges, recorded payouts to you) and every ledger amount now uses native gold/silver/copper icons (`GetCoinTextureString`) with a text fallback. Labels: pledges are "self-reported", payments are "manual record", and the section states KWC does not verify or move gold.
+
+## 2026-12-07 — World PvP activity unread state (Codex)
+
+- Added `K.GuildActivityState.Unread()` and `MarkRead()` over the active guild's existing World PvP kill/death feed. New per-character and per-guild cursors are local SavedVariables only; they do not enter the guild partition or addon sync. Existing retained rows are baselined read on first use; later events become unread until explicitly marked.
+- Stable `syncID` values are used when available; legacy feed rows use a two-part deterministic fingerprint. Read state is bounded to 24 characters, 32 guilds per character and the 150 retained feed rows. This API covers the World PvP feed only; the Activity surface and other event types still need integration.
+- Focused evidence on base `9cf6f13`: `guild_activity_state.lua` 16/16, `world_pvp_guild_partition.lua` passed, `world_pvp_feed_recovery.lua` 9/9, `kwc_load.lua` 38/38, Lua 5.1 syntax, `bash -n tests/run_all.sh`, and `git diff --check` passed. No full gate or stress test.
