@@ -178,18 +178,61 @@ local function watchKey(raw)
  if not n or #n>48 or n:find('[%c|;]') then return nil end
  return n
 end
+local function verifiedWatchIdentity(raw)
+ local E=K.EnemyIdentity
+ if not E or not E.Get or not E.ValidGUID then return nil end
+ local ok,identity=pcall(E.Get,raw)
+ if ok and type(identity)=='table' and E.ValidGUID(identity.guid) then return identity end
+end
+local function watchGUIDs(record,create)
+ if type(record.watchlistGUIDs)~='table' then
+  if not create then return nil end
+  record.watchlistGUIDs={}
+ end
+ return record.watchlistGUIDs
+end
+local function bindVerifiedWatchNames(record)
+ if type(record)~='table' or type(record.watchlist)~='table' then return end
+ local links=watchGUIDs(record,true)
+ for key,raw in pairs(record.watchlist) do
+  if type(raw)=='string' and watchKey(raw)==key and not links[key] then
+   local identity=verifiedWatchIdentity(raw)
+   if identity then links[key]=identity.guid end
+  end
+ end
+end
 function A.Watchlist()
  local r=career(false);local out={}
  if type(r)~='table' or type(r.watchlist)~='table' then return out end
+ bindVerifiedWatchNames(r)
+ local links=watchGUIDs(r,false)
  for k,v in pairs(r.watchlist) do
-  if type(v)=='string' and watchKey(v)==k then out[#out+1]={key=k,name=v} end
+  if type(v)=='string' and watchKey(v)==k then
+   local guid=links and links[k]
+   local identity=K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(guid) and K.EnemyIdentity.GetGUID(guid)
+   out[#out+1]={key=k,name=(identity and identity.name) or v,guid=identity and identity.guid or nil}
+  end
  end
  table.sort(out,function(x,y) return x.key<y.key end)
  return out
 end
 function A.IsWatched(raw)
  local k=watchKey(raw);local r=career(false)
- return k~=nil and type(r)=='table' and type(r.watchlist)=='table' and type(r.watchlist[k])=='string' and watchKey(r.watchlist[k])==k
+ if not k or type(r)~='table' or type(r.watchlist)~='table' then return false end
+ bindVerifiedWatchNames(r)
+ local links=watchGUIDs(r,false) or {}
+ local identity=verifiedWatchIdentity(raw)
+ if type(r.watchlist[k])=='string' and watchKey(r.watchlist[k])==k then
+  local linked=links[k]
+  if linked and identity and linked~=identity.guid then return false end
+  return true
+ end
+ if identity then
+  for key,guid in pairs(links) do
+   if guid==identity.guid and type(r.watchlist[key])=='string' and watchKey(r.watchlist[key])==key then return true end
+  end
+ end
+ return false
 end
 function A.SetWatched(raw,enabled)
  local k=watchKey(raw)
@@ -200,12 +243,30 @@ function A.SetWatched(raw,enabled)
   if not enabled then return true end
   r.watchlist={}
  end
- if not enabled then r.watchlist[k]=nil;return true end
+ bindVerifiedWatchNames(r)
+ local links=watchGUIDs(r,enabled==true) or {}
+ local identity=verifiedWatchIdentity(raw)
+ if not enabled then
+  r.watchlist[k]=nil;links[k]=nil
+  if identity then
+   for key,guid in pairs(links) do if guid==identity.guid then r.watchlist[key]=nil;links[key]=nil end end
+  end
+  return true
+ end
+ if identity and links[k] and links[k]~=identity.guid and type(r.watchlist[k])=='string' then
+  return false,'That watchlist name is already linked to a different verified enemy; remove it first.'
+ end
+ if identity then
+  for key,guid in pairs(links) do
+   if guid==identity.guid and type(r.watchlist[key])=='string' and watchKey(r.watchlist[key])==key then return true end
+  end
+ end
  if not r.watchlist[k] then
   local n=0;for _ in pairs(r.watchlist) do n=n+1 end
   if n>=200 then return false,'Watchlist full (200 enemies).' end
  end
  r.watchlist[k]=raw:match('^%s*(.-)%s*$')
+ if identity and not links[k] then links[k]=identity.guid end
  return true
 end
 
