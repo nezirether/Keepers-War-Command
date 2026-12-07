@@ -213,3 +213,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **PR #32 (da6347a)** merged cleanly into dispatch `02dddeb`: read-only `K.EnemyDossier` (history, bounties, note, search). `tests/enemy_dossier.lua` registered in `run_all.sh`.
 - **Presentation** — The World PvP enemy dossier now shows an ENCOUNTER HISTORY section (newest first, up to 8 entries plus a "more" line) with a search field (zone, kind, evidence); each entry carries its evidence label (guild kill report; death with confirmed, suspected or victim-reported killer) and whether it is GUID-linked or name only. Private notes, verified identity and all actions are unchanged.
+
+## 2026-12-07 — PR #33 integrated: guild-partitioned World PvP history (Claude)
+
+- **PR #33 (d3b8487)** merged cleanly into dispatch `03cdbd0`: `worldPvPKills` and `worldPvPDeaths` join the guild partition; legacy and unguilded history is archived, never adopted; `personalPvPCareer` stays outside partitions.
+- **UI audit** — Every page reads the same top-level `KWCDB.worldPvPKills/Deaths` tables the binder swaps (World PvP, Dashboard, Records, Tactical Map, V3 data, danger zones), all nil-safe, so no page code changed. `tests/world_pvp_guild_ui.lua` proves a guild switch changes the World PvP feed, pages open with no guild history, and the personal career is untouched. Both new suites registered in `run_all.sh`.
