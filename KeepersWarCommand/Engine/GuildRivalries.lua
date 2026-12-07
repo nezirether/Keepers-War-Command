@@ -315,6 +315,105 @@ function R.Dossier(key,view)
   unattributed={kills=0,deaths=0}}
  return out
 end
+-- Read-only standings from the KWC rivalry events already received by this
+-- guild. Only members who still resolve through the live roster are listed;
+-- these are observed kill reports, not a complete or authoritative PvP score.
+function R.MemberStandings(view,query,limit)
+ if view~='lifetime' and view~='week' then return {} end
+ local data=root(false);if not data then return {} end
+ local needle=''
+ if query~=nil then
+  needle=readable(query,64)
+  if not needle then return {} end
+  needle=string.lower(needle)
+ end
+ if limit==nil then limit=1200 end
+ if not integer(limit,1,1200) then return {} end
+ local rowsByMember={}
+ local resolvedMembers={}
+ local function currentMember(raw)
+  local name=readable(raw,48);if not name then return end
+  local rawKey=string.lower(name)
+  local cached=resolvedMembers[rawKey]
+  if cached then return cached.id,cached.name end
+  if cached==false then return end
+  if K.Identity and K.Identity.Current then
+   local ok,current=pcall(K.Identity.Current,name)
+   if not ok or type(current)~='string' then resolvedMembers[rawKey]=false;return end
+   name=readable(current,48);if not name then resolvedMembers[rawKey]=false;return end
+  end
+  if not K.CurrentGuildMember then resolvedMembers[rawKey]=false;return end
+  local ok,id=pcall(K.CurrentGuildMember,name)
+  if not ok or type(id)~='string' or id=='' then resolvedMembers[rawKey]=false;return end
+  local display=id
+  if K.CharacterDisplayName then
+   local shownOK,shown=pcall(K.CharacterDisplayName,id)
+   if shownOK and readable(shown,48) then display=shown end
+  end
+  resolvedMembers[rawKey]={id=string.lower(id),name=display}
+  return string.lower(id),display
+ end
+ for rivalKey,rival in pairs(data.rivals) do
+  local validKey=readable(rivalKey,48)
+  if validKey then validKey=string.lower(validKey) end
+  if validKey and type(rival)=='table' then
+   local ok,stats=pcall(applyView,rival,view)
+   if ok and type(stats)=='table' and type(stats.hunters)=='table' then
+    local rivalName=readable(rival.name,48)
+    if rivalName then
+     local hunterCount=0
+     for _,hunter in pairs(stats.hunters) do
+       hunterCount=hunterCount+1
+       if hunterCount>MAX_HUNTERS then break end
+      if type(hunter)=='table' and integer(hunter.kills,0,1000000000) then
+       local id,display=currentMember(hunter.name)
+       if id then
+        local nameMatches=needle=='' or string.lower(display):find(needle,1,true)~=nil
+        local rivalMatches=needle=='' or string.lower(rivalName):find(needle,1,true)~=nil
+        if nameMatches or rivalMatches then
+         local row=rowsByMember[id]
+         if not row then row={name=display,kills=0,rivalsByKey={}};rowsByMember[id]=row end
+         if row.kills>1000000000-hunter.kills then row.invalid=true
+         else row.kills=row.kills+hunter.kills end
+         if nameMatches or rivalMatches then
+          local rivalEntry=row.rivalsByKey[validKey]
+          if not rivalEntry then
+           rivalEntry={key=validKey,name=rivalName,kills=0,
+            lastSeen=integer(stats.lastSeen,0,4102444800) and stats.lastSeen or nil};row.rivalsByKey[validKey]=rivalEntry
+          end
+          if rivalEntry.kills>1000000000-hunter.kills then row.invalid=true
+          else rivalEntry.kills=rivalEntry.kills+hunter.kills end
+          if integer(stats.lastSeen,0,4102444800) and stats.lastSeen>(rivalEntry.lastSeen or 0) then rivalEntry.lastSeen=stats.lastSeen end
+         end
+        end
+       end
+      end
+     end
+    end
+   end
+  end
+ end
+ local out={}
+ for _,row in pairs(rowsByMember) do
+  if not row.invalid then
+   row.rivals={}
+   for _,rival in pairs(row.rivalsByKey) do row.rivals[#row.rivals+1]=rival end
+   row.rivalsByKey=nil
+   row.rivalGuilds=#row.rivals
+   table.sort(row.rivals,function(a,b)
+    if a.kills~=b.kills then return a.kills>b.kills end
+    return string.lower(a.name)<string.lower(b.name)
+   end)
+   out[#out+1]=row
+  end
+ end
+ table.sort(out,function(a,b)
+  if a.kills~=b.kills then return a.kills>b.kills end
+  return string.lower(a.name)<string.lower(b.name)
+ end)
+ while #out>limit do table.remove(out) end
+ return out
+end
 function R.UnknownTotals(view)
  if view~='lifetime' and view~='week' then return {kills=0,deaths=0} end
  local data=root(false);if not data then return {kills=0,deaths=0} end
