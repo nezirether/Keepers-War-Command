@@ -23,6 +23,7 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
   b.meta=S.Text(b,'small','faint');b.meta:SetPoint('RIGHT',-4,0);b.meta:SetJustifyH('RIGHT')
   b.text=S.Text(b,'body','text');b.text:SetPoint('LEFT',14,0);b.text:SetPoint('RIGHT',b.meta,'LEFT',-10,0)
   b.reward=S.Text(b,'small','accentText');b.zone=S.Text(b,'small','muted');b.reward:Hide();b.zone:Hide()
+  b.portrait=K.Design.Portrait.Build(b,22);b.portrait:SetPoint('LEFT',b,'LEFT',2,0);b.portrait:Hide()
   local function sizeColumns(self)
    local width=self:GetWidth()
    if width<=0 then return end
@@ -31,7 +32,8 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
     -- Name, reward, zone and age each get a column.
     local columns=P.Columns(width-18,PREVIEW_COLUMNS,8)
     local function place(text,column,value)
-     text:ClearAllPoints();text:SetPoint('LEFT',self,'LEFT',14+column.x,0);text:SetWidth(column.w);text:SetText(value);text:Show()
+     local shift=(text==self.text and self.portrait:IsShown()) and 18 or 0
+     text:ClearAllPoints();text:SetPoint('LEFT',self,'LEFT',14+column.x+shift,0);text:SetWidth(math.max(1,column.w-shift));text:SetText(value);text:Show()
     end
     place(self.text,columns.name,it.name);place(self.reward,columns.reward,it.reward);place(self.zone,columns.zone,it.zone);place(self.meta,columns.age,it.age)
     self.meta:SetJustifyH('RIGHT')
@@ -39,7 +41,7 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
    end
    self.reward:Hide();self.zone:Hide()
    self.meta:ClearAllPoints();self.meta:SetPoint('RIGHT',-4,0)
-   self.text:ClearAllPoints();self.text:SetPoint('LEFT',14,0);self.text:SetPoint('RIGHT',self.meta,'LEFT',-10,0)
+   self.text:ClearAllPoints();self.text:SetPoint('LEFT',self.portrait:IsShown() and 30 or 14,0);self.text:SetPoint('RIGHT',self.meta,'LEFT',-10,0)
    if self.fullText then self.text:SetText(self.fullText);self.meta:SetText(self.fullMeta) end
    self.meta:SetWidth(math.max(1,math.min(150,math.floor(width*0.28),width-29)))
   end
@@ -49,6 +51,7 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
   b:SetScript('OnEnter',function(self) Kit.Paint(self.hl,OWNER,'hover','fill',1); if GameTooltip and self.fullText then GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText(self.fullText);GameTooltip:AddLine(self.fullMeta or '',1,1,1,true);GameTooltip:Show() end end)
   b:SetScript('OnLeave',function(self) Kit.Paint(self.hl,OWNER,'hover','fill',0);if GameTooltip then GameTooltip:Hide() end end)
   b:SetScript('OnClick',function(self) if self.open then Kit.Safe(self.open) end end)
+  P.RightClickName(b,function(self) return self.whoName end)
   c.lines[i]=b
  end
  c.empty=S.Empty(c.body,emptyH,emptyB,300);c.empty:SetPoint('TOPLEFT',0,-2)
@@ -60,7 +63,13 @@ local function miniCard(parent,title,n,emptyH,emptyB,openPage,openLabel)
    local it=items[i]
    if it then
     b.fullText=it.text;b.fullMeta=it.meta or '';b.preview=it.preview;b.text:SetText(b.fullText);b.meta:SetText(b.fullMeta)
-    Kit.Paint(b.dot,OWNER,it.tone or 'faint','fill');b.open=it.open;b:Show();b:SizeColumns()
+    Kit.Paint(b.dot,OWNER,it.tone or 'faint','fill');b.open=it.open
+    -- A named player wears the shared portrait (verified race and class only); otherwise the plain dot.
+    local PT=K.Design.Portrait
+    local identity=it.who and PT.AnyIdentity(it.who)
+    local kind=it.who and b.portrait:Set(identity,it.who)
+    b.portrait:SetShown(kind~=nil);b.dot:SetShown(kind==nil);b.identity=identity;b.whoName=it.who
+    b:Show();b:SizeColumns()
    else b:Hide() end
   end
   self.empty:SetShown(#items==0)
@@ -354,7 +363,7 @@ function page.Watched()
  for _,e in ipairs(list) do
   local s=e.seen and e.seen.latest and e.seen.latest>0 and e.seen
   local name=K.Clean(e.name,48)
-  out[#out+1]={text=name,meta=s and (K.Clean(s.zone or '?',30)..' '..Kit.Age(s.latest)) or 'No recent report',tone=s and 'warn' or 'faint',
+  out[#out+1]={text=name,who=name,meta=s and (K.Clean(s.zone or '?',30)..' '..Kit.Age(s.latest)) or 'No recent report',tone=s and 'warn' or 'faint',
    open=function() W.Show('pvp',{enemy=name}) end}
  end
  return out
@@ -528,7 +537,7 @@ function page.Update(self)
  for _,b in ipairs(KWCDB.bounties or {}) do
   if (b.status or 'ACTIVE')=='ACTIVE' then
    local s=b.sightings and b.sightings[1];local id=b.id
-   items[#items+1]={text=P.Short(b.details and b.details.target or b.text)..(b.details and b.details.reward and b.details.reward~='' and ('  -  '..b.details.reward) or ''),
+   items[#items+1]={who=P.Short(b.details and b.details.target or b.text),text=P.Short(b.details and b.details.target or b.text)..(b.details and b.details.reward and b.details.reward~='' and ('  -  '..b.details.reward) or ''),
     meta=s and (s.zone..' '..Kit.Age(s.receivedAt)) or Kit.Age(b.created),tone=s and 'warn' or 'faint',open=function() W.Show('bounties',{select=id}) end,
     preview={name=P.Short(b.details and b.details.target or b.text),reward=b.details and b.details.reward and b.details.reward~='' and b.details.reward or '-',
      zone=s and s.zone or b.details and b.details.location and b.details.location~='' and b.details.location or 'No sighting',age=Kit.Age(s and s.receivedAt or b.created)}}

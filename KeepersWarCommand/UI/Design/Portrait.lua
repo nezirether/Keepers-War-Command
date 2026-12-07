@@ -107,3 +107,141 @@ function P.Describe(race,class)
  if r.raceLabel and r.classLabel then return r.raceLabel..' '..r.classLabel end
  return r.raceLabel or r.classLabel or 'Unknown'
 end
+
+-- ---------------------------------------------------------------- shared helpers (V2 pages)
+-- Paints race face, else class icon, onto a texture. Returns the kind painted
+-- ('atlas'|'class') or nil when the identity is unknown (the caller keeps its own art).
+function P.Apply(tex,race,class,sex)
+ if not tex then return nil end
+ local r=P.Resolve(race,class,sex)
+ if r.raceAtlas and tex.SetAtlas then tex:SetTexCoord(0,1,0,1);tex:SetAtlas(r.raceAtlas);return 'atlas' end
+ if r.classCoords then
+  tex:SetTexture(P.classTexture);tex:SetTexCoord(r.classCoords[1],r.classCoords[2],r.classCoords[3],r.classCoords[4]);return 'class'
+ end
+ return nil
+end
+
+-- Identity of a guildmate (or the local player) by name: {race,class,sex,rank}, or nil.
+-- Reads the verified guild profile and the live roster only; nothing is inferred and
+-- nothing is written. The roster is cached for a few seconds because lists call this per row.
+local cache={at=-1e9,byName={}}
+local function short(name) return tostring(name or ''):match('^[^%-]+') or '' end
+local function roster()
+ local now=GetTime and GetTime() or 0
+ if now-cache.at<5 and next(cache.byName) then return cache.byName end
+ local out={}
+ if GetNumGuildMembers and GetGuildRosterInfo then
+  for i=1,GetNumGuildMembers() or 0 do
+   local name,_,_,level,_,_,_,_,_,_,classFile=GetGuildRosterInfo(i)
+   if name then
+    local profile=K.Identity and K.Identity.Profile and K.Identity.Profile(name) or nil
+    out[short(name):lower()]={race=profile and profile.race,class=(profile and profile.class) or classFile,sex=profile and profile.sex,rank=profile and profile.rank,level=tonumber(level)}
+   end
+  end
+ end
+ cache.at,cache.byName=now,out
+ return out
+end
+local guidCache={}
+function P.GUIDInfo(name)
+ local guid=K.Identity and K.Identity.RosterGUID and K.Identity.RosterGUID(name)
+ if not guid or type(GetPlayerInfoByGUID)~='function' then return nil end
+ local now=GetTime and GetTime() or 0
+ local c=guidCache[guid]
+ if c and now-c.at<(c.v and 300 or 60) then return c.v end
+ local ok,_,classFile,_,raceFile,sex=pcall(GetPlayerInfoByGUID,guid)
+ local v
+ local function clean(x) if type(x)=='string' and x~='' and not (issecretvalue and issecretvalue(x)) then return x end end
+ if ok then
+  local r,cl=clean(raceFile),clean(classFile)
+  if r or cl then v={race=r,class=cl,sex=(sex==2 or sex==3) and sex or nil} end
+ end
+ guidCache[guid]={at=now,v=v}
+ return v
+end
+function P.Identity(name)
+ if not name or name=='' then return nil end
+ local me=K.PvP and K.PvP.PlayerName and K.PvP.PlayerName()
+ if me and short(me):lower()==short(name):lower() then
+  local id=K.V3 and K.V3.Data and K.V3.Data.LocalIdentity and K.V3.Data.LocalIdentity()
+  if id and (id.race or id.class) then return id end
+ end
+ local entry=roster()[short(name):lower()]
+ if entry then
+  -- A guildmate who has not shared a profile: ask the client itself (GetPlayerInfoByGUID on the roster GUID).
+  -- Verified client data only; fields it does not return stay nil. PvP rank has no such source.
+  if not (entry.race and entry.sex) then
+   local info=P.GUIDInfo(name)
+   if info then entry.race=entry.race or info.race;entry.class=entry.class or info.class;entry.sex=entry.sex or info.sex end
+  end
+ end
+ return entry
+end
+-- Guildmate identity first, then verified enemy evidence. Never a guess.
+function P.AnyIdentity(name)
+ return P.Identity(name) or (K.EnemyIdentity and K.EnemyIdentity.Get(name))
+  or (K.Identity and K.Identity.EnemyProfile and K.Identity.EnemyProfile(name)) or nil
+end
+
+-- ---------------------------------------------------------------- reusable portrait component
+-- Race face with a small class-icon badge when BOTH are verified; the class icon alone or the
+-- race face alone when only one is; and nothing but the caller's neutral original icon (or an
+-- initial tile) when neither is. Sex is not stored, so the race face uses the default face.
+function P.Build(parent,size,opts)
+ opts=opts or {}
+ local f=CreateFrame('Frame',nil,parent);f:SetSize(size,size)
+ f.ring=f:CreateTexture(nil,'BACKGROUND');f.ring:SetAllPoints(f);f.ring:SetColorTexture(0.55,0.42,0.28,1)
+ f.back=f:CreateTexture(nil,'BORDER');f.back:SetPoint('TOPLEFT',1,-1);f.back:SetPoint('BOTTOMRIGHT',-1,1);f.back:SetColorTexture(0.07,0.06,0.05,1)
+ f.face=f:CreateTexture(nil,'ARTWORK');f.face:SetPoint('TOPLEFT',2,-2);f.face:SetPoint('BOTTOMRIGHT',-2,2)
+ f.initial=f:CreateFontString(nil,'OVERLAY');f.initial:SetFont(_G.STANDARD_TEXT_FONT or 'Fonts\FRIZQT__.TTF',math.max(10,math.floor(size*0.45)),'')
+ f.initial:SetPoint('CENTER');f.initial:SetTextColor(0.66,0.6,0.52,1)
+ local bs=math.max(12,math.floor(size*0.46))
+ f.badge=CreateFrame('Frame',nil,f);f.badge:SetSize(bs,bs);f.badge:SetPoint('BOTTOMRIGHT',f,'BOTTOMRIGHT',3,-3);f.badge:SetFrameLevel(f:GetFrameLevel()+2)
+ f.badge.ring=f.badge:CreateTexture(nil,'BACKGROUND');f.badge.ring:SetAllPoints(f.badge);f.badge.ring:SetColorTexture(0.55,0.42,0.28,1)
+ f.badge.icon=f.badge:CreateTexture(nil,'ARTWORK');f.badge.icon:SetPoint('TOPLEFT',1,-1);f.badge.icon:SetPoint('BOTTOMRIGHT',-1,1)
+ f.badge:Hide()
+ -- Set(identity,name): returns 'both' | 'race' | 'class' | nil (unknown; nothing identity-like is shown).
+ function f:Set(id,name)
+  id=id or {}
+  local r=P.Resolve(id.race,id.class,id.sex)
+  local hasRace=(r.raceAtlas and self.face.SetAtlas) and true or false
+  local hasClass=r.classCoords and true or false
+  self.badge:Hide();self.initial:SetText('')
+  local kind
+  if hasRace then
+   self.face:SetTexCoord(0,1,0,1);self.face:SetAtlas(r.raceAtlas);self.face:Show()
+   if hasClass then
+    self.badge.icon:SetTexture(P.classTexture);self.badge.icon:SetTexCoord(r.classCoords[1],r.classCoords[2],r.classCoords[3],r.classCoords[4])
+    local c=r.classColor;if c then self.badge.ring:SetColorTexture(c[1],c[2],c[3],1) end
+    self.badge:Show();kind='both'
+   else kind='race' end
+  elseif hasClass then
+   self.face:SetTexture(P.classTexture);self.face:SetTexCoord(r.classCoords[1],r.classCoords[2],r.classCoords[3],r.classCoords[4]);self.face:Show();kind='class'
+  else
+   if opts.unknownIcon then
+    -- Unknown identity: the caller's neutral native icon, never a guessed race or a letter tile.
+    self.face:SetTexture(opts.unknownIcon);self.face:SetTexCoord(0.08,0.92,0.08,0.92);self.face:Show()
+   else
+    self.face:SetTexCoord(0,1,0,1);self.face:SetColorTexture(0.09,0.08,0.07,1)
+    self.initial:SetText(name and tostring(name):sub(1,1):upper() or '')
+   end
+  end
+  self.kind=kind
+  return kind
+ end
+ return f
+end
+
+-- Tooltip lines for a verified identity. Honest: unknown parts say so.
+function P.Lines(id,level)
+ id=id or {}
+ local r=P.Resolve(id.race,id.class,id.sex)
+ local out={}
+ if r.raceLabel and r.classLabel then out[#out+1]=r.raceLabel..' '..r.classLabel
+ elseif r.raceLabel then out[#out+1]=r.raceLabel;out[#out+1]='Class not verified'
+ elseif r.classLabel then out[#out+1]=r.classLabel;out[#out+1]='Race not verified'
+ else out[#out+1]='Race and class not verified' end
+ level=tonumber(level or id.level)
+ if level and level>0 then out[#out+1]='Level '..level end
+ return out,r.classColor
+end

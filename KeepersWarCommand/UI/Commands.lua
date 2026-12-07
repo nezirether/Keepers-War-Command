@@ -97,6 +97,11 @@ function C.Run(input)
  elseif cmd=='instancestatus' then K.Say(K.InstanceStatusLine())
  elseif cmd=='deathledger' then
   if K.DeathLedger and K.DeathLedger.Summary then K.Say(K.DeathLedger.Summary());K.Say('Last ledger decision: '..K.DeathLedger.LastDecision());if K.DeathLedgerSync then K.Say(K.DeathLedgerSync.Diagnostics()) end end
+ elseif cmd=='ranks' then -- development fixture: every PvP rank banner as clearly marked demo rows
+  local a=arg:lower();local f=a=='horde' and 'Horde' or a=='alliance' and 'Alliance' or nil
+  local page=K.WarRoom2 and K.WarRoom2.pages and K.WarRoom2.pages.leaderboards
+  if page and page.Fixture then page.Fixture(f) end
+  if f then K.UI.Open('leaderboards');K.Say('Rank fixture ('..f..'): demo rows only. /kt ranks off to return.') else K.Say('Rank fixture off.') end
  elseif cmd=='deathstats' then K.TacticalMap.ShowReport(K.GuildRecords.DeathStatisticsReport(),'Death statistics')
  elseif cmd=='guilddebug' then K.GuildDebug()
  elseif cmd=='net' then local q,ok,fail,drop=K.Net.Status();K.Say('Network queued: '..q..' | sent: '..ok..' | send errors: '..fail..' | dropped: '..drop)

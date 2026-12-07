@@ -56,6 +56,9 @@ function T.Lock() if active then finish() else unlock(false) end end
 function T.Unlock() if prefs() then unlock(true) end end
 K.On('PLAYER_LOGIN',function()
  if prefs() and prefs().tutorialFresh and not prefs().tutorialSeen then
-  T.Start()
+  -- Plug and play: no mandatory tutorial and no unlocked frames on first login. One quiet line says how to open
+  -- the War Room; the guided tutorial stays available from Settings and /kt tutorial.
+  prefs().tutorialFresh=nil
+  K.Say('Keepers War Command is ready. Click the minimap button to open the War Room.')
  end
 end)

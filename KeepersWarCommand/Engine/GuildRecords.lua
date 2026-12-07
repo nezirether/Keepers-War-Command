@@ -7,7 +7,7 @@ R.categories={
  {name='Hall of Shame',boards={
   {60,"Spirit Healer's Favorite Customer",'Total deaths'},
   {114,'Thunder Bluff Express','Deaths from falling'},
-  {115,"Trogdor's Fire Insurance",'Deaths from fire and lava'},
+  {115,"Fire Insurance",'Deaths from fire and lava'},
   {320,"Lok'tar Oops'gar",'Duels lost'},
   {112,'Darkspear Swim Team','Deaths from drowning'},
  }},
@@ -15,7 +15,7 @@ R.categories={
   {319,"Mak'gora Champion",'Duels won'},
   {98,'Peon of the Month','Quests completed'},
  }},
- {name="Trogdor's Oddities",boards={
+ {name="Oddities",boards={
   {1456,'The Eternal Fisherman','Fish and other things caught'},
   {347,'The Snack Warchief','Food eaten'},
   {922,'Mana Potion Addict','Mana potions consumed'},

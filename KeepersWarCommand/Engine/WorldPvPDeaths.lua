@@ -255,6 +255,7 @@ local function resolveAttacker(hit,history,stamp)
  local victim=cleanName(unitValue(UnitName,'player'))
  if name and victim and not (guid and victimGUID) and
     name:match('^[^-]+'):lower()==victim:match('^[^-]+'):lower() then return false end
+ if guid and K.EnemyIdentity then K.EnemyIdentity.RememberGUID(guid) end -- race/class of a confirmed attacker
  return {name=name,guid=guid or nil,class=unit and unitValue(UnitClass,unit),faction=faction,
   confidence=name and 'confirmed' or 'unknown',stamp=stamp}
 end

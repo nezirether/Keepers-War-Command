@@ -34,7 +34,7 @@ function B.Resolve(input)
  local pref=input.skin
  local skin='neutral'
  if pref=='trogdor' then skin='trogdor'
- elseif (pref==nil or pref=='auto') and guild==B.trogdorGuild then skin='trogdor' end
+ end -- guild art is opt-in configuration only; no guild name selects it automatically
  local crest
  if validTabard(input.tabard) then crest={kind='tabard',files=input.tabard}
  elseif skin=='trogdor' then crest={kind='pack'}

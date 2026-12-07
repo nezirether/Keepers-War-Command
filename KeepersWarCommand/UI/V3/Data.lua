@@ -50,7 +50,7 @@ function Data.LocalIdentity()
  if type(UnitPVPRank)=='function' then
   local ok,n=pcall(UnitPVPRank,'player')
   -- Forever's native UnitPVPRank enum is 5..18; zero means no honour rank.
-  if ok and type(n)=='number' and n%1==0 and n>=5 and n<=18 then out.rank=n-4 end
+  if ok and type(n)=='number' and n%1==0 then if n>=5 and n<=18 then out.rank=n-4 elseif n==0 then out.rank=0 end end
  end
  return out
 end

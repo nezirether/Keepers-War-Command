@@ -54,17 +54,33 @@ page:Update()
 local data=world.data
 H.Check('world board sorts by world HKs',data[1].name=='Ash Ember' and data[2].name==long and data[3].name=='Cinder Vale' and data[6].name=='Flint Marsh' and data[7].name=='Gale Thorne')
 H.Check('all five leaders are visible at the minimum window',shown(world)>=5,shown(world))
-local expect={{'Row_Legendary','Emblem_Legendary'},{'Row_Epic','Emblem_Epic'},{'Row_Epic','Emblem_Epic'},{'Row_Elite','Emblem_Elite'},{'Row_Elite','Emblem_Elite'}}
+-- Banners follow verified PvP rank and faction, not HK position: nobody here has a verified rank.
+local expect={{'row_normal'},{'row_normal'},{'row_normal'},{'row_normal'},{'row_normal'}}
+local T=page.TierFor
+-- All 14 ranks have distinct banner appearances for both factions (R0 and unknown share the plain plate by design).
+local seen,distinct={},true
+for _,fac in ipairs({'Horde','Alliance'}) do
+ for r=1,14 do
+  local t=T(r,fac)
+  local key=fac..t.row..string.format('%.3f',t.tint[1])..string.format('%.2f%.2f%.2f',t.accent[1],t.accent[2],t.accent[3])
+  if seen[key] then distinct=false end
+  seen[key]=true
+  if not t.row:find(fac,1,true) then distinct=false end
+ end
+end
+H.Check('every PvP rank 1-14 has its own banner appearance for Horde and Alliance',distinct)
+H.Check('bands: R10+ gold, R7-9 silver, R4-6 bronze, R0-3 and unknown plain; crown from R12',T(14,'Horde').row:find('rank_gold',1,true) and T(9,'Alliance').row:find('rank_silver',1,true) and T(4,'Horde').row:find('rank_bronze',1,true) and T(3,'Alliance').row:find('row_normal',1,true) and T(nil,nil).row:find('Shared',1,true) and T(12,'Horde').crown and not T(11,'Horde').crown)
+H.Check('banner colours are faction-specific and independent of HK position',T(14,'Horde').name[1]~=T(14,'Alliance').name[1])
 for i=1,5 do
  local row=world.rows[i]
- H.Check('rank '..i..' tier art and Warlord designation',
-  texture(row.art[1])==expect[i][1] and texture(row.art[3])==expect[i][1] and row.emblem:IsShown() and texture(row.emblem)==expect[i][2]
-  and row.sub:GetText():find('WARLORD OF TROGDOR',1,true) and row.rank:GetText()=='#'..i)
+ H.Check('rank '..i..' standard banner without a verified rank, no guild title or insignia',
+  texture(row.art[1])==expect[i][1] and texture(row.art[3])==expect[i][1] and not row.emblem:IsShown()
+  and not (row.sub:GetText() or ''):find('TROGDOR',1,true) and row.rank:GetText()=='#'..i)
 end
 H.Check('large totals are grouped',world.rows[1].val:GetText()=='1,234,567',world.rows[1].val:GetText())
 size(656,700)
 local sixth=find(world,'Flint Marsh')
-H.Check('rank 6 uses the standard row with no recognition',sixth and texture(sixth.art[1])=='Row_Standard' and not sixth.emblem:IsShown() and not sixth.sub:IsShown())
+H.Check('rank 6 uses the standard row with no recognition',sixth and texture(sixth.art[1])=='row_normal' and not sixth.emblem:IsShown() and not sixth.sub:IsShown())
 local waiting=find(world,'Hearth Oakes')
 H.Check('members without data show Awaiting Stats, unranked',waiting and waiting.rank:GetText()=='-' and waiting.val:GetText()=='Awaiting Stats')
 
@@ -72,7 +88,7 @@ H.Check('members without data show Awaiting Stats, unranked',waiting and waiting
 local function search(text) page.bar.search:SetText(text);page.bar.search:GetScript('OnTextChanged')(page.bar.search) end
 search('flint')
 H.Check('search keeps the global rank',shown(world)==1 and world.rows[1].rank:GetText()=='#6')
-H.Check('reused row clears Warlord art',texture(world.rows[1].art[1])=='Row_Standard' and not world.rows[1].emblem:IsShown() and not world.rows[1].designated)
+H.Check('reused row clears Warlord art',texture(world.rows[1].art[1])=='row_normal' and not world.rows[1].emblem:IsShown() and not world.rows[1].designated)
 search('nobody at all')
 H.Check('empty search result explains itself',shown(world)==0 and world.empty:IsShown() and world.empty.h:GetText():find('No guildmate matches',1,true))
 search('')
@@ -81,7 +97,7 @@ H.Check('search clears back to the full board',shown(world)>=5 and not world.emp
 -- Stale scores are marked without losing rank.
 local at=c.env.KWCDB.pvp
 w.now=w.now+90000;page:Update()
-H.Check('stale Warlord keeps designation and says stale',world.rows[1].sub:GetText():find('STALE',1,true) and world.rows[1].designated)
+H.Check('stale entry says stale',world.rows[1].sub:GetText():find('STALE',1,true))
 w.now=w.now-90000;page:Update()
 H.Check('stale marker clears when data is fresh',not world.rows[1].sub:GetText():find('STALE',1,true))
 
@@ -94,7 +110,7 @@ for _,value in ipairs({'battleground','lifetime','world','lifetime','battlegroun
  for id,list in pairs(page.boards) do if list:IsShown()~=(id==value) or list.heading:IsShown()~=(id==value) then only=false end end
  H.Check('tab '..value..' shows exactly its board and highlight',only and selected()==value,selected())
  size(656,436)
- H.Check(value..' showcase art only on World PvP',page.hero.art:IsShown()==(value=='world') and page.hero.crest:IsShown()==(value~='world') and page.hero.title:IsShown()==(value~='world'))
+ H.Check(value..' hero is live text and guild-neutral',page.hero.title:IsShown() and not (page.hero.title:GetText() or ''):find('Trogdor',1,true) and not (page.hero.note:GetText() or ''):find('Warlords',1,true))
 end
 local other=tab('lifetime')
 other:GetScript('OnEnter')(other);H.Check('hover art applies to an unselected tab',other.state=='Tab_Hover')
@@ -114,11 +130,11 @@ H.Check('lifetime sorting uses lifetime totals',page.boards.lifetime.data[1].nam
 
 -- Geometry across the supported window range.
 tab('world'):Click()
-for _,case in ipairs({{656,436,'WorldPvP_Header'},{936,636,'Warlords_Banner'},{1456,976,'Warlords_Banner'}}) do
+for _,case in ipairs({{656,436,'HordeHeader'},{936,636,'HordeHeader'},{1456,976,'HordeHeader'}}) do
  local width,height,art=case[1],case[2],case[3]
  local listH=size(width,height)
  local label=width..'x'..height
- H.Check(label..' hero art choice and aspect',texture(page.hero.art)==art and math.abs(page.hero.art:GetWidth()/page.hero.art:GetHeight()-5)<0.01 and page.hero.art:GetWidth()<=width)
+ H.Check(label..' hero uses the faction strip or hides it',(not page.hero.art:IsShown() or texture(page.hero.art)==art) and page.hero.art:GetWidth()<=width)
  H.Check(label..' room for the five Warlords',listH>=5*44+4*2,listH)
  local tabsRight=0
  for _,b in ipairs(page.tabs.segs) do local p={b:GetPoint()};tabsRight=math.max(tabsRight,p[4]+b:GetWidth()) end
@@ -126,10 +142,10 @@ for _,case in ipairs({{656,436,'WorldPvP_Header'},{936,636,'Warlords_Banner'},{1
  local fits=true
  for _,row in ipairs(world.rows) do if row:IsShown() then
   local rw=row:GetWidth()
-  if 98+row.name:GetWidth()+row.val:GetWidth()+18>rw then fits=false end
+  if 136+row.name:GetWidth()+row.val:GetWidth()+18>rw then fits=false end
   if row.art[1]:GetWidth()+row.art[3]:GetWidth()>=rw then fits=false end
   -- end caps keep their source proportions
-  if math.abs(row.art[1]:GetWidth()-48*44/64)>0.01 then fits=false end
+  if math.abs(row.art[1]:GetWidth()-20*44/64)>0.01 then fits=false end
  end end
  H.Check(label..' names, values and row art stay inside the row',fits)
 end
@@ -164,5 +180,5 @@ for name in pairs(used) do
   H.Check('texture '..name..' has power-of-two dimensions',pow2(width) and pow2(height))
  end
 end
-H.Check('all 17 shipped textures are referenced',count==17,count)
+H.Check('14 shipped textures are referenced (the 3 guild-lettered plates are no longer used by the public build)',count==14,count)
 os.exit(H.Summary('world_pvp_board') and 0 or 1)

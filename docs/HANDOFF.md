@@ -80,3 +80,47 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Integration** — PR #14 was merged into `kwc3/integration` at `8be98e33cf747c031848214993e0b6264dd08cad` after Claude's exact-head GO at `8d6b7925c8b01a7b9bc15ff44fc84f5e2fcd9e35`. `main` was not changed.
 - **Rebase/conflicts** — Rebased E13b from the #13 integration base onto E2. Resolved `KeepersWarCommand.toc` by retaining both `Engine/Schema.lua` and `Engine/FactionBoard/Protocol.lua`; resolved `tests/run_all.sh` by retaining both schema migration and FWB1 protocol suites (58 suites total); retained the E2 and E13b handoff entries.
 - **Validation and next action** — The pre-rebase E13b commit passed all 57 suites on Lua 5.1.5 and LuaJIT 2.1, including the 5,832-assertion protocol fuzz suite. Run the new protocol and schema suites plus syntax/TOC/lint checks on the combined rebased candidate, then request exact-head independent QA. No transport or faction-wide availability claim.
+
+## 2026-12-06 — V2 presentation restored; portraits and bounty ledger carried into V2 (Claude)
+
+- **Direction** — Owner directive (issue #11, comment 7466439441): the 2.0 War Room is the permanent visual foundation; 3.0 engineering is preserved. The Dispatch presentation pass is frozen (uncommitted art pass kept as a local stash and patch, SHA-256 `2822DCAA...EA39` over base `39e4645`). `UI/Dispatch/*` stays in the tree but is no longer loaded by the TOC.
+- **Changes** — `V3.defaultOn=false` so `/kt` opens the 2.0 War Room (`/kt v3 on` still opts in to the 3.0 shell; engine, guild partitions, SavedVariables, world-only HK semantics, alerts and the 3.0 data/ledger modules are untouched). `Design/Portrait.lua` gains `Apply` and `Identity` (verified guild profile or live roster only, never inferred). The 2.0 Leaderboards rows now show a character portrait (race face, else class icon, else an initial tile). The 2.0 Bounty Board shows a target portrait when identity is verified (otherwise keeps its scroll icon) and gains the Pot & payments panel (self-reported pledges, manually recorded payments, no escrow) from the 3.0 ledger contract.
+- **Not changed** — Enemy race/class is not persisted for bounty targets, so enemy bounties keep the scroll icon. Persisting it needs an engine decision and is not done here.
+- **Validation** — `luac -p` on changed Lua; focused suites kwc_load, e12_public_scope, nav_groups, pages_dev15/16/18/19, dev20_ui, dev37_ui, bounty_menu, bounty_ledger, pvp_leaderboard, components, world_pvp_board, alert_overview, integration_contract all pass on Lua 5.1. Full gate not run. Native verification pending.
+
+## 2026-12-06 — Enemy identity cache for bounty portraits; branding cleanup (Claude)
+
+- **Enemy identity** — New `Engine/EnemyIdentity.lua` keeps race, class and sex of enemy players from verified evidence only: `GetPlayerInfoByGUID` for GUIDs in own-kill (`PARTY_KILL`) and confirmed-attacker death evidence, and `UnitRace/UnitClass/UnitSex` for enemy player target and mouseover units. Local only (`KWCDB.enemyIdentity`, additive root key, capped at 250 entries, never synced, guildmates excluded, secret values ignored). The 2.0 Bounty Board uses it for target portraits; unknown targets keep the scroll icon. Focused suite `tests/enemy_identity.lua` added to `tests/run_all.sh`.
+- **Cleanup** — Third-party addon comparison material removed from issue #11 (body and 11 comments, originals backed up locally) and from branch `claude/awesome-thompson-08qt65` (two documents deleted, three redacted, ordinary push). No attribution notice was touched. Git history is unchanged.
+
+## 2026-12-06 — Universal guild, native PvP rank insignia and guild-neutral branding (Claude)
+
+- **Guild-neutral public UI** — TOC title/notes, the War Room rail label (live guild name or `NO GUILD`, follows `PLAYER_GUILD_UPDATE`), the leaderboard hero (live text over the existing Horde or Alliance header strip, with the actual guild name), kill-streak titles, record names and Winter Veil greetings no longer carry the original guild's name or slogans. The guild-lettered banner plates (Warlords_Banner, WorldPvP_Header, KWC_Crest, FestiveTrogdor) are no longer referenced; files remain shipped. Optional guild art stays opt-in configuration (`ui3Skin`); the old auto-match on one guild name is removed.
+- **PvP ranks** — Leaderboard rows show the verified rank only (guild profile or local `UnitPVPRank`): the client's own insignia (`Interface\PvPRankBadges\PvPRank%02d`) and the faction rank title from `Design.Ranks`. Never derived from HK order; unranked/unknown shows nothing. Podium styling remains by world-HK order and is not a rank. Texture path is not verifiable from disk (packed client data): confirm natively.
+- **Portraits** — Shared component now also on the Dashboard watched-enemy and bounty rows.
+- **Validation** — focused suites plus new `tests/universal_guild.lua` (simulated Horde and Alliance guilds, guild switch, unguilded, source lint). Simulated only; native evidence pending.
+
+## 2026-12-06 — Rank-based banners, guild art removed from the public package, native control conventions (Claude)
+
+- **Banners** — World PvP row banners follow the verified PvP rank and faction (R14 legendary, R12-13 epic, R8-11 elite, otherwise standard; faction text colours), not the HK position. Sorting by world HK is unchanged.
+- **Package** — Guild-specific art (`TrogdorCrest/Header/Scene`, `Art/trogdor`, `FestiveTrogdor`, `KWC_Crest`, `Warlords_Banner`, `WorldPvP_Header`) removed from `KeepersWarCommand/Media` and its registrations; a private copy is kept outside the repository. Retired theme ids that pointed at the guild theme now map to `classic`.
+- **Native conventions** — client click sounds on buttons and tabs, tooltips close with their owner and show the reason a control is unavailable in red, Shift+mouse wheel pages lists and scroll panes. V2 artwork unchanged.
+
+## 2026-12-06 — Faction rank banners, verified identity sync findings, faction leaderboard header (Claude)
+
+- **Banners** — Leaderboard rows use the faction's own plates (`Media/WarRoom3/<Faction>`: row_normal, rank_bronze/silver/gold) chosen by the verified PvP rank (R13-14 gold, R10-12 silver, R6-9 bronze, else plain faction plate), plus the client's rank insignia and the faction title. Position and sorting are independent.
+- **Header** — Faction plate (`leaderboards_header`) with the existing textless Horde/Alliance scene, live title and guild name; no baked guild text.
+- **Identity sync** — Race/class/sex now also come from `GetPlayerInfoByGUID` on the roster GUID (client-verified, cached) and from guild-synced enemy observations. PvP rank has no such client source; it still comes only from a guildmate's own profile packet.
+
+## 2026-12-06 — V3 usability milestone 1: 14 rank banners, bounty split view, contextual menus, plug-and-play (Claude)
+
+- **Ranks** — Every PvP rank 1-14 has its own banner appearance per faction (plate by band, brightness ramp, accent, crown rule from R12) plus the client insignia and faction title. Verified R0 reads `UNRANKED`; unknown rank shows no label. `/kt ranks horde|alliance|off` shows an isolated, clearly marked demo fixture of ranks 14 to 0 plus unknown; it never touches stored data or the live board. Local rank 0 is now reported as verified-unranked.
+- **Bounty Board** — List and selected-target dossier show side by side from 860 px; the dossier no longer repeats reward, status or last sighting; structured gold rewards use the client's coin icons.
+- **Navigation** — Right-click any named player (leaderboards, bounty rows, World PvP feed, dashboard watch/bounty rows) for client-native context actions: dossier, post or open bounty, report sighting, watch/unwatch, whisper, invite, copy name.
+- **Plug and play** — No tutorial or unlocked frames on first login; one quiet chat line points to the minimap button. `tests/first_use.lua` walks a fresh install and a returning user (settings and legacy archive preserved).
+
+## 2026-12-06 — Bounty dossier rework, rank-title column, enemy evidence (Claude)
+
+- **Leaderboard** — PvP rank titles have their own vertically centred column between the name and the HK count (hidden under 560 px, where the title returns beneath the name); stale and demo markers stay separate.
+- **Bounty dossier** — Identity, reward summary and the primary actions (Report Sighting, Claim Kill, Contribute Gold) are pinned above a tab strip (Details, Sightings, Combat, Pot); only the selected tab scrolls. Contribute Gold opens an inline entry with a coin preview and calls the existing pledge path. An unknown enemy shows a neutral native skull icon; verified evidence shows the race portrait with the class badge. The composer pre-fills a targeted enemy and posts on Enter.
+- **Enemy identity** — Evidence paths: target, mouseover, enemy nameplates (new), own killing blows and confirmed attackers (GetPlayerInfoByGUID), and guild-shared observations of bounty or watched enemies. Stored locally in `KWCDB.enemyIdentity`.

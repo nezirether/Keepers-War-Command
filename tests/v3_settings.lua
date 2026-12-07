@@ -31,6 +31,7 @@ P:Activate(P.rows[idx])
 H.Check('minimap toggle flips the engine setting',K.Minimap.IsVisible()==(not before))
 P:Activate(P.rows[idx])
 H.Check('toggle flips back',K.Minimap.IsVisible()==before)
+Sh.SetEnabled(true) -- the 3.0 shell is opt-in; start from the enabled state
 local ui;for i,r in ipairs(P.list) do if r.label=='KWC 3.0 interface' then ui=i end end
 P:Activate(P.rows[ui]);H.Check('3.0 interface switch writes the flag',Sh.Enabled()==false)
 Sh.SetEnabled(true)

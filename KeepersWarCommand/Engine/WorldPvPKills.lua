@@ -375,6 +375,7 @@ K.On('PARTY_KILL',function(attacker,target)
  if K.Celebrations then K.Celebrations.KillingBlow(target,attacker..':'..target..':'..observedAt) end
  local victim=victimNameFromGUID(target)
  if victim then addHint(victim) end
+ if K.EnemyIdentity then K.EnemyIdentity.RememberGUID(target) end -- race/class of the player we killed
  -- Open-world decision, guild scope and alert token are captured at the kill.
  local wasOutdoors=outdoors()
  local scope=guildScope()

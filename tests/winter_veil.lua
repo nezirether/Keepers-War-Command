@@ -18,7 +18,7 @@ local function winter(c)
 end
 local function visible(o) while o do if not o:IsShown() then return false end;o=o.parent end;return true end
 local function shownArt(c) local n={};for name,o in pairs(winter(c)) do if visible(o) then n[#n+1]=name end end;table.sort(n);return table.concat(n,',') end
-local ALL='FestiveTrogdor,FrostCornerLeft,FrostCornerRight,HeaderGarland,WinterVeilEmblem'
+local ALL='FrostCornerLeft,FrostCornerRight,HeaderGarland,WinterVeilEmblem' -- the guild-lettered banner is not part of the public build
 -- The harness does not resolve anchors, so give the Dashboard its in-game width.
 local function dashboard(w,K,width,height)
  local W=K.WarRoom2;W.Show('dashboard');w:Advance(1)
@@ -151,15 +151,15 @@ H.Check('smallest window: banner hidden rather than cover the page artwork',edge
 edge,shown=header(false,688)
 H.Check('smallest window: banner stays hidden on every page',edge==nil and not shown)
 edge,shown=header(false,720)
-H.Check('slightly wider: banner fits beside the Guild Hall tabs',shown and edge>=430,edge)
+H.Check('slightly wider: no festive banner is drawn (guild-neutral build)',edge==nil and not shown)
 for _,width in ipairs({888,968,1148,1488}) do
  local e,s,b=header(true,width)
- H.Check('strip '..width..': banner clear of artwork and close button',s and e>=596 and b:GetHeight()<=64 and b:GetHeight()>=44 and e+b:GetWidth()<=width-52+0.1,tostring(e)..' '..tostring(b and b:GetHeight()))
+ H.Check('strip '..width..': no festive banner covers the artwork or close button',e==nil and not s)
 end
 
 -- Artwork files
 local files=0
-for _,name in ipairs({'FestiveTrogdor','HeaderGarland','FrostCornerLeft','FrostCornerRight','WinterVeilEmblem'}) do
+for _,name in ipairs({'HeaderGarland','FrostCornerLeft','FrostCornerRight','WinterVeilEmblem'}) do
  local f=io.open('KeepersWarCommand/Media/WinterVeil/'..name..'.tga','rb')
  if f then
   local head=f:read(18);f:close()
@@ -168,7 +168,7 @@ for _,name in ipairs({'FestiveTrogdor','HeaderGarland','FrostCornerLeft','FrostC
   if head:byte(3)==2 and head:byte(17)==32 and head:byte(18)%16==8 and power(width) and power(height) then files=files+1 end
  end
 end
-H.Check('five 32-bit power-of-two textures ship with the add-on',files==5,files)
+H.Check('four 32-bit power-of-two textures ship with the add-on',files==4,files)
 -- The New Year season is scheduled and activates only with its artwork.
 do
  local w,c,K=boot(at(2027,1,5));local V=K.WinterVeil

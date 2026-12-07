@@ -119,6 +119,14 @@ function Kit.Safe(fn,...)
 end
 
 local tooltipSpecs=setmetatable({},{__mode='k'})
+-- Native interface sounds (the client's own click sounds, by SOUNDKIT key when present). Never errors.
+local SOUND_ID={button='IG_MAINMENU_OPTION_CHECKBOX_ON',tab='IG_CHARACTER_INFO_TAB',close='IG_MAINMENU_CLOSE'}
+function Kit.ClickSound(kind)
+ local key=SOUND_ID[kind or 'button']
+ local id=_G.SOUNDKIT and key and _G.SOUNDKIT[key]
+ if id and PlaySound then pcall(PlaySound,id) end
+end
+
 function Kit.Tooltip(frame,title,body)
  local spec=tooltipSpecs[frame]
  if spec then spec.title,spec.body=title,body;return frame end
@@ -131,10 +139,13 @@ function Kit.Tooltip(frame,title,body)
   GameTooltip:SetOwner(self,'ANCHOR_RIGHT')
   GameTooltip:SetText(t,1,1,1,1,true)
   local b=type(current.body)=='function' and current.body(self) or current.body
-  if b and b~='' then GameTooltip:AddLine(b,0.85,0.82,0.76,true) end
+  -- Native convention: the reason a control is unavailable reads in red; ordinary help text in the default tone.
+  if b and b~='' then if self.enabled==false then GameTooltip:AddLine(b,1,0.32,0.28,true) else GameTooltip:AddLine(b,0.85,0.82,0.76,true) end end
   GameTooltip:Show()
  end)
  frame:HookScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
+ -- A tooltip never outlives its owner (hiding a panel or row with the mouse over it).
+ frame:HookScript('OnHide',function(self) if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner()==self then GameTooltip:Hide() end end)
  return frame
 end
 
@@ -256,7 +267,10 @@ function Kit.List(parent,rowHeight,gap,build,fill)
   local fraction=Kit.Clamp((top-y/scale)/height,0,1)
   list:ScrollTo(1+math.floor(fraction*math.max(0,#list.data-visible())+0.5))
  end)
- list:SetScript('OnMouseWheel',function(self,delta) self.offset=math.max(0,self.offset-delta*3);self:Refresh() end)
+ list:SetScript('OnMouseWheel',function(self,delta)
+  local step=(IsShiftKeyDown and IsShiftKeyDown()) and math.max(3,visible()-1) or 3 -- Shift pages, like the client's own lists
+  self.offset=math.max(0,self.offset-delta*step);self:Refresh()
+ end)
  list:SetScript('OnSizeChanged',function(self) self:Refresh() end)
  local function setFromCursor(y)
   local top,height=track:GetTop(),track:GetHeight();local scale=track:GetEffectiveScale()
@@ -296,7 +310,8 @@ function Kit.Scroll(parent)
  end
  scroll:SetScript('OnMouseWheel',function(self,delta)
   local range=self:GetVerticalScrollRange() or 0
-  local v=Kit.Clamp((self:GetVerticalScroll() or 0)-delta*48,0,range)
+  local step=(IsShiftKeyDown and IsShiftKeyDown()) and math.max(48,(self:GetHeight() or 0)-48) or 48 -- Shift pages
+  local v=Kit.Clamp((self:GetVerticalScroll() or 0)-delta*step,0,range)
   self:SetVerticalScroll(v)
   refreshBar(self)
  end)

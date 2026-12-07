@@ -8,7 +8,6 @@ local OWNER=S.OWNER
 local V={};K.WinterVeil=V
 -- file, visible area of the canvas, width / height of that area
 local WINTER={
- banner={'FestiveTrogdor',{3/1024,1019/1024,23/256,238/256},1016/215},
  garland={'HeaderGarland',{28/1024,1000/1024,0,116/128},972/116},
  cornerLeft={'FrostCornerLeft',{0,1,0,1},1},
  cornerRight={'FrostCornerRight',{0,1,0,1},1},
@@ -18,10 +17,10 @@ local WINTER={
 -- its dates look like War Room Classic. Add art with the same five keys.
 V.SEASONS={
  {key='winterveil',first=20261126,last=20261231,dir='WinterVeil\\',art=WINTER,
-  greeting='Happy Winter Veil, Keepers!',flavor='Burninating through the snow.',painting='Modernization\\31_WinterPanoramas\\DashboardWelcome'},
- -- Waiting for the Horde and Trogdor New Year packets (NewYear\ folder).
+  greeting='Happy Winter Veil!',flavor='Frost on the road to war.',painting='Modernization\\31_WinterPanoramas\\DashboardWelcome'},
+ -- Waiting for the New Year packets (NewYear\ folder).
  {key='newyear',first=20270101,last=20270114,dir='NewYear\\',art=nil,
-  greeting='Burninate the New Year!',flavor='A fresh year of fire.',painting=nil},
+  greeting='Happy New Year!',flavor='A fresh year of war.',painting=nil},
 }
 V.FIRST,V.LAST=V.SEASONS[1].first,V.SEASONS[1].last
 local CARD_HEIGHT=84
@@ -80,7 +79,7 @@ local function refresh()
  if not season then return end
  for t,info in pairs(made) do if info.season~=season.key then dress(t,info.key) end end
 end
-local function aspect(key) local s=V.Season() or V.SEASONS[1];return s.art[key][3] end
+local function aspect(key) local s=V.Season() or V.SEASONS[1];local a=s.art[key];return a and a[3] or 1 end
 local function sized(t,key,height) t:SetSize(math.floor(height*aspect(key)+0.5),height) end
 
 -- Frosted lantern brackets that hug the outside of the window's top corners.
@@ -101,7 +100,8 @@ end
 -- artwork, title or tabs. heraldry: the header is showing its own page artwork.
 -- Returns the left edge of the banner so the title text can stop before it.
 function V.Header(strip,heraldry,width)
- local on=V.Active()
+ -- The festive banner carried guild lettering; the public build shows no banner (garland and frost remain).
+ local on=V.Active() and (V.Season() or V.SEASONS[1]).art.banner~=nil
  local limit=heraldry and 596 or 430
  local height=math.min(64,math.floor((width-52-limit)/aspect('banner')))
  if not on or height<44 then

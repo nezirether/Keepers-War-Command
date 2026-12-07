@@ -5,17 +5,19 @@ local K=KWC
 local V=K.V3 or {};K.V3=V
 local D=K.Design
 local S={pages={}};V.Shell=S
-V.defaultOn=true -- dev builds route /kt here; stored setting overrides
+V.defaultOn=false -- the 2.0 War Room is the presentation; the 3.0 shell is opt-in only (/kt v3 on)
 
 local frame,nav,header,content,current,built
 local FRAME_W,FRAME_H=1040,680
 
+-- Opt-in uses its own key (ui3Opt). The older ui3 value that development builds stored is ignored,
+-- so an upgraded profile lands on the 2.0 War Room instead of the hybrid shell.
 function S.Enabled()
- local v=KWCDB and KWCDB.settings and KWCDB.settings.ui3
+ local v=KWCDB and KWCDB.settings and KWCDB.settings.ui3Opt
  if v==nil then return V.defaultOn end
  return v and true or false
 end
-function S.SetEnabled(on) if KWCDB and KWCDB.settings then KWCDB.settings.ui3=on and true or false end end
+function S.SetEnabled(on) if KWCDB and KWCDB.settings then KWCDB.settings.ui3Opt=on and true or false end end
 
 -- page={key,Build(page,host),Update(page,arg),OnShow(page,arg)}
 function S.Register(page) S.pages[page.key]=page;return page end

@@ -1,6 +1,6 @@
 ## Interface: 16001
-## Title: Keepers of Trogdor | War Command |cffe0733a3.0.0-dev.6|r
-## Notes: The War Room: Calls to Arms, bounties, World PvP and guild sync for the Keepers of Trogdor.
+## Title: Keepers War Command |cffe0733a3.0.0-dev.6|r
+## Notes: The War Room: Calls to Arms, bounties, World PvP and guild sync for any WoW Forever guild, Horde or Alliance.
 ## Author: Keepers of Trogdor
 ## Version: 3.0.0-dev.6
 ## SavedVariables: KWCDB, KeepersRaidToolsDB, KeepersRaidToolsAttendanceDB, KeepersRaidToolsRosterDB, KRTForeverNotesDB
@@ -57,6 +57,7 @@ Engine/PersonalPvP.lua
 Engine/TacticalMap.lua
 Engine/TacticalCompat.lua
 Engine/TacticalBroadcast.lua
+Engine/EnemyIdentity.lua
 Engine/WorldPvPDeaths.lua
 Engine/WorldPvPKills.lua
 Engine/BountyContextMenu.lua
@@ -86,9 +87,5 @@ UI/V3/ListPage.lua
 UI/V3/Records.lua
 UI/V3/Rivalries.lua
 UI/V3/Hook.lua
-UI/Dispatch/Theme.lua
-UI/Dispatch/Data.lua
-UI/Dispatch/Board.lua
-UI/Dispatch/Hook.lua
 UI/Minimap.lua
 UI/TacticalMap.lua

@@ -64,7 +64,7 @@ local function localProfile(unit)
  if type(UnitRace)=='function' then local ok,_,token=pcall(UnitRace,unit);if ok then p.race=profileValue(token,'^[%w_]+$',24) end end
  if type(UnitClass)=='function' then local ok,_,token=pcall(UnitClass,unit);if ok then p.class=profileValue(token,'^[%w_]+$',24) end end
  if type(UnitSex)=='function' then local ok,n=pcall(UnitSex,unit);if ok and (n==2 or n==3) then p.sex=n end end
- if type(UnitPVPRank)=='function' then local ok,n=pcall(UnitPVPRank,unit);if ok and type(n)=='number' and n%1==0 and n>=5 and n<=18 then p.rank=n-4 end end
+ if type(UnitPVPRank)=='function' then local ok,n=pcall(UnitPVPRank,unit);if ok and type(n)=='number' and n%1==0 then if n>=5 and n<=18 then p.rank=n-4 elseif n==0 then p.rank=0 end end end -- 0 = verified unranked
  return p
 end
 I.LocalProfile=localProfile

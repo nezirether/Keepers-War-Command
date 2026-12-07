@@ -55,6 +55,6 @@ for _,case in ipairs({{900,false},{1180,true},{1600,true}}) do
  local list,detail=find('BOUNTY  -  ACTIVE')~=nil,find('New bounty')~=nil
  H.Check(('window %d: contract detail %s the board'):format(width,case[2] and 'sits beside' or 'replaces'),list and detail==case[2] and #c.errors==0,tostring(list)..' '..tostring(detail)..' '..tostring(c.errors[1]))
 end
-H.Check('contract actions remain available',find('Report sighting')~=nil and find('Claim kill')~=nil and find('More options')~=nil)
+H.Check('contract actions remain available',find('Report Sighting')~=nil and find('Claim Kill')~=nil and find('Contribute Gold')~=nil)
 H.Check('no Lua errors',#c.errors==0,table.concat(c.errors,'|'))
 os.exit(H.Summary('pages_dev16') and 0 or 1)

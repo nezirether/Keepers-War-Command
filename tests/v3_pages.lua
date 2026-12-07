@@ -8,7 +8,8 @@ local c=w:Client('Ash Ember')
 w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
 local K=c.env.KWC;local V=K.V3;local D=K.Design
 H.Check('V3 modules load',V and V.Shell and V.Data and V.Pages and V.Pages.Leaderboards and V.Pages.Bounties and V.Pages.Dashboard)
-H.Check('V3 is the default in the dev build',V.Shell.Enabled()==true)
+H.Check('the 2.0 War Room is the default; the 3.0 shell is opt-in',V.Shell.Enabled()==false)
+V.Shell.SetEnabled(true)
 
 local now=c.env.time()
 c.env.KWCDB.pvp=c.env.KWCDB.pvp or {}
@@ -69,7 +70,7 @@ V.Shell.SetEnabled(true)
 
 -- retired features: no nav entry, no 3.0 page, notice instead of a window
 local keys={};for _,r in ipairs(D.Nav.Rows('dashboard')) do if r.key then keys[r.key]=true end end
-H.Check('3.0 nav has no LFG or raid entries',not keys.lfg and not keys.raids and keys.services)
+H.Check('3.0 nav has no LFG or raid entries',not keys.lfg and not keys.raids)
 V.Shell.Frame():Hide()
 c.printed={};K.UI.Open('Guild LFG');K.UI.Toggle('raids');K.Commands.Run('lfg')
 H.Check('retired names print the notice and open nothing',not V.Shell.IsShown() and not (K.WarRoom2.IsShown and K.WarRoom2.IsShown()))

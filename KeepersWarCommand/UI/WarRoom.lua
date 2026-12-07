@@ -113,7 +113,18 @@ local function buildRail()
  local heraldry=S.ThemedTexture(crest,'crestBanner',44,'ARTWORK');heraldry:SetPoint('CENTER')
  local guild=S.Text(rail,'kicker','accentText')
  guild:SetPoint('TOPLEFT',rail,'TOPLEFT',70,-19);guild:SetPoint('RIGHT',rail,'RIGHT',-8,0)
- guild:SetText('KEEPERS OF TROGDOR')
+ -- The label is the player's actual guild (never a baked-in name); unguilded players see a neutral line.
+ local function guildLabel()
+  local ok,name
+  if GetGuildInfo then ok,name=pcall(GetGuildInfo,'player') end
+  if ok and type(name)=='string' and name~='' and not (issecretvalue and issecretvalue(name)) then return name:upper() end
+  return 'NO GUILD'
+ end
+ guild:SetText(guildLabel())
+ if guild.SetWordWrap then guild:SetWordWrap(false) end
+ rail:RegisterEvent('PLAYER_GUILD_UPDATE');rail:RegisterEvent('PLAYER_ENTERING_WORLD')
+ rail:SetScript('OnEvent',function() guild:SetText(guildLabel()) end)
+ rail:HookScript('OnShow',function() guild:SetText(guildLabel()) end)
  local title=Kit.Text(rail,OWNER,'display',21,'text')
  title:SetPoint('TOPLEFT',rail,'TOPLEFT',70,-34);title:SetPoint('RIGHT',rail,'RIGHT',-8,0);title:SetText('War Room')
  local nav

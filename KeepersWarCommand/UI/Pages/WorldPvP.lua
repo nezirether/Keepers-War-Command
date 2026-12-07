@@ -96,7 +96,8 @@ function page.Build(self,host)
   -- A partial-name match must not select another player ahead of the clicked enemy.
   for i,e in ipairs(dossiers()) do if e.name:lower()==enemy:lower() then state.enemyIndex=i;break end end
   self:Update();side.scroll:SetVerticalScroll(0)
- end) end,fill)
+ end)
+  P.RightClickName(row,function(r) return r.item and r.item.enemy end) end,fill)
  P.ListHeading(left,list,bar,'Activity')
  Kit.Paint(list.thumb,OWNER,'line','fill')
  list.empty=S.Empty(list,'No world PvP recorded yet','Guild kills appear when a guildmate earns an honorable kill in the open world; deaths when a guildmate running KWC dies to a player outside instances.',440)
@@ -130,6 +131,7 @@ function page.Build(self,host)
  end
  side.dossier=P.Section(c,'Enemy dossier',330);sectionIcon(side.dossier,'Dossier')
  side.dossierStats=P.StatList(c)
+ side.dossierCard=P.IdentityCard(c,330,{unknownIcon='Interface\\Icons\\INV_Misc_Bone_HumanSkull_01'})
  side.openBounty=S.Button(c,'Open contract','secondary',function() if side.bountyID then W.Show('bounties',{select=side.bountyID}) end end,150,28)
  side.postBounty=S.Button(c,'Post bounty','secondary',function()
   if side.bountyName and K.UI and K.UI.OpenBountyForName then K.UI.OpenBountyForName(side.bountyName) end
@@ -206,6 +208,7 @@ function page.Build(self,host)
  side.zone:Set(P.HereZone())
  side.groups={FIELD={side.zones,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutNote,side.reports,side.deathHead,side.killer,side.report},ENEMY={side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},WATCH={side.watchOpen,side.watchName,side.watchAdd,side.watchList,side.watchPrev,side.watchNext,side.watchRemove}}
  for _,b in ipairs(side.enemyRows) do side.groups.ENEMY[#side.groups.ENEMY+1]=b end
+ side.groups.ENEMY[#side.groups.ENEMY+1]=side.dossierCard
  for _,b in ipairs(side.watchRows) do side.groups.WATCH[#side.groups.WATCH+1]=b end
 end
 
@@ -285,7 +288,16 @@ function page.Update(self)
  st:Actions({side.enemyFind,side.enemyClear},6)
  browser(st,side.enemyRows,results,state.enemyIndex,true)
  side.enemyPrev:SetLabel('Prev page');side.enemyNext:SetLabel('Next page')
- if #results>5 then st:Actions({side.enemyPrev,side.enemyNext},6) else side.enemyPrev:Hide();side.enemyNext:Hide() end;st:Place(side.dossier,nil,6)
+ if #results>5 then st:Actions({side.enemyPrev,side.enemyNext},6) else side.enemyPrev:Hide();side.enemyNext:Hide() end
+ if e then
+  local PT=K.Design.Portrait
+  local id=PT.AnyIdentity(e.name)
+  local zone=e.zone and K.Clean(e.zone,40) or nil
+  side.dossierCard:SetWidthFit(st.width)
+  side.dossierCard:Set(e.name,id,id and id.level,{zone and ('Last known '..zone) or S.Code('faint')..'No zone on record|r',e.latest and e.latest>0 and (S.Code('faint')..'Last report '..Kit.Age(e.latest)..' ago|r') or nil})
+  st:Place(side.dossierCard,side.dossierCard:GetHeight(),6)
+ else side.dossierCard:Hide() end
+ st:Place(side.dossier,nil,6)
  side.dossierStats:SetWidth(st.width);side.dossierStats:Set(groups)
  if #groups>0 then st:Place(side.dossierStats,nil,8) else side.dossierStats:Hide() end
  local contract={}

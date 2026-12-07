@@ -187,6 +187,77 @@ function P.DrawerHead(parent,width)
  return f
 end
 
+-- Target / enemy dossier card: the shared portrait (race face + class badge when both are
+-- verified) beside honest identity text and caller-supplied fact lines.
+function P.IdentityCard(parent,width,opts)
+ local PT=K.Design.Portrait
+ local f=CreateFrame('Frame',nil,parent);f:SetSize(width,76)
+ S.Art(f,'panel','BACKGROUND')
+ f.portrait=PT.Build(f,56,opts);f.portrait:SetPoint('TOPLEFT',f,'TOPLEFT',10,-10)
+ f.kick=S.Text(f,'kicker','accentText');f.kick:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,0)
+ f.text=S.Para(f,width-84,'text',12);f.text:SetPoint('TOPLEFT',f.kick,'BOTTOMLEFT',0,-3);f.text:SetWidth(width-84)
+ function f:SetWidthFit(w) self:SetWidth(w);self.text:SetWidth(math.max(1,w-84)) end
+ function f:Set(name,id,level,lines,extra)
+  self.portrait:Set(id,name)
+  local identity=PT.Lines(id,level)
+  local t={}
+  for _,h in ipairs(extra and extra.head or {}) do t[#t+1]=h end
+  t[#t+1]=S.Code('accentText')..table.concat(identity,'  -  ')..'|r'
+  for _,l in ipairs(lines or {}) do t[#t+1]=l end
+  local kicker=extra and extra.kicker
+  if kicker then S.Kick(self.kick,kicker);self.kick:Show() else self.kick:SetText('');self.kick:Hide() end
+  self.text:SetText(table.concat(t,'\n'))
+  self:SetHeight(math.max(76,(self.text:GetStringHeight() or 0)+(kicker and 34 or 20)))
+ end
+ return f
+end
+
+-- Contextual actions for a character name (right-click on any row that names a player), using the client's
+-- own context-menu API. One or two clicks to reach a dossier, a bounty, the watchlist or a whisper.
+function P.NameMenu(owner,name)
+ name=type(name)=='string' and name:match('^%s*(.-)%s*$') or nil
+ if not name or name=='' or not (MenuUtil and MenuUtil.CreateContextMenu) then return false end
+ local short=P.Short(name)
+ local guildmate=K.CurrentGuildMember and K.CurrentGuildMember(name)
+ local bounty
+ for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do
+  local t=e.details and e.details.target or tostring(e.text or ''):match('^([^@%-|]+)')
+  if t and P.Lower(P.Short(t))==P.Lower(short) and (e.status or 'ACTIVE')=='ACTIVE' then bounty=e;break end
+ end
+ local watched=false
+ if K.PersonalPvP and K.PersonalPvP.Watchlist then for _,w in ipairs(K.PersonalPvP.Watchlist()) do if P.Lower(w.name)==P.Lower(short) then watched=true end end end
+ local W=K.WarRoom2
+ MenuUtil.CreateContextMenu(owner,function(_,root)
+  root:CreateTitle(short)
+  if guildmate then
+   root:CreateButton('Whisper',function() if ChatFrame_SendTell then ChatFrame_SendTell(name) end end)
+   root:CreateButton('Invite to group',function() if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end end)
+  else
+   root:CreateButton('Open dossier',function() W.Show('pvp',{enemy=short}) end)
+   if bounty then
+    root:CreateButton('Open bounty',function() W.Show('bounties',{select=bounty.id}) end)
+    root:CreateButton('Report sighting here',function() W.Show('bounties',{select=bounty.id,sighting=P.HereZone()}) end)
+   else
+    root:CreateButton('Post bounty',function() W.Show('bounties',{compose=true,target=short}) end)
+   end
+   if K.PersonalPvP and K.PersonalPvP.SetWatched then
+    if watched then root:CreateButton('Stop watching',function() K.PersonalPvP.SetWatched(short,false);W.Refresh(true) end)
+    else root:CreateButton('Watch enemy',function() K.PersonalPvP.SetWatched(short,true);W.Refresh(true) end) end
+   end
+  end
+  root:CreateButton('Copy name',function() Kit.CopyBox(OWNER,'Character name',short) end)
+ end)
+ return true
+end
+
+-- Right-click on a list row opens the name menu; Left-click keeps the row's own behaviour.
+function P.RightClickName(row,nameOf)
+ row:RegisterForClicks('LeftButtonUp','RightButtonUp')
+ row:HookScript('OnClick',function(self,button)
+  if button=='RightButton' then P.NameMenu(self,nameOf(self)) end
+ end)
+end
+
 -- Anchor page bodies to the measured height of a tab strip.
 function P.TabStrip(parent,segment,below)
  segment:ClearAllPoints();segment:SetPoint('TOPLEFT')

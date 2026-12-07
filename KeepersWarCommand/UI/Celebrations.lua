@@ -128,7 +128,7 @@ ticker:SetScript('OnUpdate',function(_,elapsed)
  end)
  local next=table.remove(C.queue,1);draw(next.channel,next.content)
 end)
-local titles={[3]='Bloodied',[5]='Rampage',[10]='Burninator',[15]="Warlord's Wrath",[20]='Legendary Burninator'}
+local titles={[3]='Bloodied',[5]='Rampage',[10]='Dominating',[15]='Unstoppable',[20]='Legendary'}
 function C.KillingBlow(target,eventID)
  if eventID and not T.Claim('streak',eventID) then return end
  if not allowed() then C.streak=0;return end
