@@ -208,3 +208,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Enemy dossier** — Identity card shows the enemy name (18 pt, with [Watched]) beside the portrait; Watch / Open contract / Post bounty sit directly under the card, above the statistics.
 - **Bounty Board** — Rows use the approved faction row plate (same as World PvP) instead of the flat grey fill; hover and selection overlays remain.
 - **Dashboard** — The four stat tiles share one row from 480 px; Backup and watch cards are shorter when empty.
+
+## 2026-12-07 — PR #32 integrated; enemy encounter history in the dossier (Claude)
+
+- **PR #32 (da6347a)** merged cleanly into dispatch `02dddeb`: read-only `K.EnemyDossier` (history, bounties, note, search). `tests/enemy_dossier.lua` registered in `run_all.sh`.
+- **Presentation** — The World PvP enemy dossier now shows an ENCOUNTER HISTORY section (newest first, up to 8 entries plus a "more" line) with a search field (zone, kind, evidence); each entry carries its evidence label (guild kill report; death with confirmed, suspected or victim-reported killer) and whether it is GUID-linked or name only. Private notes, verified identity and all actions are unchanged.

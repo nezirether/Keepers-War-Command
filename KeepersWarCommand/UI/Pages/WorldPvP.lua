@@ -238,6 +238,30 @@ local function fillZoneCard(f,e,kills,maxTotal,width)
 end
 
 page.Counts=dayCounts
+
+-- Evidence label for one history entry; name-only evidence stays visibly distinct from GUID-linked evidence.
+local function historyLabel(h)
+ local what
+ if h.kind=='kill' then what='Guild kill report'
+ elseif h.confidence=='confirmed' then what='Guild death - confirmed killer'
+ elseif h.confidence=='suspected' then what='Guild death - suspected killer'
+ else what='Guild death - reported by victim' end
+ return what,h.guid and 'GUID-linked' or 'name only'
+end
+local HISTORY_SHOWN=8
+function page.HistoryLines(name,guid,query)
+ local D=K.EnemyDossier;local d=D and D.Get(name,guid)
+ if not d then return {},0,0 end
+ local out,total={},#d.history
+ for _,h in ipairs(d.history) do
+  local what,link=historyLabel(h)
+  local line=(h.at and h.at>0 and (Kit.Age(h.at)..' ago') or 'Unknown time')..'  -  '..what..'  -  '..K.Clean(h.zone or 'Unknown zone',40)
+  if P.Matches(line..' '..link..' '..tostring(h.method or ''),query or '') then
+   out[#out+1]=S.Code(h.kind=='kill' and 'good' or 'danger')..line..'|r  '..S.Code('faint')..'('..link..')|r'
+  end
+ end
+ return out,total,#d.history
+end
 function page.Build(self,host)
  local left,right=P.Split(host,360)
  P.FitDetail(host,right,0.40,340,430,function() if side and self.host and self.host:IsShown() then self:Update() end end)
@@ -316,6 +340,14 @@ function page.Build(self,host)
  end)
  side.record:SetScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
  side.dossierStats=P.StatList(c)
+ -- Encounter history (read-only, from K.EnemyDossier): searchable by zone, kind or evidence label.
+ side.histHead=S.Text(c,'kicker','faint');side.histHead:SetText('ENCOUNTER HISTORY')
+ side.histSearch=S.Field(c,'Search this enemy\'s history',330,48,'Zone, kill, death, suspected...')
+ side.histSearch.edit:HookScript('OnTextChanged',function(_,byUser)
+  if not byUser then return end
+  state.histQuery=side.histSearch:Get();page:Update()
+ end)
+ side.histText=S.Para(c,330,'text',12)
  side.dossierCard=P.IdentityCard(c,330,{unknownIcon=SKULL})
  side.openBounty=S.Button(c,'Open contract','secondary',function() if side.bountyID then W.Show('bounties',{select=side.bountyID}) end end,150,28)
  side.postBounty=S.Button(c,'Post bounty','secondary',function()
@@ -403,7 +435,7 @@ function page.Build(self,host)
  local zoneFrames={side.zonesHead,side.zoneEmpty}
  for _,z in ipairs(side.zoneCards) do zoneFrames[#zoneFrames+1]=z end
  side.groups={FIELD={side.record,side.openScout,side.openDeath,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutCancel,side.scoutNote,side.reports,side.deathHead,side.killer,side.report,side.deathCancel},
-  ENEMY={side.dossierBack,side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},
+  ENEMY={side.dossierBack,side.histHead,side.histSearch,side.histText,side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},
   WATCH={side.watchOpen,side.watchName,side.watchAdd,side.watchList,side.watchPrev,side.watchNext,side.watchRemove}}
  for _,f in ipairs(zoneFrames) do side.groups.FIELD[#side.groups.FIELD+1]=f end
  for _,b in ipairs(side.enemyRows) do side.groups.ENEMY[#side.groups.ENEMY+1]=b end
@@ -489,7 +521,7 @@ function page.Update(self)
  end
  if not e then side.bountyID,side.bountyName=nil,nil end
  local open=state.dossierOpen and e~=nil
- local detailSet={side.dossierBack,side.dossierCard,side.dossier,side.dossierStats,side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.openBounty,side.postBounty,side.watchDossier}
+ local detailSet={side.histHead,side.histSearch,side.histText,side.dossierBack,side.dossierCard,side.dossier,side.dossierStats,side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.openBounty,side.postBounty,side.watchDossier}
  local listSet={side.enemySearch,side.enemyFind,side.enemyClear,side.enemyPrev,side.enemyNext}
  for _,b in ipairs(side.enemyRows) do listSet[#listSet+1]=b end
  if not open then
@@ -528,6 +560,23 @@ function page.Update(self)
  st:Place(side.dossier,nil,6)
  side.dossierStats:SetWidth(st.width);side.dossierStats:Set(groups)
  if #groups>0 then st:Place(side.dossierStats,nil,8) else side.dossierStats:Hide() end
+ -- encounter history
+ do
+  if e and K.EnemyDossier then
+   if side.histFor~=e.key then side.histFor=e.key;state.histQuery='';side.histSearch:Set('') end
+   local lines,total=page.HistoryLines(e.name,e.guid,state.histQuery)
+   side.histHead:SetText('ENCOUNTER HISTORY  -  '..total..' recorded')
+   st:Place(side.histHead,14,6)
+   if total>HISTORY_SHOWN or (state.histQuery or '')~='' then st:Place(side.histSearch,52,6) else side.histSearch:Hide() end
+   local shown={}
+   for i=1,math.min(#lines,HISTORY_SHOWN) do shown[i]=lines[i] end
+   if #lines>HISTORY_SHOWN then shown[#shown+1]=S.Code('faint')..(#lines-HISTORY_SHOWN)..' more - search to narrow.|r' end
+   if total==0 then shown[1]=S.Code('faint')..'No recorded encounters. Sightings and bounty reports are listed in the activity feed.|r'
+   elseif #lines==0 then shown[1]=S.Code('faint')..'No history entry matches that search.|r' end
+   side.histText:SetText(table.concat(shown,'\n'))
+   st:Place(side.histText,nil,8)
+  else side.histHead:Hide();side.histSearch:Hide();side.histText:Hide() end
+ end
  -- private note
  do
   local N=K.PersonalEnemyNotes
