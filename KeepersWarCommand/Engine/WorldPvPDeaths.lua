@@ -116,7 +116,7 @@ local toast=K.Toast.Channel({key='worldPvPDeath',label='Guildmate slain',icon='d
 local banner=toast.frame
 local placement=toast.placement
 local function applyLock() end
-local function remember(victim,killer,zone,method,evidence)
+local function remember(victim,killer,zone,method,evidence,eventID)
  if not KWCDB then return end
  KWCDB.worldPvPDeaths=KWCDB.worldPvPDeaths or {}
  local records=KWCDB.worldPvPDeaths
@@ -134,6 +134,7 @@ local function remember(victim,killer,zone,method,evidence)
   end
  end
  local record={victim=victim,killer=killer,zone=zone,at=K.Now(),epoch=time(),method=method or 'Recent player damage',evidence=evidence,map=map,x=x,y=y}
+ if type(eventID)=='string' and #eventID<=96 and eventID:match('^Player%-%w+%-%w+:[%w%-]+:%d+$') then record.syncID=eventID end
  if K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(killerGUID) then record.killerGUID=killerGUID end
  table.insert(records,1,record)
  while #records>75 do table.remove(records) end
@@ -155,14 +156,14 @@ local function showDetails(victim,enemy,zone,killer,automatic,record)
  end
  toast:Present({kicker='Guildmate slain  |  World PvP',title=victim..' was slain',detail=enemy,meta=zone,tone='danger',actions=actions},automatic)
 end
-local function display(victim,killer,zone,method,identity,evidence,automatic,token)
+local function display(victim,killer,zone,method,identity,evidence,automatic,token,eventID)
  local v=settings()
  if not v then return end
  local confirmed=killer:match('^Killed by: (.+)')
  local now=time()
  local config=A.GetBattleSettings()
  -- Record once regardless of popup or chat preference.
- remember(victim,killer,zone,method,evidence)
+ remember(victim,killer,zone,method,evidence,eventID)
  -- Diagnostics for automatic alerts are bound to the same token as the alert.
  -- Keep the exact token: false (ineligible at the trigger) must stay false.
  local gate=nil
@@ -376,11 +377,11 @@ K.On('PLAYER_DEAD',function()
    recordPersonal('deaths',1,evidence.confidence=='confirmed' and evidence.name or nil)
    if canBroadcast then
     lastReportAt=time()
-    K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
+    local _,eventID=K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
     if K.Rivalries and K.Rivalries.Record then
      K.Rivalries.Record('D',evidence.confidence=='confirmed' and evidence.name or nil,zone,1)
     end
-    display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken)
+    display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken,eventID)
    end
   elseif ok and evidence==false then
    pendingDeath=false
@@ -427,8 +428,8 @@ function A.Report(killer)
  reportedCurrentDeath=true
  local zone=K.Clean((GetRealZoneText and GetRealZoneText()) or 'Unknown zone',65):gsub(';',' ')
  lastReportAt=now
- K.EventEvidence.Send('WORLDDEATH',killer..';'..zone)
- display(name,killer,zone,'Manually reported by victim')
+ local _,eventID=K.EventEvidence.Send('WORLDDEATH',killer..';'..zone)
+ display(name,killer,zone,'Manually reported by victim',nil,nil,false,nil,eventID)
 end
 K.EventEvidence.On('WORLDDEATH',function(prefix,msg,channel,sender,eventID)
  if prefix~='KWC3' or channel~='GUILD' or not K.IsMember(sender) or type(msg)~='string' then return end
@@ -449,7 +450,7 @@ K.EventEvidence.On('WORLDDEATH',function(prefix,msg,channel,sender,eventID)
  if not eventID and seen[key] and now-seen[key]<12 then return end
  for id,at in pairs(seen) do if now-at>=12 then seen[id]=nil end end
  seen[key]=now
- display(victim,killer,zone,'Reported by victim',key,nil,true)
+ display(victim,killer,zone,'Reported by victim',key,nil,true,nil,eventID)
 end)
 function A.SetEnabled(enabled)
  if KWCDB then KWCDB.settings.worldPvPDeathAlerts=not not enabled end
