@@ -254,3 +254,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - Added read-only `K.Operations.MemberBountySummary(name)` for current verified guild members, defaulting to the local member. It aggregates current pledge balances across retained contracts and manual payout receipts for the claimant, following only verified current-name aliases.
 - Totals are explicitly `manual=true`, `verified=false`; a receipt does not prove gold moved. Unknown/non-roster identities and malformed ledgers fail closed. No packet, SavedVariables, permissions, or UI changes.
 - Focused evidence: `tests/bounty_ledger.lua` 28/28; `tests/bounty_dossier.lua` passes; Lua 5.1 `loadfile` syntax checks and `git diff --check` pass. The existing late-member recovery fixture remains single-contract and passes before the added multi-contract aggregate case.
+
+## 2026-12-07 — PR #38 integrated; member bounty ledger in the Pot tab (Claude)
+
+- **PR #38 (903f0d0)** merged into dispatch `c58ba60`; the only conflict was this handoff log (kept both sides). Read-only `Operations.MemberBountySummary`; no SavedVariables, protocol or permission change.
+- **Presentation** — The bounty dossier's Pot tab gains a "Your bounty ledger" section (pledged, active and completed pledges, recorded payouts to you) and every ledger amount now uses native gold/silver/copper icons (`GetCoinTextureString`) with a text fallback. Labels: pledges are "self-reported", payments are "manual record", and the section states KWC does not verify or move gold.

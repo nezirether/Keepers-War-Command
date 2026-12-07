@@ -22,6 +22,16 @@ local function money(text)
  end
  return text
 end
+-- Native gold / silver / copper icons for ledger amounts (text fallback if the client lacks the helper).
+local function coin(copper)
+ copper=math.max(0,math.floor(tonumber(copper) or 0))
+ if GetCoinTextureString then
+  local ok,str=pcall(GetCoinTextureString,copper)
+  if ok and type(str)=='string' and str~='' then return str end
+ end
+ local L=K.V3 and K.V3.Ledger
+ return L and L.Money and L.Money(copper) or (copper..'c')
+end
 local function rewardText(text)
  if type(text)~='string' or text:match('^%s*$') then return S.Code('faint')..'Unspecified|r' end
  local L=K.V3 and K.V3.Ledger
@@ -201,6 +211,7 @@ local function buildView(pane)
  view.sightings=P.Section(c,'Sightings',w)
  view.combat=P.Section(c,'Combat history',w)
  view.pot=P.Section(c,'Pot & payments',w)
+ view.mine=P.Section(c,'Your bounty ledger',w)
  view.payAmount=S.Field(c,'Amount paid (e.g. 25 or 1g 50s)',w,12,'Gold')
  view.potWho=S.Field(c,'Claimant (payment receipt)',w,48,'Character name')
  view.potPay=S.Button(c,'Record payment','secondary',function() page.Pay() end,150,30);view.potPay.keepWidth=true
@@ -230,7 +241,7 @@ local function buildView(pane)
  view.btn.report.tipBody='Prepares a /g line in your chat box. Nothing is sent until you press Enter.'
  view.empty=S.Empty(c,'No bounty selected','Post a bounty on an enemy player. Guildmates are alerted when the target shows up on their screen in the open world.',w)
 end
-local ALL_VIEW={'card','actions','contrib','tabs','terms','claims','sightings','combat','pot','payAmount','potWho','potPay','potNote','manageHead','manage','empty'}
+local ALL_VIEW={'card','actions','contrib','tabs','terms','claims','sightings','combat','pot','mine','payAmount','potWho','potPay','potNote','manageHead','manage','empty'}
 local function renderView(e)
  local st,pin=view.stack,view.pinStack
  st:Reset();pin:Reset()
@@ -317,13 +328,25 @@ local function renderView(e)
   view.manage:SetHeight(mh);st:Place(view.manage,mh,10)
  else -- pot
   if led then
-   local lines2={'Pledged '..L.Money(led.pledgedCopper)..'   Paid '..L.Money(led.paidCopper)..'   Outstanding '..L.Money(led.outstandingCopper)}
-   for i,p in ipairs(led.pledges or {}) do if i<=8 then lines2[#lines2+1]=P.Short(p.member)..': '..L.Money(p.amountCopper) end end
-   for i,p in ipairs(led.payments or {}) do if i<=6 then lines2[#lines2+1]=S.Code('faint')..'Paid '..P.Short(p.claimant)..': '..L.Money(p.amountCopper)..'|r' end end
+   local lines2={'Pledged '..coin(led.pledgedCopper)..S.Code('faint')..' (self-reported)|r',
+    'Recorded paid '..coin(led.paidCopper)..S.Code('faint')..' (manual record)|r',
+    'Outstanding '..coin(led.outstandingCopper)}
+   for i,p in ipairs(led.pledges or {}) do if i<=8 then lines2[#lines2+1]=P.Short(p.member)..' pledged '..coin(p.amountCopper) end end
+   for i,p in ipairs(led.payments or {}) do if i<=6 then lines2[#lines2+1]=S.Code('faint')..'Recorded payout to '..P.Short(p.claimant)..': |r'..coin(p.amountCopper) end end
    view.pot:Set(table.concat(lines2,'\n'));st:Place(view.pot,nil,10)
    local canPay=type(K.Operations.RecordBountyPayment)=='function' and status=='COMPLETED' and manage
    if canPay then st:Place(view.payAmount,52,6);st:Place(view.potWho,52,6);st:Actions({view.potPay},8) end
    st:Place(view.potNote,nil,10)
+   -- Your cross-contract totals (read-only; self-reported pledges and manually recorded receipts, never verified transfers).
+   local sum=K.Operations.MemberBountySummary and K.Operations.MemberBountySummary()
+   if sum then
+    view.mine:Set(table.concat({
+     'Pledged '..coin(sum.pledgedCopper)..S.Code('faint')..'  ('..sum.pledgeCount..' contract'..(sum.pledgeCount==1 and '' or 's')..', self-reported)|r',
+     '   Active '..coin(sum.activePledgedCopper)..'   Completed '..coin(sum.completedPledgedCopper),
+     'Recorded payouts to you '..coin(sum.payoutReceiptCopper)..S.Code('faint')..'  ('..sum.payoutReceiptCount..' receipt'..(sum.payoutReceiptCount==1 and '' or 's')..', manual)|r',
+     S.Code('faint')..'Pledges and receipts are typed in by guildmates. KWC does not verify or move any gold.|r'},'\n'))
+    st:Place(view.mine,nil,10)
+   end
   else view.pot:Set(S.Code('faint')..'The pot ledger is not available on this client.|r');st:Place(view.pot,nil,10) end
  end
 end

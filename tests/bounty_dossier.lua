@@ -44,6 +44,18 @@ for _,tab in ipairs({'details','sights','combat','pot'}) do
  for _,seg in ipairs(session.tabs.segs) do if seg.value==tab then seg.scripts.OnClick(seg);clicked=true end end
  H.Check('tab '..tab..' renders without errors',clicked and #c.errors==0,tostring(c.errors[1]))
 end
+-- Pot tab: member totals use native coin text and label pledges as self-reported and receipts as manual.
+do
+ local session=page.ViewParts()
+ for _,seg in ipairs(session.tabs.segs) do if seg.value=='pot' then seg.scripts.OnClick(seg) end end
+ w:Advance(0.5)
+ local mine=session.mine and session.mine:IsShown()
+ local function textOf(frame) local t={};for _,o in ipairs(c.allWidgets) do if o:IsVisible() and o.GetText then local x=o:GetText();if type(x)=='string' then t[#t+1]=x end end end;return table.concat(t,'\n') end
+ local all=textOf()
+ H.Check('the Pot tab shows the member bounty ledger section',mine)
+ H.Check('pledges are labelled self-reported and receipts manual, never verified transfers',all:find('self-reported',1,true)~=nil and all:find('does not verify or move any gold',1,true)~=nil)
+ H.Check('the Pot tab renders with no errors',#c.errors==0,tostring(c.errors[1]))
+end
 -- Partial identities from the enemy-identity engine: shown as far as they are known, never completed.
 local E=K.EnemyIdentity
 local PT=K.Design.Portrait
