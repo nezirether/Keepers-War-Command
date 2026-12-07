@@ -218,3 +218,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **PR #33 (d3b8487)** merged cleanly into dispatch `03cdbd0`: `worldPvPKills` and `worldPvPDeaths` join the guild partition; legacy and unguilded history is archived, never adopted; `personalPvPCareer` stays outside partitions.
 - **UI audit** — Every page reads the same top-level `KWCDB.worldPvPKills/Deaths` tables the binder swaps (World PvP, Dashboard, Records, Tactical Map, V3 data, danger zones), all nil-safe, so no page code changed. `tests/world_pvp_guild_ui.lua` proves a guild switch changes the World PvP feed, pages open with no guild history, and the personal career is untouched. Both new suites registered in `run_all.sh`.
+
+## 2026-12-07 — PR #34 integrated: watchlist identity continuity (Claude)
+
+- **PR #34 (85aee2d)** merged cleanly into dispatch `11df740`: watched names bind to an enemy GUID only when EnemyIdentity already verifies it; renames keep the watch, show the current verified name, and unwatching removes every alias. Engine change is confined to `Engine/PersonalPvP.lua`.
+- **UI audit** — the World PvP Watch tab, enemy dossier ([Watched] tag, Watch/Unwatch) and alerts all go through `IsWatched`/`Watchlist`/`SetWatched`, so they follow renames with no presentation change. `tests/watchlist_identity_ui.lua` covers rename continuity, the private note following the GUID, the Watch tab naming, unwatch, and privacy (no packets, nothing in guild identity data). Archived legacy guild history was not touched or restored.
