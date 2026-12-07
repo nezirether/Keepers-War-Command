@@ -46,10 +46,14 @@ for _,pair in ipairs({{'text','surface'},{'muted','surface'},{'text','accentSoft
 end
 H.Check('critical solid text and control pairs meet 4.5:1 contrast',minimum>=4.5,('%.3f %s'):format(minimum,worst))
 
-local pages={'dashboard','cta','bounties','pvp','leaderboards','records','services','alerts','settings'}
+-- Guild Services was removed in 3.0 and Guild Rivalries added; the route list is pinned and also compared with the registered pages.
+local pages={'dashboard','cta','bounties','rivalries','pvp','leaderboards','records','alerts','settings'}
 local opened=true
-for _,page in ipairs(pages) do W.Show(page);opened=opened and W.Current().id==page end
-H.Check('all 11 public page routes open',opened)
+local routed={};for _,page in ipairs(pages) do W.Show(page);opened=opened and W.Current()~=nil and W.Current().id==page;routed[page]=true end
+local unlisted={};for id,page in pairs(W.pages) do if not routed[id] and (not page.CanShow or page.CanShow()) then unlisted[#unlisted+1]=id end end
+table.sort(unlisted)
+H.Check('all 9 public page routes open',opened)
+H.Check('every registered public page is covered by the route list',#unlisted==0,table.concat(unlisted,','))
 local frame,current,widgets=W.Frame(),W.Current(),#c.allWidgets
 local w1,h1=frame:GetSize()
 local netCalls,send=0,K.Net.Send

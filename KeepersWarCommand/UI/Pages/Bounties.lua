@@ -9,7 +9,7 @@ local O=function() return K.Operations end
 local page={id='bounties',title='Bounty Board',subtitle='Mark enemies, report sightings, claim the kill.',group='ops'}
 local state={filter='ACTIVE',query='',selected=nil,mode='view'}
 local view,form,sight={},{},{}
-local list,toolbar,board,drawer,back
+local list,slist,toolbar,board,drawer,back
 
 -- Structured gold rewards ('50g', '1g 50s') render with the client's own coin icons; anything else stays text.
 local function money(text)
@@ -68,6 +68,25 @@ local function entries()
   return la>lb
  end)
  return out
+end
+-- Guild-wide contribution standings (Operations.BountyContributionStandings): read-only. Pledges are
+-- self-reported and payouts are manual records; KWC verifies and moves no gold.
+local function standings()
+ local O=K.Operations
+ if not (O and O.BountyContributionStandings) then return {},'Contribution standings are not part of this build yet.' end
+ local ok,res,reason=pcall(O.BountyContributionStandings,state.query,50)
+ if not ok or type(res)~='table' then return {},(ok and reason) or 'Contribution standings are unavailable.' end
+ local out={}
+ for _,r in ipairs(res.members or {}) do out[#out+1]=r end
+ return out,nil,res
+end
+local function fillStanding(row,r)
+ row.tooltipName=r.member
+ row.title:SetText('#'..(r.rank or '-')..'  '..tostring(r.member))
+ row.sub:SetText('Pledged '..coin(r.pledgedCopper)..S.Code('faint')..'  self-reported|r')
+ row.meta:SetText('Paid '..coin(r.payoutReceiptCopper));row.meta2:SetText(S.Code('faint')..'manual record|r')
+ row.metaWidth=170
+ row:Tone((r.pledgedCopper or 0)>0 and 'warn' or 'faint')
 end
 local function act(fn) return function() Kit.Safe(fn);W.Refresh(true) end end
 local function canManage(e)
@@ -473,19 +492,20 @@ function page.Build(self,host)
  back:SetPoint('TOPLEFT',12,-6)
  host:HookScript('OnSizeChanged',function() if self.ready then self:Update() end end)
  toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search targets and zones',
-  segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'}},get=function() return state.filter end,
-  set=function(v) state.filter=v;self:Update() end,segWidth=72,
+  segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'},{'STANDINGS','Pledges'}},get=function() return state.filter end,
+  set=function(v) state.filter=v;if list then list:ScrollTo(1) end;self:Update() end,segWidth=72,
   action='New bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end,actionWidth=130})
  list=Kit.List(left,38,2,function(row) S.RowBuild(row)
   row.location=S.Text(row,'body','muted');row.location:SetPoint('RIGHT',row,'RIGHT',-85,0)
   row:HookScript('OnSizeChanged',layoutRow)
   row:SetScript('OnClick',function(r,btn) if btn=='RightButton' then return end;state.selected=r.item.id;state.detail=true;state.more=false;state.mode='view';self:Update() end)
   P.RightClickName(row,function(r) return r.item and target(r.item) end) end,fillRow)
- local heading=P.ListHeading(left,list,toolbar,'Target')
+ local heading=P.ListHeading(left,list,toolbar,'Target');page.heading=heading
  local zone=S.Text(heading,'kicker','paperText');zone:SetText('LAST LOCATION')
  local reward=S.Text(heading,'kicker','paperText');reward:SetText('REWARD')
  local function align(_,width)
   zone:ClearAllPoints();reward:ClearAllPoints()
+  if page.standingMode then zone:Hide();reward:Hide();return end
   if width>=TABLE_WIDTH then
    local columns=columnsFor(width)
    local function head(text,column)
@@ -498,11 +518,14 @@ function page.Build(self,host)
    zone:SetShown(width>=400)
   end
  end
- heading:HookScript('OnSizeChanged',align);align(heading,heading:GetWidth())
+ heading:HookScript('OnSizeChanged',align);align(heading,heading:GetWidth());page.alignHeading=function() align(heading,heading:GetWidth()) end
  Kit.Paint(list.thumb,OWNER,'line','fill')
  list.empty=P.Hero(list,{art='heroBounty',headline='The board is clear',body='Post a bounty to mark an enemy. Right-click a player frame and choose the bounty option where your client supports it.',
   action='Post a bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end})
  list.empty:SetAllPoints(list)
+ slist=Kit.List(left,38,2,function(row) S.RowBuild(row) end,fillStanding)
+ slist:SetAllPoints(list);Kit.Paint(slist.thumb,OWNER,'line','fill');slist:Hide()
+ slist.empty=S.Empty(slist,'No pledges yet','',300);slist.empty:SetAllPoints(slist)
  for _,x in ipairs({view,form,sight}) do x.pane=CreateFrame('Frame',nil,right);x.pane:SetPoint('TOPLEFT',right,'TOPLEFT',0,-36);x.pane:SetPoint('BOTTOMRIGHT',right,'BOTTOMRIGHT') end
  buildView(view.pane);buildForm(form.pane);buildSight(sight.pane);self.ready=true
 end
@@ -518,6 +541,26 @@ end
 function page.Update(self)
  if not self.ready then return end
  local width=self.host:GetWidth()
+ if state.filter=='STANDINGS' then
+  -- Guild-wide standings take the whole board; the contract dossier returns with any other filter.
+  local data,reason=standings()
+  board:ClearAllPoints();board:SetPoint('TOPLEFT');board:SetPoint('BOTTOMRIGHT',self.host,'BOTTOMRIGHT')
+  board:Show();drawer:Hide();back:Hide()
+  list:Hide();slist:Show();list.empty:Hide()
+  page.standingMode=true;page.heading.label:SetText('GUILD PLEDGES AND MANUAL PAYOUT RECORDS');page.heading.range:SetText('')
+  page.alignHeading()
+  slist.empty:Set(reason and 'Standings unavailable' or (state.query~='' and 'No matching members' or 'No pledges yet'),
+   reason or (state.query~='' and 'No guildmate with a recorded pledge or payout matches this search.' or 'Pledges and manual payout records from current guildmates appear here.'))
+  slist:SetData(data)
+  slist.empty:SetShown(#data==0)
+  self.standing={total=#data,reason=reason}
+  return
+ end
+ slist:Hide();list:Show()
+ if page.standingMode then
+  page.standingMode=nil;page.heading.label:SetText('TARGET')
+  page.alignHeading()
+ end
  local rows=entries()
  -- List and dossier side by side whenever the window is wide enough; no extra click to open the dossier.
  local showDetail=state.detail or state.mode~='view' or (width>=860 and #rows>0)
