@@ -73,6 +73,7 @@ UI/Pages/WorldPvP.lua
 UI/Pages/Leaderboards.lua
 UI/Pages/Records.lua
 UI/Pages/Alerts.lua
+UI/Pages/CheckerTable.lua
 UI/Pages/Settings.lua
 UI/Adapter.lua
 UI/Tutorial.lua

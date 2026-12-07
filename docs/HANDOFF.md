@@ -175,3 +175,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Settings** — Search field filters sections by title and what they control; the section jump buttons follow; a no-match line appears.
 - **Scrollbars** — A click on the track above or below the thumb pages that way (lists and panes), alongside the existing wheel and Shift paging.
 - **Density** — Card grids use a 300-wide column minimum, tighter gaps and padding; Records rows 34 to 30 px.
+
+## 2026-12-07 — Addon Checker results table (Claude)
+
+- **UI only** — `UI/Pages/CheckerTable.lua` replaces the raw response text in Settings with a summary line, a progress or empty-state line and a fixed-height scrollable table (guildmate, version, status, replied). It reads `K.AddonChecker` and the roster; no engine or protocol change.
+- **Statuses** — Only what a reply proves: up to date, newer, update available, version differs, older KWC (older protocol), incompatible protocol (explicit wire-version mismatch). An online guildmate without a reply is `Waiting...` for 12 seconds after a request, then `No reply`; `not installed` is never claimed because a client without KWC cannot answer.

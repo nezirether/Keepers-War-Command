@@ -113,7 +113,7 @@ function page.Build(self,host)
  -- Addon checker
  local ac=S.Card(c,'Addon checker')
  ac.req=S.Button(ac.body,'Check online guildmates','primary',function() K.AddonChecker.Request();self:Update() end,200,28);ac.req:SetPoint('TOPLEFT')
- ac.text=S.Para(ac.body,780,'text',12);ac.text:SetPoint('TOPLEFT',0,-38)
+ ac.table=P.CheckerTable(ac.body)
  -- Integrations & credits
  local cr=S.Card(c,'Integrations and credits')
  cr.text=S.Para(cr.body,780,'muted',12);cr.text:SetPoint('TOPLEFT')
@@ -136,7 +136,8 @@ function page.Build(self,host)
  local function layoutText(card,st) st:Place(card.text,nil,0) end
  d.LayoutBody,id.LayoutBody,cr.LayoutBody=layoutText,layoutText,layoutText
  function ac:LayoutBody(st)
-  self.req.keepWidth=true;st:Place(self.req,28,10);layoutText(self,st)
+  self.req.keepWidth=true;st:Place(self.req,28,10)
+  st:Place(self.table,nil,0)
  end
  local nav=P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
  -- Search: type to show only the matching sections (title or what it controls); the jump buttons follow.
@@ -206,11 +207,7 @@ function page.Update(self)
  end
  if #log==0 then il[#il+1]=S.Code('faint')..'No renames recorded. When a guildmate changes their name, their history follows them automatically once their GUID is verified on the guild roster.|r' end
  self.idc.text:SetText(table.concat(il,'\n'))
- local entries=K.AddonChecker.Entries()
- local al={K.AddonChecker.Status()}
- for i,e in ipairs(entries) do if i>12 then al[#al+1]='...';break end;al[#al+1]=P.Short(e.name)..'  '..S.Code(tostring(e.version)==tostring(K.version) and 'good' or 'warn')..tostring(e.version)..'|r  '..S.Code('faint')..Kit.Age(e.lastSeen)..' ago|r' end
- if #entries==0 then al[#al+1]=S.Code('faint')..'No replies yet.|r' end
- self.ac.text:SetText(table.concat(al,'\n'))
+ self.ac.table:Update()
  local ov=K.Companions.Overlord() and 'Overlord Forever: loaded (read-only objective snapshot)' or 'Overlord Forever: not installed'
  self.cr.text:SetText(ov..'\nWar Effort: '..K.Companions.WarEffortStatus())
  self:Layout()
