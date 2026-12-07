@@ -241,6 +241,8 @@ function P.Lines(id,level)
  elseif r.raceLabel then out[#out+1]=r.raceLabel;out[#out+1]='Class not verified'
  elseif r.classLabel then out[#out+1]=r.classLabel;out[#out+1]='Race not verified'
  else out[#out+1]='Race and class not verified' end
+ -- A partial identity may still know the faction (from a unit) when it has no race: say so, never more.
+ if not r.raceLabel and (id.faction=='Horde' or id.faction=='Alliance') then out[#out+1]=id.faction end
  level=tonumber(level or id.level)
  if level and level>0 then out[#out+1]='Level '..level end
  return out,r.classColor

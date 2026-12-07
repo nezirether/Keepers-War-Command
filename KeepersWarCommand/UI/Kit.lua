@@ -264,7 +264,14 @@ function Kit.List(parent,rowHeight,gap,build,fill)
   local top=self:GetTop()
   local height=self:GetHeight()
   if not top or not height or height<=0 then return end
-  local fraction=Kit.Clamp((top-y/scale)/height,0,1)
+  -- Native scrollbar behaviour: a click on the track above or below the thumb pages that way; dragging
+  -- the thumb itself is handled by the thumb.
+  local cy=y/scale
+  local tTop,tBottom=thumb:GetTop(),thumb:GetBottom()
+  if tTop and tBottom and thumb:IsShown() then
+   if cy>tTop then list:Page(-1);return elseif cy<tBottom then list:Page(1);return end
+  end
+  local fraction=Kit.Clamp((top-cy)/height,0,1)
   list:ScrollTo(1+math.floor(fraction*math.max(0,#list.data-visible())+0.5))
  end)
  list:SetScript('OnMouseWheel',function(self,delta)
@@ -279,7 +286,18 @@ function Kit.List(parent,rowHeight,gap,build,fill)
   local fraction=travel>0 and Kit.Clamp((top-y/scale-thumbHeight/2)/travel,0,1) or 0
   list:ScrollTo(1+math.floor(fraction*math.max(0,#list.data-visible())+0.5))
  end
- track:SetScript('OnMouseDown',function(_,button)if button=='LeftButton' then local _,y=GetCursorPosition();setFromCursor(y)end end)
+ track:SetScript('OnMouseDown',function(_,button)
+  if button~='LeftButton' then return end
+  local _,y=GetCursorPosition()
+  -- Native scrollbar behaviour: a click above or below the thumb pages that way.
+  local scale=track:GetEffectiveScale()
+  local tTop,tBottom=thumb:GetTop(),thumb:GetBottom()
+  if y and scale and scale>0 and tTop and tBottom and thumb:IsShown() then
+   local cy=y/scale
+   if cy>tTop then list:Page(-1);return elseif cy<tBottom then list:Page(1);return end
+  end
+  setFromCursor(y)
+ end)
  thumbDrag:SetScript('OnMouseDown',function(self,button)if button=='LeftButton' then self.dragging=true;self.startY=select(2,GetCursorPosition())end end)
  thumbDrag:SetScript('OnMouseUp',function(self)self.dragging=nil end)
  thumbDrag:SetScript('OnUpdate',function(self)if self.dragging then local _,y=GetCursorPosition();setFromCursor(y)end end)
@@ -328,7 +346,21 @@ function Kit.Scroll(parent)
   local fraction=travel>0 and Kit.Clamp((top-y/scale-thumbHeight/2)/travel,0,1) or 0
   scroll:SetVerticalScroll(fraction*(scroll:GetVerticalScrollRange() or 0));refreshBar(scroll)
  end
- track:SetScript('OnMouseDown',function(_,button)if button=='LeftButton' then local _,y=GetCursorPosition();setFromCursor(y)end end)
+ track:SetScript('OnMouseDown',function(_,button)
+  if button~='LeftButton' then return end
+  local _,y=GetCursorPosition()
+  -- Native scrollbar behaviour: a click above or below the thumb pages that way.
+  local scale=track:GetEffectiveScale()
+  local tTop,tBottom=thumb:GetTop(),thumb:GetBottom()
+  if y and scale and scale>0 and tTop and tBottom and thumb:IsShown() then
+   local cy=y/scale
+   local range=scroll:GetVerticalScrollRange() or 0
+   local page=math.max(48,(scroll:GetHeight() or 0)-48)
+   if cy>tTop then scroll:SetVerticalScroll(Kit.Clamp((scroll:GetVerticalScroll() or 0)-page,0,range));refreshBar(scroll);return
+   elseif cy<tBottom then scroll:SetVerticalScroll(Kit.Clamp((scroll:GetVerticalScroll() or 0)+page,0,range));refreshBar(scroll);return end
+  end
+  setFromCursor(y)
+ end)
  thumb:SetScript('OnMouseDown',function(self,button)if button=='LeftButton' then self.dragging=true end end)
  thumb:SetScript('OnMouseUp',function(self)self.dragging=nil end)
  thumb:SetScript('OnUpdate',function(self)if self.dragging then local _,y=GetCursorPosition();setFromCursor(y)end end)

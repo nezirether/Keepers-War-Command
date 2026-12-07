@@ -211,7 +211,7 @@ end
 function page.Layout(self)
  local c=self.content;if not c then return end
  local w=c:GetWidth()
- P.CardGrid(c,w>0 and w or 664,self.cards,340)
+ P.CardGrid(c,w>0 and w or 664,self.cards,300)
 end
 function page.Update(self)
  if not self.content then return end

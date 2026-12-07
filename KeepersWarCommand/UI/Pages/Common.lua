@@ -145,7 +145,7 @@ end
 
 -- Lay out card bodies before positioning the next row.
 function P.CardGrid(content,width,cards,minimum)
- local gap=14
+ local gap=12
  local cols=width>=minimum*2+gap and 2 or 1
  local col=math.floor((width-(cols-1)*gap)/cols)
  local x,y,rowHeight=0,0,0
@@ -155,7 +155,7 @@ function P.CardGrid(content,width,cards,minimum)
   local cardWidth=span==cols and width or col
   local body=P.Stack(card.body,math.max(1,cardWidth-28),true)
   card:LayoutBody(body)
-  local height=math.max(62,body.y+46)
+  local height=math.max(58,body.y+42)
   card:ClearAllPoints();card:SetPoint('TOPLEFT',x*(col+gap),-y)
   card:SetSize(cardWidth,height);card.layoutTop=y
   rowHeight=math.max(rowHeight,height);x=x+span
@@ -325,6 +325,8 @@ function P.CardNavigation(host,scroll,entries)
  end
  if buttons[1] then buttons[1]:SetSelected(true) end
  local width
+ nav.buttons=buttons
+ function nav:Reflow() if width then self:SetHeight(P.Flow(buttons,self,width,0,8)) end end
  local function layout(_,w)
   if w<=0 or w==width then return end
   width=w;nav:SetHeight(P.Flow(buttons,nav,w,0,8))

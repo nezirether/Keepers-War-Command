@@ -168,3 +168,10 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **State kept** — Leaving and returning to the Bounty Board keeps the selected target, the open dossier tab and any form in progress; other pages already kept their state.
 - **One search vocabulary** — Leaderboards and Records: Search guildmates; World PvP: Search players and zones; Bounty Board: Search targets and zones; Calls to Arms: Search calls. Search boxes share the native clear button and Escape behaviour.
 - **Contextual actions** — Right-click names now also work on the Records list.
+
+## 2026-12-07 — PR #28 integrated; partial identities in dossiers; Settings search; scrollbar paging; denser Records and Alerts (Claude)
+
+- **PR #28** — Codex's guild-scoped EnemyIdentity engine merged locally (clean). The UI consumes it through `Portrait.AnyIdentity` -> `EnemyIdentity.Get`: race, class, sex, level and faction come back as stored, and a partial record shows only what it has (class-only paints the class icon, faction-only keeps the native skull and names the faction). The Bounty Board refreshes when new evidence arrives.
+- **Settings** — Search field filters sections by title and what they control; the section jump buttons follow; a no-match line appears.
+- **Scrollbars** — A click on the track above or below the thumb pages that way (lists and panes), alongside the existing wheel and Shift paging.
+- **Density** — Card grids use a 300-wide column minimum, tighter gaps and padding; Records rows 34 to 30 px.

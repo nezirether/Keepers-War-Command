@@ -207,7 +207,7 @@ function page.Build(self,host)
  end
  left:HookScript('OnSizeChanged',fit)
  fit(left,left:GetWidth()>0 and left:GetWidth() or 300)
- list=Kit.List(left,34,3,function(row) S.RankBuild(row);row:SetScript('OnClick',function(r) if not r.item.board then state.member=r.item.key or r.item.name;renderSide() end end)
+ list=Kit.List(left,30,2,function(row) S.RankBuild(row);row:SetScript('OnClick',function(r) if not r.item.board then state.member=r.item.key or r.item.name;renderSide() end end)
   P.RightClickName(row,function(r) return r.item and not r.item.board and r.item.name or nil end) end,fill)
  P.ListHeading(left,list,note,'Records')
  Kit.Paint(list.thumb,OWNER,'line','fill')

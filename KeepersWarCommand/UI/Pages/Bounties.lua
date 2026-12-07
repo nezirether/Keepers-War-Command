@@ -415,6 +415,13 @@ end
 
 ------------------------------------------------------------------ page
 function page.Build(self,host)
+ -- New enemy evidence (target, mouseover, nameplate, kill or a guildmate's report) refreshes the visible board.
+ if K.EnemyIdentity and hooksecurefunc and not K.EnemyIdentity.kwcUiHooked then
+  K.EnemyIdentity.kwcUiHooked=true
+  for _,fn in ipairs({'RememberUnit','RememberGUID','Remember'}) do
+   if type(K.EnemyIdentity[fn])=='function' then hooksecurefunc(K.EnemyIdentity,fn,function() if W.IsShown() then W.Refresh() end end) end
+  end
+ end
  K.Operations.SelectedBountyID=function()return state.selected end
  self.host=host
  local left=CreateFrame('Frame',nil,host);board=left

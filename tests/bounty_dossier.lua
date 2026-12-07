@@ -44,5 +44,21 @@ for _,tab in ipairs({'details','sights','combat','pot'}) do
  for _,seg in ipairs(session.tabs.segs) do if seg.value==tab then seg.scripts.OnClick(seg);clicked=true end end
  H.Check('tab '..tab..' renders without errors',clicked and #c.errors==0,tostring(c.errors[1]))
 end
+-- Partial identities from the enemy-identity engine: shown as far as they are known, never completed.
+local E=K.EnemyIdentity
+local PT=K.Design.Portrait
+E.Remember('Enemy Mage',nil,'MAGE')
+local idc=PT.AnyIdentity('Enemy Mage')
+H.Check('a class-only record is returned as a partial identity (no race invented)',idc and idc.class=='MAGE' and idc.race==nil)
+local lines=PT.Lines(idc)
+H.Check('its tooltip states the class and that the race is not verified',lines[1]=='Mage' and lines[2]=='Race not verified')
+E.Remember('Enemy Priest',nil,nil,nil,nil,'Horde')
+local idf=PT.AnyIdentity('Enemy Priest')
+local fl=PT.Lines(idf)
+H.Check('a faction-only record says the faction and nothing more',idf and idf.faction=='Horde' and fl[1]=='Race and class not verified' and fl[2]=='Horde')
+local probe=c.env.CreateFrame('Frame',nil,c.env.UIParent)
+local pp=PT.Build(probe,30,{unknownIcon='Interface\Icons\INV_Misc_Bone_HumanSkull_01'})
+H.Check('class-only identity paints the class icon alone',pp:Set(idc,'Enemy Mage')=='class')
+H.Check('faction-only identity keeps the neutral native icon',pp:Set(idf,'Enemy Priest')==nil)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('bounty_dossier: done')

@@ -138,14 +138,42 @@ function page.Build(self,host)
  function ac:LayoutBody(st)
   self.req.keepWidth=true;st:Place(self.req,28,10);layoutText(self,st)
  end
- P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
+ local nav=P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
+ -- Search: type to show only the matching sections (title or what it controls); the jump buttons follow.
+ self.keywords={[help]='help tutorial walkthrough guide launch',[a]='window minimap scale size seasonal decorations snow winter appearance',
+  [s]='guild sync automatic auto scout honor refresh catch up',[sh]='sharing share records death counts privacy withdraw',
+  [m]='tactical map markers share position opacity size consent',[cr]='integrations credits overlord war effort companion',
+  [d]='diagnostics version protocol network sync recovery debug',[id]='character identity rename guid alias',[ac]='addon checker version guildmates online'}
+ self.nav=nav
+ local bar=P.Toolbar(host,{search=function(t) self.query=(t or ''):lower();self:Layout() end,searchHint='Search settings',searchWidth=280})
+ bar:Layout(host:GetWidth()>0 and host:GetWidth() or 660)
+ nav:ClearAllPoints();nav:SetPoint('TOPLEFT',host,'TOPLEFT',0,-38);nav:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-38)
+ self.noMatch=S.Text(host,'body','muted');self.noMatch:SetPoint('TOPLEFT',nav,'BOTTOMLEFT',4,-14);self.noMatch:Hide()
+ self.bar=bar
  host:SetScript('OnSizeChanged',function() self:Layout() end)
  self:Layout()
 end
 function page.Layout(self)
  local c=self.content;if not c then return end
  local w=c:GetWidth()
- P.CardGrid(c,w>0 and w or 664,self.cards,340)
+ local q=self.query or ''
+ local visible={}
+ for _,card in ipairs(self.cards) do
+  local hay=((card.title and card.title:GetText() or '')..' '..(self.keywords and self.keywords[card] or '')):lower()
+  local show=q=='' or hay:find(q,1,true)~=nil
+  card:SetShown(show)
+  if show then visible[#visible+1]=card end
+ end
+ P.CardGrid(c,w>0 and w or 664,visible,300)
+ if self.nav then
+  for _,btn in ipairs(self.nav.buttons or {}) do
+   local dest=btn.destination
+   local keep=false;for _,card in ipairs(visible) do if card==dest then keep=true end end
+   btn:SetShown(keep)
+  end
+  self.nav:Reflow()
+ end
+ if self.noMatch then self.noMatch:SetShown(#visible==0);if #visible==0 then self.noMatch:SetText('No settings match "'..q..'". Clear the search to see every section.') end end
 end
 function page.OnShow(self,arg) end
 function page.Update(self)
