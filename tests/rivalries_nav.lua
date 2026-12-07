@@ -29,5 +29,9 @@ H.Check('guild list renders for an ordinary member',page.state.total==1 and page
 H.Check('priority control is hidden for a non-officer',not (function() for _,o in ipairs(c.allWidgets) do if o.kind=='Button' and type(o.text)=='table' and o.text.GetText and o.text:GetText()=='Mark priority rival' and visible(o) then return true end end end)())
 for _,o in ipairs(c.allWidgets) do if o.kind=='Button' and type(o.text)=='table' and o.text.GetText and o.text:GetText()=='Our hunters' and visible(o) then o.scripts.OnClick(o) end end;w:Advance(0.3)
 H.Check('Our hunters mode lists kill-only standings',page.state.mode=='members' and page.state.total==1)
+local function text(fragment) for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' and visible(o) and (o:GetText() or ''):find(fragment,1,true) then return true end end end
+H.Check('Our hunters header and detail labels are contextual',text('GUILDMATE · OBSERVED KILLS') and not text('RIVAL GUILD · LIFETIME') and text('Kills by guild (observed)'))
+K.Rivalries.MemberStandings=function() return {} end;page:Update()
+H.Check('empty hunters detail does not ask to select anything',text('No hunter to show') and not text('Select a rivalry'))
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 os.exit(H.Summary('rivalries_nav') and 0 or 1)

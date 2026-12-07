@@ -296,3 +296,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 ### Claude: PR 41 bounty standings and appearance_gallery route fix (directive 7496441190)
 - PR 41 (f1f3fdd) merged clean. The Bounty Board toolbar gains a "Pledges" view: searchable guild-wide standings from `Operations.BountyContributionStandings(query,50)`, native coin text, each row labelled "self-reported" (pledged) and "manual record" (paid). Takes the full board width; contract dossier and all permissions unchanged. Test: `tests/bounty_standings_ui.lua`.
 - appearance_gallery: the route assertion still listed `services` (removed in 3.0, so W.Show fell back and the id check failed) and lacked `rivalries`. The route list is now the 9 current public pages, and a new assertion fails if any registered, permitted page is missing from the list, so coverage is stricter, not weaker.
+
+### Claude: PR 42 integrated, Rivalries labels, Pledges toolbar check (directive 7498249205)
+- PR 42 (4cadca7) merged clean. Review: recovery page cursor now wraps at 2048 instead of 20; the responder already accepts any page up to 1,000,000 and wraps by modulo, so the request format and authorization are unchanged and mixed versions stay compatible (an older responder simply serves the same page index modulo its own page count).
+- Rivalries page: list header now reads "GUILDMATE · OBSERVED KILLS" for Our hunters and "RIVAL GUILD · LIFETIME/THIS WEEK" for guilds; the empty detail pane no longer says "Select a rivalry" in hunters mode ("Select a hunter" / "No hunter to show").
+- Bounty Board toolbar: the Pledges segment stays inside the window at 1180/860/720px in the simulated client (P.Toolbar flows segments by width); native visual confirmation still pending.

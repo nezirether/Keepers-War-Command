@@ -26,6 +26,13 @@ page.Update(page)
 K.Operations.BountyContributionStandings=function() return nil,'Verified guild roster is not ready.' end
 page.Update(page)
 H.Check('engine refusal shows its reason, not data',page.standing.total==0 and page.standing.reason=='Verified guild roster is not ready.')
+-- toolbar fit: four segments plus search and action stay inside the board at narrow window widths
+for _,size in ipairs({{1180,760},{860,600},{720,560}}) do
+ W.Frame():SetSize(size[1],size[2]);W.FitWindow();w:Advance(0.3);page.Update(page)
+ local pb=button('Pledges');local ab=button('Active')
+ local bw=W.Frame():GetWidth()
+ H.Check('Active..Pledges segments stay inside the window at '..size[1]..'px',pb and ab and pb:GetRight() and pb:GetRight()<=W.Frame():GetRight()+1 and ab:GetLeft()>=W.Frame():GetLeft()-1)
+end
 b=button('Active');b.scripts.OnClick(b);w:Advance(0.5)
 H.Check('returning to contracts restores the target heading',page.standingMode==nil and button('Pledges')~=nil)
 H.Check('no Lua errors after switching back',#c.errors==0,tostring(c.errors[1]))

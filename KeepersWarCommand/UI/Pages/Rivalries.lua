@@ -74,7 +74,13 @@ local function renderSide()
  local st=side.stack;st:Reset()
  for _,k in ipairs({'head','note','stats','zones','hunters','members','extra','priority','empty'}) do side[k]:Hide() end
  local sel=state.selected
- if not sel then st:Place(side.empty,50);return end
+ if not sel then
+  local members=state.mode=='members'
+  local has=list and list.data and #list.data>0
+  side.empty:Set(members and (has and 'Select a hunter' or 'No hunter to show') or (has and 'Select a rival guild' or 'No rival guild to show'),
+   members and 'Their observed kills against each rival guild show here. Kills only.' or 'Observed encounters, kills and deaths against that guild show here.')
+  st:Place(side.empty,50);return
+ end
  if state.mode=='members' then
   side.head:Set('Our hunter',P.Short(sel.name));st:Place(side.head,nil,12)
   side.note:Set('Deaths, assists and complete PvP scores are not tracked here. Only current guild members are listed.','Observed kill reports only');st:Place(side.note,nil,10)
@@ -114,7 +120,7 @@ end
 function page.Build(self,host)
  local left,right=P.Split(host,350)
  P.FitDetail(host,right,0.42,280,380,function() if side and side.fit then side.fit() end end)
- local bar=P.Toolbar(left,{search=function(t) state.query=t;state.selected=nil;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search guilds or hunters',searchWidth=180,
+ local bar=P.Toolbar(left,{search=function(t) state.query=t;state.selected=nil;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search guilds and hunters',searchWidth=180,
   segments={{'guilds','Rival guilds'},{'members','Our hunters'}},get=function() return state.mode end,
   set=function(v) state.mode=v;state.selected=nil;if list then list:ScrollTo(1) end;self:Update() end,segWidth=110})
  self.bar=bar
@@ -125,7 +131,7 @@ function page.Build(self,host)
  left:HookScript('OnSizeChanged',function(_,width) if width>0 then note:SetWidth(math.max(1,width-4)) end end)
  list=Kit.List(left,30,2,function(row) S.RankBuild(row)
   row:SetScript('OnClick',function(r) state.selected=r.item;renderSide() end) end,fill)
- P.ListHeading(left,list,viewSeg,'Rivalries')
+ page.heading=P.ListHeading(left,list,viewSeg,'Rival guilds')
  Kit.Paint(list.thumb,OWNER,'line','fill')
  list.empty=S.Empty(list,'No rivalries yet','',300)
  list.empty:SetAllPoints(list)
@@ -151,6 +157,7 @@ function page.Update(self)
  self.bar.seg:Update();viewSeg:Update()
  local members=state.mode=='members'
  head:SetText(members and 'Our hunters' or 'Rival guilds')
+ page.heading.label:SetText(members and 'GUILDMATE · OBSERVED KILLS' or (state.view=='week' and 'RIVAL GUILD · THIS WEEK' or 'RIVAL GUILD · LIFETIME'))
  note:SetText(members and 'Observed kills by current guildmates against enemy guilds. Kills only: no deaths, assists or complete scores.'
   or 'Enemy guilds met in the open world. Counts are observed encounters, not enemy rosters.')
  local data=rows()
