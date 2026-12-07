@@ -27,6 +27,7 @@ H.Check('own no-honor killing blow is shared as WORLDKB',has(out,'^2;WORLDKB;Low
 w:Pump()
 H.Check('honor-only mode: receiver records but shows no popup',not TB.frame:IsShown() and (b.env.KWCDB.worldPvPKills or {})[1] and b.env.KWCDB.worldPvPKills[1].victim=='Low Gnome')
 H.Check('future no-honor kill records retain the verified enemy GUID',a.env.KWCDB.worldPvPKills[1] and a.env.KWCDB.worldPvPKills[1].victimGUID=='Player-2-0000E002')
+H.Check('new local World PvP rows carry stable recovery identity',a.env.KWCDB.worldPvPKills[1] and a.env.KWCDB.worldPvPKills[1].syncID and a.env.KWCDB.worldPvPKills[1].epoch)
 KB.WorldPvPKills.SetKillMode('all')
 w:Advance(10)
 out=sends(function() w:Fire(a,'PARTY_KILL','Player-1-0000000A','Player-2-0000E003');w:Advance(4) end);w:Pump()
