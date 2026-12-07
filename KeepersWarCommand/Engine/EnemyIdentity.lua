@@ -1,101 +1,356 @@
--- Enemy player identity cache: race, class and sex of enemy players KWC has verifiably seen.
--- Evidence is limited to client APIs that return the character's own data:
---  * GetPlayerInfoByGUID(guid) for GUIDs that appear in kill and death evidence, and
---  * UnitRace/UnitClass/UnitSex for the target and mouseover units that are enemy players.
--- Nothing is inferred, estimated or synced. Secret values and non-player units are ignored.
--- Stored locally under KWCDB.enemyIdentity (additive key, never partitioned, never sent).
+-- Persistent enemy identity evidence. Data from local native APIs remains in
+-- the legacy personal cache for compatibility and is also kept in the active
+-- guild partition. Guild observations use the existing KWID1 transport.
+-- No name, class, race, level or faction is inferred from a partial record.
 local K=KWC
 local E={};K.EnemyIdentity=E
 
 E.MAX=250
+E.PREFIX='KWID1'
+local MAX_NAME,REPORT_INTERVAL,GLOBAL_SEND_INTERVAL=60,60,2
 local TOKEN_SEX={[2]=true,[3]=true}
 
-local function accessible(value)
- if issecretvalue and issecretvalue(value) then return nil end
- return value
-end
-local function str(value)
- value=accessible(value)
- if type(value)=='string' and value~='' and #value<=48 and not value:find('[%c;|]') then return value end
-end
-local function key(name)
- name=str(name)
- if not name then return nil end
- return (name:match('^[^%-]+') or name):lower()
-end
-
-local function store()
- if not KWCDB then return nil end
- KWCDB.enemyIdentity=KWCDB.enemyIdentity or {}
- return KWCDB.enemyIdentity
-end
-
-local function prune(db)
- local n=0
- for _ in pairs(db) do n=n+1 end
- while n>E.MAX do
-  local oldest,oldestAt
-  for k,v in pairs(db) do
-   if not oldestAt or (v.at or 0)<oldestAt then oldest,oldestAt=k,(v.at or 0) end
-  end
-  if not oldest then break end
-  db[oldest]=nil;n=n-1
- end
-end
-
--- Records one verified identity. Returns true when the cache changed.
-function E.Remember(name,race,class,sex,level)
- local k=key(name)
- race,class=str(race),str(class)
- sex=accessible(sex)
- if not (k and (race or class)) then return false end
- if not TOKEN_SEX[sex] then sex=nil end
- level=accessible(level)
- if type(level)~='number' or level<1 or level>80 then level=nil end -- -1/0 mean unknown or hidden
- if K.CurrentGuildMember and K.CurrentGuildMember(name) then return false end -- guildmates have profiles
- local db=store();if not db then return false end
- local old=db[k]
- local rec={race=race or (old and old.race),class=class or (old and old.class),sex=sex or (old and old.sex),level=level or (old and old.level),at=time()}
- if old and old.race==rec.race and old.class==rec.class and old.sex==rec.sex and old.level==rec.level then old.at=rec.at;return false end
- db[k]=rec
- prune(db)
- return true
-end
-
--- GetPlayerInfoByGUID -> localizedClass, classFile, localizedRace, raceFile, sex, name, realm.
-function E.RememberGUID(guid)
- guid=accessible(guid)
- if type(guid)~='string' or not guid:match('^Player%-') or type(GetPlayerInfoByGUID)~='function' then return false end
- local ok,_,classFile,_,raceFile,sex,name=pcall(GetPlayerInfoByGUID,guid)
- if not ok then return false end
- return E.Remember(name,raceFile,classFile,sex)
-end
-
-local function call(api,...)
- if type(api)~='function' then return nil end
+local function secret(v) return issecretvalue and issecretvalue(v) end
+local function accessible(v) if secret(v) then return nil end;return v end
+local function safeCall(api,...)
+ if type(api)~='function' then return end
  local ok,a,b,c=pcall(api,...)
  if ok then return accessible(a),accessible(b),accessible(c) end
 end
-function E.RememberUnit(unit)
- if call(UnitIsPlayer,unit)~=true then return false end
- if call(UnitIsEnemy,'player',unit)~=true then return false end
- local name=call(UnitName,unit)
- local _,raceFile=call(UnitRace,unit)
- local _,classFile=call(UnitClass,unit)
- local sex=call(UnitSex,unit)
- local level=call(UnitLevel,unit)
- return E.Remember(name,raceFile,classFile,sex,level)
+local function str(v,max,pattern)
+ v=accessible(v)
+ if type(v)~='string' or v=='' or #v>(max or 48) or v:find('[%c;|]') then return nil end
+ if pattern and not v:match(pattern) then return nil end
+ return v
+end
+local function validGUID(g)
+ g=accessible(g)
+ return type(g)=='string' and g:match('^Player%-%w+%-%w+$')~=nil
+end
+E.ValidGUID=validGUID
+local function fullName(name,realm)
+ name=str(name,MAX_NAME)
+ realm=str(realm,MAX_NAME)
+ if not name then return nil end
+ if realm and realm~='' and not name:find('-',1,true) then name=name..'-'..realm end
+ return name
+end
+local function fullKey(name)
+ name=str(name,MAX_NAME)
+ return name and name:lower() or nil
+end
+local function factionToken(a,b)
+ if a=='Alliance' or a=='Horde' then return a end
+ if b=='Alliance' or b=='Horde' then return b end
+end
+local function bareKey(name)
+ name=fullKey(name)
+ if not name then return nil end
+ return (name:match('^([^%-]+)') or name):match('^%s*(.-)%s*$')
 end
 
--- {race,class,sex} for an enemy seen earlier, or nil.
+local function personalStore()
+ if not KWCDB then return nil end
+ if type(KWCDB.enemyIdentity)~='table' then KWCDB.enemyIdentity={} end
+ return KWCDB.enemyIdentity
+end
+local function guildStore(create)
+ if not K.Identity or not K.Identity.Book then return nil end
+ local partition=K.Identity.Book(create==true)
+ if not partition then return nil end
+ if type(partition.enemyIntelligence)~='table' then
+  if not create then return nil end
+  partition.enemyIntelligence={records={}}
+ end
+ local store=partition.enemyIntelligence
+ if type(store.records)~='table' then store.records={} end
+ return store
+end
+
+local function count(records)
+ local n=0;for _ in pairs(records) do n=n+1 end;return n
+end
+local function prune(records)
+ local n=count(records)
+ while n>E.MAX do
+  local oldest,at=nil,math.huge
+  for k,r in pairs(records) do if (r.at or 0)<at then oldest,at=k,r.at or 0 end end
+  if not oldest then break end
+  records[oldest]=nil;n=n-1
+ end
+end
+
+local function merge(old,incoming)
+ local changed=false
+ if not old then old={};changed=true end
+ if old.guid and old.guid==incoming.guid and incoming.name and old.name and
+    old.name:lower()~=incoming.name:lower() and
+    (incoming.source=='native-unit' or incoming.source=='native-guid') then
+  old.aliases=old.aliases or {}
+  local found=false;for _,alias in ipairs(old.aliases) do if alias:lower()==old.name:lower() then found=true end end
+  if not found then
+   table.insert(old.aliases,1,old.name)
+   while #old.aliases>6 do table.remove(old.aliases) end
+  end
+  old.name=incoming.name;changed=true
+ elseif old.name==nil and incoming.name then old.name=incoming.name;changed=true end
+ for _,field in ipairs({'race','class','sex','level','faction','guid'}) do
+  local value=incoming[field]
+  if old[field]==nil and value~=nil then old[field]=value;changed=true end
+ end
+ if incoming.reporter and not old.reporter then old.reporter=incoming.reporter;changed=true end
+ if incoming.source and (not old.source or incoming.source=='native-unit' or incoming.source=='native-guid') then
+  if old.source~=incoming.source then old.source=incoming.source;changed=true end
+ end
+ if changed then old.at=incoming.at or (time and time() or 0) end
+ return old,changed
+end
+
+local function findByName(records,name)
+ local exact=fullKey(name);local bare=bareKey(name)
+ if not exact then return nil end
+ local hit
+ for id,r in pairs(records) do
+  if fullKey(r.name)==exact then return id end
+  for _,alias in ipairs(r.aliases or {}) do if fullKey(alias)==exact then return id end end
+ end
+ for id,r in pairs(records) do
+  local matches=bareKey(r.name)==bare
+  if not matches then for _,alias in ipairs(r.aliases or {}) do if bareKey(alias)==bare then matches=true;break end end end
+  if matches then
+   if hit and hit~=id then return nil end -- ambiguous bare character names
+   hit=id
+  end
+ end
+ return hit
+end
+
+local function encodeName(name)
+ return (name:gsub('([^%w _%-%.])',function(ch) return ('%%%02X'):format(ch:byte()) end))
+end
+local function decodeName(name)
+ if type(name)~='string' or #name>180 or name:find('%%[^%x]') or name:find('%%$') then return nil end
+ local decoded=name:gsub('%%(%x%x)',function(hex) return string.char(tonumber(hex,16)) end)
+ return str(decoded,MAX_NAME)
+end
+
+local function sendRecord(record,store)
+ if not K.Net or not K.Net.Send or not record or not record.name then return false end
+ local now=time and time() or 0
+ if now-(record.syncedAt or 0)<REPORT_INTERVAL or now-(store.lastSentAt or 0)<GLOBAL_SEND_INTERVAL then return false end
+ local packet=table.concat({'E2',record.guid or '',encodeName(record.name),record.race or '',record.class or '',
+  tostring(record.sex or ''),tostring(record.level or ''),record.faction or ''},'|')
+ if #packet>240 then return false end
+ local ok=K.Net.Send(E.PREFIX,packet,'GUILD')
+ if ok then store.lastSentAt=now;record.syncedAt=now end
+ return ok==true
+end
+
+-- Merge only missing fields. GUID is preferred as the record key; names are
+-- retained as verified lookup aliases for older bounty and history records.
+local function remember(name,fields,options)
+ options=options or {}
+ name=fullName(name)
+ if not name or (K.CurrentGuildMember and K.CurrentGuildMember(name)) then return false end
+ fields=fields or {}
+ local incoming={name=name,at=time and time() or 0,source=options.source}
+ for _,field in ipairs({'race','class'}) do incoming[field]=str(fields[field],24,'^[%w_]+$') end
+ local sex=accessible(fields.sex)
+ if TOKEN_SEX[sex] then incoming.sex=sex end
+ local level=accessible(fields.level)
+ if type(level)=='number' and level%1==0 and level>=1 and level<=80 then incoming.level=level end
+ local faction=str(fields.faction,16,'^[%w_]+$')
+ if faction=='Alliance' or faction=='Horde' then incoming.faction=faction end
+ local guid=fields.guid
+ if validGUID(guid) then incoming.guid=guid end
+ if not (incoming.race or incoming.class or incoming.sex or incoming.level or incoming.faction) then return false end
+
+ local localDB=options.localCache~=false and personalStore() or nil
+ local personalKey=bareKey(name)
+ local personalChanged=false
+ if localDB and personalKey then
+  local old=localDB[personalKey]
+  local rec,changed=merge(old,{name=name,race=incoming.race,class=incoming.class,sex=incoming.sex,
+   level=incoming.level,faction=incoming.faction,guid=incoming.guid,at=incoming.at,source=incoming.source})
+  localDB[personalKey]=rec;prune(localDB);personalChanged=changed
+ end
+
+ local guildDB=options.guildCache~=false and guildStore(true) or nil
+ local guildChanged=false;local merged
+ if guildDB then
+  local records=guildDB.records
+  local id=incoming.guid and ('g:'..incoming.guid) or ('n:'..(fullKey(name) or ''))
+  local oldId=id
+  if incoming.guid then
+   local sameName=findByName(records,name)
+   if sameName and sameName:sub(1,2)=='n:' and records[id]==nil then
+    local prior=records[sameName];records[sameName]=nil;records[id]=prior
+   end
+  else
+   oldId=findByName(records,name) or id
+  end
+  merged,guildChanged=merge(records[oldId],incoming)
+  records[oldId]=merged
+  prune(records)
+  if guildChanged and options.broadcast then sendRecord(merged,guildDB) end
+ end
+ return personalChanged or guildChanged,merged
+end
+
+function E.Remember(name,race,class,sex,level,faction,guid)
+ return remember(name,{race=race,class=class,sex=sex,level=level,faction=faction,guid=guid},
+  {source='native-unit',broadcast=false})
+end
+
+-- Forever 1.60.1 GetPlayerInfoByGUID returns
+-- localizedClass, classFile, localizedRace, raceFile, sex, name, realm.
+-- Level and faction are intentionally absent here: this API does not provide them.
+function E.RememberGUID(guid,options)
+ guid=accessible(guid)
+ if not validGUID(guid) or type(GetPlayerInfoByGUID)~='function' then return false end
+ local ok,_,classFile,_,raceFile,sex,name,realm=pcall(GetPlayerInfoByGUID,guid)
+ if not ok then return false end
+ name=fullName(name,realm)
+ if not name then return false end
+ if guid==safeCall(UnitGUID,'player') or
+    (K.Identity and K.Identity.RosterName and K.Identity.RosterName(guid)) then return false end
+ local fields={guid=guid,race=raceFile,class=classFile,sex=sex}
+ local shouldBroadcast=not options or options.broadcast~=false
+ local changed,record=remember(name,fields,{source='native-guid',broadcast=false})
+ if record and shouldBroadcast then
+  local scoped=guildStore(false);if scoped then sendRecord(record,scoped) end
+ end
+ return changed
+end
+
+function E.RememberUnit(unit,options)
+ if type(unit)~='string' or secret(unit) then return false end
+ if safeCall(UnitIsPlayer,unit)~=true then return false end
+ local enemy=safeCall(UnitIsEnemy,'player',unit)
+ if type(UnitIsEnemy)=='function' then
+  if enemy~=true then return false end
+ else
+  local factionName,factionId=safeCall(UnitFactionGroup,unit)
+  local playerName,playerToken=safeCall(UnitFactionGroup,'player')
+  local faction=factionToken(factionName,factionId)
+  local playerFaction=factionToken(playerName,playerToken)
+  if faction~='Alliance' and faction~='Horde' then return false end
+  if playerFaction==nil or faction==playerFaction then return false end
+ end
+ local name,realm=safeCall(UnitName,unit)
+ name=fullName(name,realm)
+ if not name then return false end
+ local _,raceFile=safeCall(UnitRace,unit)
+ local _,classFile=safeCall(UnitClass,unit)
+ local guid=safeCall(UnitGUID,unit)
+ local level=safeCall(UnitLevel,unit)
+ local factionName,factionId=safeCall(UnitFactionGroup,unit)
+ local faction=factionToken(factionName,factionId)
+ local sex=safeCall(UnitSex,unit)
+ local changed,record=remember(name,{race=raceFile,class=classFile,sex=sex,level=level,
+  faction=faction,guid=guid},{source='native-unit',broadcast=not (options and options.noSync)})
+ return changed,record
+end
+
+local function lookup(records,name)
+ if type(records)~='table' then return nil end
+ local id=findByName(records,name)
+ return id and records[id] or nil
+end
+local function publicRecord(record)
+ if not record then return nil end
+ return {name=record.name,race=record.race,class=record.class,sex=record.sex,level=record.level,
+  faction=record.faction,guid=record.guid,source=record.source,reporter=record.reporter}
+end
+function E.GetGUID(guid)
+ if not validGUID(guid) then return nil end
+ local guild=guildStore(false)
+ if guild and guild.records['g:'..guid] then return publicRecord(guild.records['g:'..guid]) end
+ local legacy=personalStore()
+ if legacy then
+  for _,record in pairs(legacy) do
+   if type(record)=='table' and record.guid==guid then return publicRecord(record) end
+  end
+ end
+end
 function E.Get(name)
- local db=KWCDB and KWCDB.enemyIdentity
- local k=key(name)
- local rec=db and k and db[k]
- if rec then return {race=rec.race,class=rec.class,sex=rec.sex,level=rec.level} end
+ local guild=guildStore(false)
+ local record=guild and lookup(guild.records,name)
+ if not record then record=lookup(KWCDB and KWCDB.enemyIdentity,name) end
+ if not record then
+  local legacy=personalStore();local id=bareKey(name)
+  record=legacy and id and legacy[id]
+ end
+ return publicRecord(record)
 end
 
+local function receive(prefix,msg,channel,sender)
+ if prefix~=E.PREFIX or channel~='GUILD' or type(msg)~='string' or type(sender)~='string' then return end
+ if #msg>240 or secret(msg) or secret(sender) or not (K.IsMember and K.IsMember(sender)) then return end
+ local guid,wireName,race,class,sex,level,faction=msg:match('^E2|([^|]*)|([^|]+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$')
+ if guid=='' then guid=nil end
+ if guid and not validGUID(guid) then return end
+ local name=decodeName(wireName)
+ if not name or (not guid and not (race~='' or class~='' or sex~='' or level~='' or faction~='')) then return end
+ sex=tonumber(sex);level=tonumber(level)
+ local fields={guid=guid,race=race,class=class,sex=sex,level=level,faction=faction}
+ -- If this client also has native GUID information, merge it as additional
+ -- evidence. A received report is stored only inside the currently active guild.
+ if guid then
+  local ok,_,classFile,_,raceFile,nativeSex,nativeName,nativeRealm=pcall(GetPlayerInfoByGUID or function() end,guid)
+  if ok then
+   fields.class=classFile or fields.class;fields.race=raceFile or fields.race;fields.sex=nativeSex or fields.sex
+   local nativeFull=fullName(nativeName,nativeRealm);if nativeFull then name=nativeFull end
+  end
+ end
+ remember(name,fields,{source='guild-peer',localCache=false,broadcast=false})
+ local scoped=guildStore(false)
+ if scoped then
+  local r=(guid and scoped.records['g:'..guid]) or lookup(scoped.records,name)
+  if r and not r.reporter then r.reporter=sender end
+ end
+end
+E._onMessage=receive
+K.On('CHAT_MSG_ADDON',receive)
+
+-- Native observations are passive: target, mouseover and visible nameplates.
+-- No target selection or combat-log registration is performed.
 K.On('PLAYER_TARGET_CHANGED',function() E.RememberUnit('target') end)
 K.On('UPDATE_MOUSEOVER_UNIT',function() E.RememberUnit('mouseover') end)
--- Enemy player nameplates are the richest supported evidence path in open-world PvP: every visible enemy player.
-K.On('NAME_PLATE_UNIT_ADDED',function(unit) if type(unit)=='string' and not (issecretvalue and issecretvalue(unit)) then E.RememberUnit(unit) end end)
+K.On('NAME_PLATE_UNIT_ADDED',function(unit) E.RememberUnit(unit) end)
+
+-- Backfill from durable GUID evidence already present in records. Name-only
+-- rows are resolved through the verified cache at read time (including bounty
+-- posters), avoiding guesses and avoiding mutations to replicated contracts.
+function E.Backfill()
+ if not KWCDB then return 0 end
+ local changed=0
+ local fields={'enemyGUID','targetGUID','victimGUID','killerGUID','attackerGUID','guid'}
+ local function inspect(rows)
+  if type(rows)~='table' then return end
+  for _,row in pairs(rows) do
+   if type(row)=='table' then
+    for _,field in ipairs(fields) do
+     local guid=row[field]
+     if validGUID(guid) and E.RememberGUID(guid,{broadcast=true}) then changed=changed+1 end
+    end
+   end
+  end
+ end
+ inspect(KWCDB.worldPvPKills);inspect(KWCDB.worldPvPDeaths)
+ for _,bounty in ipairs(KWCDB.bounties or {}) do
+  local d=type(bounty)=='table' and bounty.details
+  if type(d)=='table' then
+   for _,field in ipairs({'enemyGUID','targetGUID','guid'}) do
+    local guid=d[field]
+    if validGUID(guid) and E.RememberGUID(guid,{broadcast=true}) then changed=changed+1 end
+   end
+   if type(d.target)=='string' then E.Get(d.target) end -- verified name-keyed portrait backfill
+  end
+ end
+ return changed
+end
+K.On('PLAYER_ENTERING_WORLD',function()
+ local function run() pcall(E.Backfill) end
+ if C_Timer and C_Timer.After then C_Timer.After(4,run) else run() end
+end)

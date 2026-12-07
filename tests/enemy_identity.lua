@@ -1,6 +1,7 @@
 local H=dofile('tests/harness/wow.lua')
 local w=H.World()
 w:AddMember({name='Nez Dankdabs',rank=3,guid='Player-1-0000000A'})
+w:AddMember({name='Guild Scout',rank=3,guid='Player-1-0000000B'})
 local c=w:Client('Nez Dankdabs')
 w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(15)
 local K=c.env.KWC
@@ -11,6 +12,45 @@ H.Check('verified GUID evidence records race, class and sex',E.RememberGUID('Pla
 H.Check('unknown GUID and non-player GUIDs record nothing',not E.RememberGUID('Player-9-0000BBBB') and not E.RememberGUID('Creature-0-1') and E.Get('Nobody')==nil)
 local db=c.env.KWCDB.enemyIdentity
 H.Check('record lives at KWCDB.enemyIdentity',db and db.skarn and db.skarn.race=='Orc')
+local guildBook=K.Identity.Book(false)
+H.Check('enemy evidence is also persisted inside the active guild identity partition',guildBook and guildBook.enemyIntelligence.records['g:Player-9-0000AAAA']~=nil)
+
+-- Live unit metadata uses Forever native unit APIs and tolerates partial values.
+local u=c.env
+u.UnitIsPlayer=function(unit) return unit=='nameplate1' end
+u.UnitIsEnemy=function(_,unit) return unit=='nameplate1' end
+u.UnitName=function(unit) if unit=='nameplate1' then return 'Mira','Silvermoon' end end
+u.UnitGUID=function(unit) if unit=='nameplate1' then return 'Player-9-0000BBBB' end end
+u.UnitRace=function() return 'Blood Elf','BloodElf' end
+u.UnitClass=function() return 'Mage','MAGE' end
+u.UnitSex=function() return 3 end
+u.UnitLevel=function() return -1 end
+u.UnitFactionGroup=function(unit) if unit=='nameplate1' then return 'Horde','Horde' end;return 'Alliance','Alliance' end
+local sends={};K.Net.Send=function(prefix,msg,channel) sends[#sends+1]={prefix=prefix,msg=msg,channel=channel};return true end
+w:Advance(3) -- allow the global guild sync throttle to elapse after the earlier GUID capture
+H.Check('native target metadata resolves partial-safe race class faction and GUID',E.RememberUnit('nameplate1') and E.Get('Mira-Silvermoon').race=='BloodElf' and E.Get('Mira').class=='MAGE' and E.Get('Mira').level==nil and E.Get('Mira').faction=='Horde' and E.GetGUID('Player-9-0000BBBB').class=='MAGE')
+H.Check('verified observations use the compatible guild identity prefix and bounded packet',#sends==1 and sends[1].prefix=='KWID1' and sends[1].channel=='GUILD' and sends[1].msg:match('^E2|Player%-9%-0000BBBB|Mira%-Silvermoon|'))
+
+-- Guild peer packets are accepted only from current members and remain in this guild scope.
+local peer='E2|Player-9-0000CCCC|Skarn-Realm|Undead|ROGUE|2|60|Horde'
+E._onMessage('KWID1',peer,'GUILD','Guild Scout')
+H.Check('guild-shared identity is available through GUID and name lookup',E.Get('Skarn-Realm').class=='ROGUE' and E.Get('PlayerX')==nil and guildBook.enemyIntelligence.records['g:Player-9-0000CCCC'].reporter=='Guild Scout')
+E._onMessage('KWID1','E2|Player-9-0000DDDD|Forged|Orc|HUNTER|2|60|Horde','GUILD','Not A Member')
+H.Check('nonmember enemy packets are rejected',E.Get('Forged')==nil)
+
+-- A historical bounty with a verified name resolves its portrait through the existing identity API.
+c.env.KWCDB.bounties={{id='legacy-target',status='ACTIVE',details={target='Mira'}}}
+E.Backfill()
+H.Check('legacy bounty target resolves verified partial identity without mutating contract fields',E.Get(c.env.KWCDB.bounties[1].details.target).class=='MAGE' and c.env.KWCDB.bounties[1].details.enemyIdentity==nil)
+info['Player-9-0000BBBB']={'Mage','MAGE','Blood Elf','BloodElf',3,'Mira Renamed','Silvermoon'}
+E.RememberGUID('Player-9-0000BBBB')
+H.Check('GUID is canonical across a verified enemy rename while old bounty aliases still resolve',E.GetGUID('Player-9-0000BBBB').name=='Mira Renamed-Silvermoon' and E.Get('Mira').class=='MAGE')
+
+local saved=w:Saved(c,{'KWCDB'});w:Drop(c)
+local reload=w:Client('Nez Dankdabs',{saved=saved});w:LoadAddon(reload,'KeepersWarCommand');w:Login(reload);w:Advance(8)
+H.Check('shared enemy records survive reload in the same guild partition',reload.env.KWC.EnemyIdentity.Get('Mira-Silvermoon').class=='MAGE' and reload.env.KWC.EnemyIdentity.Get('Skarn-Realm').race=='Undead')
+
+local K=reload.env.KWC;local E=K.EnemyIdentity;local db=reload.env.KWCDB.enemyIdentity
 for i=1,E.MAX+20 do E.Remember('Enemy'..i,'Human','WARRIOR',2) end
 local n=0;for _ in pairs(db) do n=n+1 end
 H.Check('cache is bounded',n<=E.MAX)
