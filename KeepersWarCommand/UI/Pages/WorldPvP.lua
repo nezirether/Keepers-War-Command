@@ -86,7 +86,7 @@ end
 function page.Build(self,host)
  local left,right=P.Split(host,360)
  P.FitDetail(host,right,0.46,352,420,function() if side and self.host and self.host:IsShown() then self:Update() end end)
- local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search names or zones',
+ local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search players and zones',
   segments={{'ALL','All'},{'KILLS','Kills'},{'DEATHS','Deaths'}},get=function() return state.feed end,
   set=function(v) state.feed=v;self:Update() end,segWidth=62})
  list=Kit.List(left,52,6,function(row) S.RowBuild(row);row.metaWidth=48;row:LayoutText();row:SetScript('OnClick',function(r)

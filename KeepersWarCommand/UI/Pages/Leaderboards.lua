@@ -366,7 +366,7 @@ function page.Build(self,host)
  hostFrame=host
  tabs=buildTabs(host);tabs:SetPoint('TOPLEFT');tabs:SetPoint('TOPRIGHT')
  hero=buildHero(host);hero:SetPoint('TOPLEFT',tabs,'BOTTOMLEFT',0,-6);hero:SetPoint('RIGHT',host,'RIGHT',0,0);hero:SetHeight(56)
- bar=P.Toolbar(host,{search=function(t) state.query=t;if boards then for _,list in pairs(boards) do list.offset=0 end;self:Update() end end,searchHint='Find a guildmate',
+ bar=P.Toolbar(host,{search=function(t) state.query=t;if boards then for _,list in pairs(boards) do list.offset=0 end;self:Update() end end,searchHint='Search guildmates',
   action='Refresh my stats',onAction=function() K.PvP.RefreshMyStats();self:Update() end,actionWidth=160,
   secondary='Show my rank',onSecondary=function() page.ShowMine() end,secondaryWidth=130})
  bar:ClearAllPoints();bar:SetPoint('TOPLEFT',hero,'BOTTOMLEFT',0,-8);bar:SetPoint('TOPRIGHT',hero,'BOTTOMRIGHT',0,-8)

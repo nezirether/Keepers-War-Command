@@ -182,7 +182,7 @@ end
 function page.Build(self,host)
  local left,right=P.Split(host,350)
  P.FitDetail(host,right,0.44,290,380,function() if side and side.fit then side.fit() end end)
- local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Find a guildmate',searchWidth=180,
+ local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search guildmates',searchWidth=180,
   segments={{'lifetime','Lifetime'},{'bg','Battlegrounds'},{'nonBG','Non-BG'},{'halls','Guild Records'}},get=function() return state.tab end,
   set=function(v)
    state.tab=v;state.member=nil
@@ -207,7 +207,8 @@ function page.Build(self,host)
  end
  left:HookScript('OnSizeChanged',fit)
  fit(left,left:GetWidth()>0 and left:GetWidth() or 300)
- list=Kit.List(left,34,3,function(row) S.RankBuild(row);row:SetScript('OnClick',function(r) if not r.item.board then state.member=r.item.key or r.item.name;renderSide() end end) end,fill)
+ list=Kit.List(left,34,3,function(row) S.RankBuild(row);row:SetScript('OnClick',function(r) if not r.item.board then state.member=r.item.key or r.item.name;renderSide() end end)
+  P.RightClickName(row,function(r) return r.item and not r.item.board and r.item.name or nil end) end,fill)
  P.ListHeading(left,list,note,'Records')
  Kit.Paint(list.thumb,OWNER,'line','fill')
  list.empty=P.Hero(list,{art='heroRecords',headline='No counts shared yet',body='Members appear once their client reports. Turn on sharing in Settings > Sharing to include yours.',

@@ -425,7 +425,7 @@ function page.Build(self,host)
  end,132,26)
  back:SetPoint('TOPLEFT',12,-6)
  host:HookScript('OnSizeChanged',function() if self.ready then self:Update() end end)
- toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search targets or zones',
+ toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search targets and zones',
   segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'}},get=function() return state.filter end,
   set=function(v) state.filter=v;self:Update() end,segWidth=72,
   action='New bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end,actionWidth=130})
@@ -460,7 +460,8 @@ function page.Build(self,host)
  buildView(view.pane);buildForm(form.pane);buildSight(sight.pane);self.ready=true
 end
 function page.OnShow(self,arg)
- state.detail=false;state.more=false;state.mode='view'
+ -- Leaving and returning keeps the selection, the open dossier tab and any form in progress.
+ if type(arg)=='table' then state.more=false;if not arg.compose then state.mode='view' end end
  if type(arg)=='table' then
   if arg.compose then state.mode='compose';form.filled=false;state.prefill=arg.target end
   if arg.select then state.detail=true;state.selected=arg.select;state.filter='ALL';state.mode=arg.sighting and 'sight' or 'view';state.sightZone=arg.sighting;sight.filled=false end

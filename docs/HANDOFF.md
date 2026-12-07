@@ -161,3 +161,10 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Behaviour** — Clicking the KWC side tab shows the War Room inside the native window: `W.Embed(host)` re-parents the War Room frame to the window and anchors it over the window's page area only (title bar, portrait, side tabs and border stay native), scaled so its minimum layout (760x480) fits; maximizing the window re-fits it. Another game tab, closing the window, the War Room's close button or `Pop out` give the page back (`W.Unembed`); the game's own content was never touched underneath. Right-click on the tab, the minimap button and `/kt` open the standalone War Room; a window too small to embed (scale under 0.62) falls back to standalone.
 - **Safety** — Only our own frame is re-parented or resized; game tabs get a `HookScript` on `OnClick` and a `SetChecked` for the checked look, nothing else. Saved standalone geometry is not overwritten while embedded.
 - **Tests** — `tests/guild_frame_link.lua` covers embed, scale, tab check state, restore on game-tab click, pop-out, window close, too-small fallback and the minimap toggle.
+
+## 2026-12-07 — Standalone usability pass 1 (Claude)
+
+- **Quick actions** — Post bounty and New call buttons in the War Room rail, visible on every page, each opening its form in one click.
+- **State kept** — Leaving and returning to the Bounty Board keeps the selected target, the open dossier tab and any form in progress; other pages already kept their state.
+- **One search vocabulary** — Leaderboards and Records: Search guildmates; World PvP: Search players and zones; Bounty Board: Search targets and zones; Calls to Arms: Search calls. Search boxes share the native clear button and Escape behaviour.
+- **Contextual actions** — Right-click names now also work on the Records list.

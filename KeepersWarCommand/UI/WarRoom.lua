@@ -131,7 +131,7 @@ local function buildRail()
  title:SetPoint('TOPLEFT',rail,'TOPLEFT',70,-34);title:SetPoint('RIGHT',rail,'RIGHT',-8,0);title:SetText('War Room')
  local nav
  navScroll,nav=Kit.Scroll(rail);navContent=nav
- navScroll:SetPoint('TOPLEFT',0,-72);navScroll:SetPoint('BOTTOMRIGHT',0,32)
+ navScroll:SetPoint('TOPLEFT',0,-72);navScroll:SetPoint('BOTTOMRIGHT',0,78)
  local divider=Kit.Rule(rail,OWNER,'lineSoft',true,1)
  divider:SetPoint('TOPLEFT',12,-65);divider:SetPoint('TOPRIGHT',-12,-65)
  local y=0
@@ -179,13 +179,19 @@ local function buildRail()
  nav:SetHeight(-y+5)
  -- officer launch (separate experience, never a War Room page)
  local off=CreateFrame('Button',nil,rail)
- off:SetPoint('BOTTOMLEFT',10,46);off:SetPoint('BOTTOMRIGHT',-10,46);off:SetHeight(44)
+ off:SetPoint('BOTTOMLEFT',10,78);off:SetPoint('BOTTOMRIGHT',-10,78);off:SetHeight(44)
  off.bg=Kit.Fill(off,OWNER,'dangerSoft')
  Kit.Border(off,OWNER,'danger',1,0.6)
  off.t=S.Text(off,'body','text');off.t:SetPoint('TOPLEFT',12,-8);off.t:SetPoint('RIGHT',off,'RIGHT',-10,0);off.t:SetText('War Council')
  off.s=S.Text(off,'small','muted');off.s:SetPoint('TOPLEFT',off.t,'BOTTOMLEFT',0,-2);off.s:SetPoint('RIGHT',off,'RIGHT',-10,0);off.s:SetText('Private officer workspace')
  off:SetScript('OnClick',function() if officerAvailable() then Kit.Safe(K.Officer.Open) end end)
  W.officerButton=off
+ -- Quick actions on every page: the two things a PvP guild does most are one click from anywhere.
+ local quick=CreateFrame('Frame',nil,rail);quick:SetPoint('BOTTOMLEFT',10,40);quick:SetPoint('BOTTOMRIGHT',-10,40);quick:SetHeight(28)
+ local qb=S.Button(quick,'Post bounty','secondary',function() W.Show('bounties',{compose=true}) end,92,28);qb:SetPoint('LEFT')
+ local qc=S.Button(quick,'New call','secondary',function() W.Show('cta',{compose=true}) end,92,28);qc:SetPoint('RIGHT')
+ qb.tipBody='Mark an enemy for the guild. Opens the bounty form.';qc.tipBody='Rally guildmates for World PvP. Opens the call form.'
+ W.quickActions=quick
  local foot=S.Text(rail,'small','muted');foot:SetPoint('BOTTOMLEFT',16,18)
  foot:SetText('/kt help')
 end
@@ -304,7 +310,7 @@ local function updateNav()
  if W.officerButton then
   local visible=not W.pages['officer-command'] and officerAvailable() and true or false
   if visible~=W.officerButton:IsShown() then W.officerButton:SetShown(visible) end
-  local bottom=visible and 96 or 32
+  local bottom=visible and 128 or 78
   if navScroll.footer~=bottom then
    navScroll.footer=bottom
    navScroll:SetPoint('BOTTOMRIGHT',rail,'BOTTOMRIGHT',0,bottom)
