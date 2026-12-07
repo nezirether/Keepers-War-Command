@@ -35,7 +35,7 @@ H.Check('unattributed legacy and reporter-mismatched rows are not replayed',#ret
 H.Check('recovery does not transmit local death coordinates or recap evidence',recoveredDeath and recoveredDeath.map==nil and recoveredDeath.x==nil and recoveredDeath.y==nil and recoveredDeath.evidence==nil)
 H.Check('recovered rows are scoped to the active guild partition',returning.env.KWCDB.guildPartitionBound=='4242' and #returning.env.KWCDB.worldPvPKills==1 and #returning.env.KWCDB.worldPvPDeaths==1)
 -- A later recovery request replays the same rows and must be idempotent.
-w:Advance(32)
+w:Advance(65) -- past the sync cooldown so the replay request is actually sent
 local askedAgain=returning.env.KWC.Sync.Request(true);w:Advance(8)
 H.Check('replayed recovery rows are deduplicated by stable event ID',askedAgain and #returning.env.KWCDB.worldPvPKills==1 and #returning.env.KWCDB.worldPvPDeaths==1)
 H.Check('recovery creates no Lua errors',#officer.errors==0 and #returning.errors==0,tostring(officer.errors[1] or returning.errors[1]))
