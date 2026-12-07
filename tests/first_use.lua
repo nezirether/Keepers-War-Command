@@ -38,13 +38,6 @@ H.Check('rank fixture lists ranks 14 down to 0 plus an unknown (16 demo rows)',l
 lb.Fixture(nil)
 H.Check('rank fixture is isolated: stored data untouched and live board restored',c.env.KWCDB.pvp==before and not lb.boards.world.data[1].fixture)
 
--- Native Guild & Communities access: guarded, one call, clear message when unavailable.
-local opened=0
-c.env.ToggleGuildFrame=function() opened=opened+1 end
-H.Check('Guild & Communities opens the client guild window from the War Room API',K.UI.OpenGuild()==true and opened==1)
-c.env.ToggleGuildFrame=nil
-H.Check('without a native guild window the call fails softly (no error)',pcall(K.UI.OpenGuild) and #c.errors==0)
-
 -- Returning user: settings and data survive; the old stored shell flag does not force the hybrid shell.
 local saved={KWCDB={settings={tutorialSeen=true,ui3=true,pvpKillAlerts=false,tacticalMap={share=false}},
  bounties={{id='keep-1',text='Rival @ Ashenvale',details={target='Rival'},status='ACTIVE',author='Guild Friend',created=1700000000}}}}

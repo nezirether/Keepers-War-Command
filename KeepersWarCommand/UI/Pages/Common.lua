@@ -231,7 +231,6 @@ function P.NameMenu(owner,name)
   root:CreateTitle(short)
   if guildmate then
    root:CreateButton('Whisper',function() if ChatFrame_SendTell then ChatFrame_SendTell(name) end end)
-   root:CreateButton('Guild roster',function() K.UI.OpenGuild() end)
    root:CreateButton('Invite to group',function() if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end end)
   else
    root:CreateButton('Open dossier',function() W.Show('pvp',{enemy=short}) end)

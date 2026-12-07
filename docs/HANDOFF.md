@@ -138,3 +138,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **PR #27** — Merged locally at `2308c66` (`K.PvP.CompetitiveRanks()`, feature matrix). Conflicts in `docs/HANDOFF.md` and `tests/run_all.sh` kept both sides.
 - **Leaderboard** — Banners, insignia and the rank-title column now come from the KWC-earned rank (capped ladder from World-HK position). The game's honor rank is separate and appears only in the tooltip. Zero HK is Unranked; unknown shows nothing. `/kt ranks` demo rows are fed the same way.
 - **Guild & Communities** — `K.UI.OpenGuild()` opens the client's native guild window (guarded, unguilded-safe). Entry points: War Room rail footer link, `/kt guild`, Dashboard quick action, and the guildmate right-click menu.
+
+## 2026-12-07 — KWC icon inside the native Guild & Communities window (Claude)
+
+- **Correction** — The in-KWC buttons that opened the guild window were removed (rail link, Dashboard action, menu entry, ``/kt guild``). KWC now adds one icon to the client's own Guild & Communities window (``UI/GuildFrameLink.lua``) that opens the War Room.
+- **Safety** — The icon is a child of ``CommunitiesFrame`` (fallback ``GuildFrame``), installed on ``PLAYER_LOGIN`` or ``ADDON_LOADED`` of the load-on-demand Blizzard module, anchored below the window's existing side tabs, and never moves, hides or re-anchors another tab or addon. Only ``CreateFrame``, ``HookScript`` and ``ADDON_LOADED`` are used. ``tests/guild_frame_link.lua`` checks that existing tab anchors are unchanged and repeat loads add one icon. Native placement still needs a capture.

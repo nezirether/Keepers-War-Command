@@ -89,4 +89,5 @@ UI/V3/Records.lua
 UI/V3/Rivalries.lua
 UI/V3/Hook.lua
 UI/Minimap.lua
+UI/GuildFrameLink.lua
 UI/TacticalMap.lua
