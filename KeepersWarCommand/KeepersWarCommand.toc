@@ -47,6 +47,7 @@ Engine/GuildRecords.lua
 Engine/DeathLedgerSync.lua
 Engine/OpenWorldDeathSync.lua
 Engine/PvP.lua
+Engine/CompetitiveRanks.lua
 Engine/Companions.lua
 Engine/AddonChecker.lua
 Engine/AlertSounds.lua
