@@ -91,6 +91,41 @@ summary=O.MemberBountySummary('Ash Ember')
 H.Check('member summary aggregates across active and completed bounties',summary and summary.pledgedCopper==51250
  and summary.activePledgedCopper==1250 and summary.completedPledgedCopper==50000
  and summary.payoutReceiptCopper==20000 and summary.pledgeCount==2 and summary.activePledgeCount==1)
+local peerPledge=O.PledgeBounty(activeID,5000,'Guild match')
+H.Check('second current member can add an independent pledge',peerPledge==true)
+w:Advance(12)
+entry.pledges['former-player']={member='Former Player',amountCopper=99999}
+local pledgeEventsBeforeStandings=#entry.pledgeEvents
+local paymentsBeforeStandings=0;for _ in pairs(entry.payments) do paymentsBeforeStandings=paymentsBeforeStandings+1 end
+local standings,standingsReason=O.BountyContributionStandings('',1)
+H.Check('contributor standings rank only current verified guild members',standings and standings.totalMembers==2
+ and #standings.members==1 and standings.members[1].member=='Ash Ember' and standings.members[1].rank==1,
+ tostring(standingsReason or standings and standings.totalMembers))
+H.Check('standings retain honest pledge and manual receipt labels',standings and standings.manual and not standings.verified
+ and standings.members[1].pledgedCopper==51250 and standings.members[1].activePledgedCopper==1250
+ and standings.members[1].completedPledgedCopper==50000 and standings.members[1].payoutReceiptCopper==20000)
+local searched=O.BountyContributionStandings('grom',10)
+H.Check('contributor search is case-insensitive and roster-bounded',searched and searched.totalMembers==1
+ and searched.members[1].member=='Grom Warcry' and searched.members[1].pledgedCopper==5000
+ and searched.members[1].rank==2)
+w:AddMember({name='Ash Ember-Firetree',rank=3,guid='Player-1-0000000F'})
+local ambiguousNames=O.BountyContributionStandings()
+H.Check('ambiguous bare-name ledger rows are not assigned to a realm member',ambiguousNames
+ and ambiguousNames.totalMembers==1 and ambiguousNames.members[1].member=='Grom Warcry',
+ tostring(ambiguousNames and ambiguousNames.totalMembers)..':'..tostring(ambiguousNames and ambiguousNames.members[1] and ambiguousNames.members[1].member))
+local badLimit,badLimitReason=O.BountyContributionStandings('',51)
+H.Check('result bounds reject oversized standings requests',badLimit==nil and tostring(badLimitReason):find('between 1 and 50',1,true)~=nil)
+local outsiders=thorn.env.KWC.Operations.BountyContributionStandings()
+H.Check('standings do not cross guild partitions',outsiders and #outsiders.members==0)
+local pledgeEventsAfterStandings=#entry.pledgeEvents
+local paymentsAfterStandings=0;for _ in pairs(entry.payments) do paymentsAfterStandings=paymentsAfterStandings+1 end
+H.Check('standings are a read-only ledger projection',pledgeEventsBeforeStandings==pledgeEventsAfterStandings
+ and paymentsBeforeStandings==paymentsAfterStandings)
+local savedPayment=entry.payments[receipt.id].amountCopper;entry.payments[receipt.id].amountCopper=-1
+local corruptStandings,corruptStandingsReason=O.BountyContributionStandings()
+entry.payments[receipt.id].amountCopper=savedPayment
+H.Check('malformed ledgers fail closed for all-member standings',corruptStandings==nil
+ and tostring(corruptStandingsReason):find('payment',1,true)~=nil)
 local pledgeEventsAfter=#entry.pledgeEvents
 local paymentCountAfter=0;for _ in pairs(entry.payments) do paymentCountAfter=paymentCountAfter+1 end
 H.Check('summary queries do not mutate ledger history',pledgeEventsBefore==pledgeEventsAfter and paymentCountBefore==paymentCountAfter)
