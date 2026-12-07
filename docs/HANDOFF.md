@@ -150,3 +150,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Bounty list** — rows use the shared portrait: verified race and class badge, or the native skull when unknown; the parchment scroll no longer appears.
 - **Density** — leaderboard rows 44 to 40 px, plain boards 30 to 28, header 64 to 56, bounty rows 42 to 38; banners keep their art.
 - **Search** — the shared toolbar search box now has a clear button and the native Escape behaviour (clear, then leave).
+
+## 2026-12-07 — Guild & Communities side tab rebuilt on the real window behaviour (Claude)
+
+- **Root cause of the missing tab** — The window lays out and shows its side tabs inside its own `UpdateCommunitiesTabs` after `OnShow`. The earlier module placed itself only on `OnShow`, when no game tab was shown yet, so it fell back to a position the real window never exposed, and it was a plain button rather than a side tab.
+- **Fix** — `UI/GuildFrameLink.lua` now creates a `RightSideTabTemplate` CheckButton (fallback: the same three textures), re-places after `UpdateCommunitiesTabs` (via `hooksecurefunc`) and one frame after `OnShow`, anchors it `TOPLEFT` to the lowest shown game tab's `BOTTOMLEFT` with a 20-unit gap, matches the game tabs' size, and is shown only when the guild Info tab is shown. `/kt guilddiag` prints the window and tab state.

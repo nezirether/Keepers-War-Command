@@ -1,56 +1,56 @@
--- KWC entry point inside the client's own Guild & Communities window.
--- A small KWC icon is attached to that window (only while it is open); clicking it opens or closes the War
--- Room. It is a child of the native window that anchors itself next to the window's existing side tabs and
--- never moves, hides, replaces or re-anchors anything Blizzard or another addon created. Only supported
--- calls are used: CreateFrame, frame:HookScript, and ADDON_LOADED for the load-on-demand Blizzard module.
+-- KWC side tab inside the client's own Guild & Communities window.
+--
+-- Runtime facts this relies on (the window is load-on-demand and builds its side tabs itself):
+--  * The tabs are keys on the window: ChatTab, RosterTab, GuildBenefitsTab, GuildInfoTab and
+--    GuildPreferredPlaySettingsTab, top to bottom down its right edge, made from RightSideTabTemplate.
+--  * The window decides which tabs exist and are shown inside its own UpdateCommunitiesTabs, which runs
+--    after OnShow. A hook that only runs on OnShow therefore sees no tabs and never places anything.
+--    This module re-places after UpdateCommunitiesTabs and again one frame after OnShow.
+--  * The GuildInfoTab is shown only for the player's guild, so the KWC tab is shown only then.
+-- The KWC tab is a sibling made from the same template and anchored 20 units under the lowest shown game
+-- tab, exactly like the game's own tabs under each other. It never moves, hides or re-anchors anything the
+-- game or another addon made. Supported calls only: CreateFrame, HookScript, hooksecurefunc, C_Timer.After.
 local K=KWC
 local G={};K.GuildFrameLink=G
 
--- The native window: Guild & Communities (CommunitiesFrame). The older GuildFrame is the fallback.
 local FRAMES={'CommunitiesFrame','GuildFrame'}
--- Existing side tabs of the native window; our icon sits just below the lowest one that is on screen.
-local TABS={'ChatTab','RosterTab','GuildBenefitsTab','GuildInfoTab'}
-local SIZE=32
-local buttons={}
-
--- The same crest as the minimap button; if the skin has not resolved it yet, the file itself.
+local TAB_KEYS={'ChatTab','RosterTab','GuildBenefitsTab','GuildInfoTab','GuildPreferredPlaySettingsTab'}
+local GAP=20
 local FALLBACK='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoomClassic\\Crest_SmallMark'
+local tabs,hooked={},{}
+
 local function iconPath()
  local S=K.WarRoomSkin
  return (S and S.AssetPath and S.AssetPath('crestSmallMark')) or FALLBACK
 end
-local function paint(b)
- local path=iconPath()
- b.icon:SetTexture(path);b.glow:SetTexture(path)
-end
 
-local function place(button,frame)
- button:ClearAllPoints()
- local lowest,lowestBottom
- for _,key in ipairs(TABS) do
-  local tab=frame[key]
-  if type(tab)=='table' and tab.IsShown and tab:IsShown() and tab.GetBottom then
-   local bottom=tab:GetBottom()
-   if bottom and (not lowestBottom or bottom<lowestBottom) then lowest,lowestBottom=tab,bottom end
-  end
+local function lowestShown(frame)
+ local last,info
+ for _,key in ipairs(TAB_KEYS) do
+  local t=frame[key]
+  if type(t)=='table' and t.IsShown and t:IsShown() then last=t end
  end
- if lowest then button:SetPoint('TOP',lowest,'BOTTOM',0,-8)
- else button:SetPoint('TOPLEFT',frame,'TOPRIGHT',4,-90) end
+ info=frame.GuildInfoTab
+ return last,type(info)=='table' and info.IsShown and info:IsShown() or false
 end
 
-local function build(frame)
- if buttons[frame] then return buttons[frame] end
- local b=CreateFrame('Button',nil,frame)
- b:SetSize(SIZE,SIZE)
- b:SetFrameLevel((frame:GetFrameLevel() or 1)+5)
- b.back=b:CreateTexture(nil,'BACKGROUND');b.back:SetAllPoints(b);b.back:SetColorTexture(0.05,0.04,0.03,0.85)
- b.icon=b:CreateTexture(nil,'ARTWORK');b.icon:SetPoint('TOPLEFT',2,-2);b.icon:SetPoint('BOTTOMRIGHT',-2,2)
- b.glow=b:CreateTexture(nil,'HIGHLIGHT');b.glow:SetAllPoints(b.icon)
- b.glow:SetBlendMode('ADD');b.glow:SetAlpha(0.4)
- b.ring=b:CreateTexture(nil,'BORDER');b.ring:SetAllPoints(b);b.ring:SetColorTexture(0.55,0.42,0.28,1)
- b.back:ClearAllPoints();b.back:SetPoint('TOPLEFT',1,-1);b.back:SetPoint('BOTTOMRIGHT',-1,1)
- paint(b)
- b:SetScript('OnClick',function()
+local function make(frame)
+ -- The game's own side tab template, so the KWC tab matches size, background, highlight and check art.
+ local ok,b=pcall(CreateFrame,'CheckButton',nil,frame,'RightSideTabTemplate')
+ if not ok or type(b)~='table' then
+  b=CreateFrame('CheckButton',nil,frame)
+  b:SetSize(32,32)
+  local back=b:CreateTexture(nil,'BORDER')
+  back:SetTexture('Interface\\SpellBook\\SpellBook-SkillLineTab');back:SetSize(64,64);back:SetPoint('TOPLEFT',-3,11)
+  b.Icon=b:CreateTexture(nil,'ARTWORK');b.Icon:SetSize(30,30);b.Icon:SetPoint('CENTER')
+  b:SetHighlightTexture('Interface\\Buttons\\ButtonHilight-Square','ADD')
+  b:SetCheckedTexture('Interface\\Buttons\\CheckButtonHilight')
+ end
+ if type(b.Icon)~='table' then b.Icon=b:CreateTexture(nil,'ARTWORK');b.Icon:SetSize(30,30);b.Icon:SetPoint('CENTER') end
+ b.Icon:SetTexture(iconPath())
+ b:SetScript('OnClick',function(self)
+  if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then pcall(PlaySound,SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+  self:SetChecked(false) -- KWC opens in its own window; this tab never holds the guild window's selection
   if K.UI and K.UI.Toggle then K.UI.Toggle() end
  end)
  b:SetScript('OnEnter',function(self)
@@ -61,17 +61,40 @@ local function build(frame)
   GameTooltip:Show()
  end)
  b:SetScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
- buttons[frame]=b
  return b
 end
 
+-- Places the KWC tab for the window as it stands now. Cheap and idempotent.
+local function update(frame)
+ local b=tabs[frame]
+ if not b then return end
+ local last,guild=lowestShown(frame)
+ local show=last~=nil and guild
+ if show then
+  b.Icon:SetTexture(iconPath())
+  local w,h=last:GetWidth(),last:GetHeight() -- match the game's tabs exactly
+  if w and h and w>0 and h>0 then b:SetSize(w,h) end
+  b:ClearAllPoints();b:SetPoint('TOPLEFT',last,'BOTTOMLEFT',0,-GAP)
+ end
+ b:SetShown(show and true or false)
+ b:SetChecked(false)
+end
+
 local function attach(frame)
- if type(frame)~='table' or not frame.HookScript or buttons[frame] then return false end
+ if type(frame)~='table' or not frame.HookScript or tabs[frame] then return false end
  local ok=pcall(function()
-  local b=build(frame)
-  place(b,frame)
-  frame:HookScript('OnShow',function(self) local btn=buttons[self];if btn then paint(btn);place(btn,self);btn:Show() end end)
+  tabs[frame]=make(frame)
+  frame:HookScript('OnShow',function(self)
+   update(self)
+   if C_Timer and C_Timer.After then C_Timer.After(0,function() if tabs[self] then update(self) end end) end
+  end)
+  -- The window lays its tabs out here; re-place after it has.
+  if type(frame.UpdateCommunitiesTabs)=='function' and hooksecurefunc then
+   hooksecurefunc(frame,'UpdateCommunitiesTabs',function(self) update(self) end)
+  end
+  update(frame)
  end)
+ if not ok then tabs[frame]=nil end
  return ok
 end
 
@@ -84,7 +107,27 @@ function G.Install()
  end
  return done
 end
-function G.Button(frameName) return buttons[_G[frameName or FRAMES[1]]] end
+function G.Button(frameName) return tabs[_G[frameName or FRAMES[1]]] end
+
+-- One-line facts about the live window, for verification (/kt guilddiag).
+function G.Diagnose()
+ local out={}
+ for _,name in ipairs(FRAMES) do
+  local frame=_G[name]
+  if not frame then out[#out+1]=name..': not loaded'
+  else
+   local parts={name..': '..(frame.IsShown and frame:IsShown() and 'shown' or 'hidden')}
+   for _,key in ipairs(TAB_KEYS) do
+    local t=frame[key]
+    parts[#parts+1]=key..'='..(type(t)=='table' and (t:IsShown() and 'shown' or 'hidden') or 'absent')
+   end
+   local b=tabs[frame]
+   parts[#parts+1]='KWC tab='..(b and (b:IsShown() and 'shown' or 'hidden') or 'not installed')
+   out[#out+1]=table.concat(parts,', ')
+  end
+ end
+ return out
+end
 
 K.On('PLAYER_LOGIN',function() G.Install() end)
 K.On('ADDON_LOADED',function(name)

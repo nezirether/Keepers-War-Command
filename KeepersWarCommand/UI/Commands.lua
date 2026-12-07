@@ -97,6 +97,7 @@ function C.Run(input)
  elseif cmd=='instancestatus' then K.Say(K.InstanceStatusLine())
  elseif cmd=='deathledger' then
   if K.DeathLedger and K.DeathLedger.Summary then K.Say(K.DeathLedger.Summary());K.Say('Last ledger decision: '..K.DeathLedger.LastDecision());if K.DeathLedgerSync then K.Say(K.DeathLedgerSync.Diagnostics()) end end
+ elseif cmd=='guilddiag' then for _,line in ipairs(K.GuildFrameLink and K.GuildFrameLink.Diagnose() or {}) do K.Say(line) end
  elseif cmd=='ranks' then -- development fixture: every PvP rank banner as clearly marked demo rows
   local a=arg:lower();local f=a=='horde' and 'Horde' or a=='alliance' and 'Alliance' or nil
   local page=K.WarRoom2 and K.WarRoom2.pages and K.WarRoom2.pages.leaderboards
