@@ -8,7 +8,7 @@ local OWNER=S.OWNER
 local ART=Kit.MEDIA..'WarRoomClassic\\WorldPvP\\'
 
 local page={id='leaderboards',title='Leaderboards',subtitle='Honorable kills by guildmate - world PvP first.',group='ops'}
-local state={board='world',query=''}
+local state={board='world',query='',week=nil} -- week: nil = lifetime flagship, else a UTC week key such as 2026-W49
 local BOARDS={
  world={label='World PvP',icon='Icon_WorldPvP',heading='World PvP honorable kills',
   title='World PvP Leaderboard',note='Open-world honorable kills. Rank titles are KWC-earned from this board.'},
@@ -27,7 +27,7 @@ local ELITE={row='Row_Elite',emblem='Emblem_Elite',v=59/64,name={0.88,0.95,1},ac
 local STANDARD={row='Row_Standard',v=1,name={0.93,0.89,0.82},accent={0.76,0.62,0.42}}
 
 local WORLD_ROW,PLAIN_ROW,TAB_W,TAB_H=40,28,170,34
-local hostFrame,tabs,hero,bar,boards
+local hostFrame,tabs,hero,bar,boards,sel
 
 -- 1234567 -> "1,234,567"
 local function commas(n)
@@ -81,19 +81,39 @@ local function fixtureRows()
  end
  return out
 end
+local function weeklyActive() return state.board=='world' and state.week~=nil and not state.fixture end
 local function rows()
  if state.fixture then return fixtureRows() end
  local out={}
- local data=K.PvP.Rankings(state.board) or {}
+ local data=weeklyActive() and (K.PvP.WeeklyRankings(state.week) or {}) or K.PvP.Rankings(state.board) or {}
  for i,r in ipairs(data) do
-  if P.Matches(r.name,state.query) then out[#out+1]={rank=r.value~=nil and i or nil,name=r.name,value=r.value,at=r.snapshot and r.snapshot.at,status=r.status} end
+  if P.Matches(r.name,state.query) then out[#out+1]={rank=r.value~=nil and i or nil,name=r.name,value=r.value,at=r.snapshot and r.snapshot.at,status=r.status,weekly=weeklyActive() or nil} end
  end
  -- World board: attach each member's KWC-earned rank (capped ladder from world honorable-kill position).
- if state.board=='world' and K.PvP.CompetitiveRanks then
+ if state.board=='world' and not weeklyActive() and K.PvP.CompetitiveRanks then
   local _,byName=K.PvP.CompetitiveRanks()
   for _,r in ipairs(out) do local c=byName and byName[tostring(r.name):lower()];if c then r.kwc={rank=c.rank,status=c.rankStatus,position=c.position} end end
  end
  return out
+end
+-- Weekly archive selector: retained weekly observations are partial by nature (no backfill, no census).
+local function weekList()
+ local out={}
+ local seen={}
+ local info=K.PvP.WeeklyInfo and K.PvP.WeeklyInfo()
+ if info then out[1]={week=info.week,current=true};seen[info.week]=true end
+ for _,p in ipairs(K.PvP.AvailableWeeklyPeriods and K.PvP.AvailableWeeklyPeriods() or {}) do
+  if not seen[p.week] then out[#out+1]={week=p.week,current=p.current};seen[p.week]=true end
+ end
+ table.sort(out,function(a,b) return a.week>b.week end)
+ return out
+end
+local function weekIndex(list) for i,p in ipairs(list) do if p.week==state.week then return i end end end
+local function weekLabel()
+ if not state.week then return '' end
+ local info=K.PvP.WeeklyInfo and K.PvP.WeeklyInfo(state.week)
+ if info and info.archived then return state.week..'   ARCHIVED  -  PARTIAL RETAINED DATA' end
+ return state.week..'   THIS WEEK  -  PARTIAL (FROM FIRST SAMPLE SEEN)'
 end
 local function isMe(name)
  local me=K.PvP.PlayerName and K.PvP.PlayerName()
@@ -246,7 +266,7 @@ local function buildPlain(row)
  buildFace(row,62)
  row.name=S.Text(row,'body','text');row.name:SetJustifyH('LEFT');row.name:SetPoint('LEFT',100,0)
  row.val=Kit.Text(row,OWNER,'narrow',15,'text');row.val:SetPoint('RIGHT',-14,0);row.val:SetJustifyH('RIGHT')
- row.stale=S.Text(row,'small','faint');row.stale:SetPoint('RIGHT',row.val,'LEFT',-10,0);row.stale:SetWidth(36);row.stale:SetJustifyH('RIGHT');row.stale:SetText('stale')
+ row.stale=S.Text(row,'small','faint');row.stale:SetPoint('RIGHT',row.val,'LEFT',-10,0);row.stale:SetWidth(64);row.stale:SetJustifyH('RIGHT');row.stale:SetText('stale')
  local rule=Kit.Rule(row,OWNER,'lineSoft',true,1,0.6);rule:SetPoint('BOTTOMLEFT');rule:SetPoint('BOTTOMRIGHT')
  function row:FitColumns()
   local width=self:GetWidth()
@@ -272,7 +292,8 @@ local function fillPlain(row,r)
  fillFace(row,r.name)
  row.name:SetText(r.name..(mine and '  (you)' or ''))
  row.val:SetText(r.value~=nil and commas(r.value) or 'Awaiting Stats')
- row.stale:SetShown(r.status=='Stale')
+ if r.weekly then row.stale:SetText(r.status=='Baseline unknown' and 'no baseline' or 'partial');row.stale:SetShown(true)
+ else row.stale:SetText('stale');row.stale:SetShown(r.status=='Stale') end
  Kit.Paint(row.name,OWNER,mine and 'accentText' or 'text','text')
  Kit.Paint(row.val,OWNER,r.value~=nil and 'text' or 'faint','text')
  row:FitColumns()
@@ -343,12 +364,12 @@ local function layout()
  local g=guildName()
  hero.title:ClearAllPoints();hero.title:SetPoint('TOPLEFT',hero,'TOPLEFT',22,-8);hero.title:SetWidth(math.max(1,width-60));hero.title:SetText(board.title)
  hero.note:ClearAllPoints();hero.note:SetPoint('TOPLEFT',hero,'TOPLEFT',22,-34);hero.note:SetWidth(math.max(1,width-60))
- hero.note:SetText(state.fixture and ('DEMO FIXTURE ('..state.fixture..'): ranks 0-14, not live data') or (((state.board=='world' and g) and (g..'  -  ') or '')..board.note))
+ hero.note:SetText(weeklyActive() and 'Weekly honorable kills observed by KWC (UTC Monday to Sunday). Not a complete guild census and not backfilled; the lifetime ranking is the flagship.' or state.fixture and ('DEMO FIXTURE ('..state.fixture..'): ranks 0-14, not live data') or (((state.board=='world' and g) and (g..'  -  ') or '')..board.note))
 end
 
 local function buildBoard(host,anchor,id,rowHeight,gap,build,fill)
  local list=Kit.List(host,rowHeight,gap,build,fill)
- local heading=P.ListHeading(host,list,anchor,BOARDS[id].heading)
+ local heading=P.ListHeading(host,list,anchor,id=='weekly' and 'Weekly honorable kills' or BOARDS[id].heading)
  Kit.Paint(list.thumb,OWNER,'line','fill')
  list.empty=P.Hero(list,{art='heroTrophy',headline='No scores shared yet',body='Guildmates appear after their client shares a valid honor total.'})
  list.empty:SetAllPoints(list)
@@ -369,25 +390,51 @@ function page.Build(self,host)
  bar=P.Toolbar(host,{search=function(t) state.query=t;if boards then for _,list in pairs(boards) do list.offset=0 end;self:Update() end end,searchHint='Search guildmates',
   action='Refresh my stats',onAction=function() K.PvP.RefreshMyStats();self:Update() end,actionWidth=160,
   secondary='Show my rank',onSecondary=function() page.ShowMine() end,secondaryWidth=130})
- bar:ClearAllPoints();bar:SetPoint('TOPLEFT',hero,'BOTTOMLEFT',0,-8);bar:SetPoint('TOPRIGHT',hero,'BOTTOMRIGHT',0,-8)
+ -- Period selector (World PvP tab only): Lifetime (flagship) or the weekly archive with week navigation.
+ sel=CreateFrame('Frame',nil,host);sel:SetHeight(30)
+ sel:SetPoint('TOPLEFT',hero,'BOTTOMLEFT',0,-6);sel:SetPoint('TOPRIGHT',hero,'BOTTOMRIGHT',0,-6)
+ sel.lifetime=S.Button(sel,'Lifetime','secondary',function() if state.week then state.week=nil;page:Update() end end,96,28,true);sel.lifetime:SetPoint('LEFT',0,0)
+ sel.weekly=S.Button(sel,'Weekly','secondary',function() if not state.week then local l=weekList();state.week=l[1] and l[1].week or nil;page:Update() end end,96,28,true);sel.weekly:SetPoint('LEFT',sel.lifetime,'RIGHT',6,0)
+ sel.older=S.Button(sel,'<','secondary',function() local l=weekList();local i=weekIndex(l);if i and l[i+1] then state.week=l[i+1].week;page:Update() end end,32,28);sel.older:SetPoint('LEFT',sel.weekly,'RIGHT',14,0)
+ sel.newer=S.Button(sel,'>','secondary',function() local l=weekList();local i=weekIndex(l);if i and l[i-1] then state.week=l[i-1].week;page:Update() end end,32,28);sel.newer:SetPoint('LEFT',sel.older,'RIGHT',4,0)
+ sel.label=S.Text(sel,'kicker','warn');sel.label:SetPoint('LEFT',sel.newer,'RIGHT',12,0);sel.label:SetPoint('RIGHT',sel,'RIGHT',0,0);sel.label:SetJustifyH('LEFT')
+ sel.older.tipBody='Older retained week';sel.newer.tipBody='Newer week'
+ bar:ClearAllPoints();bar:SetPoint('TOPLEFT',sel,'BOTTOMLEFT',0,-6);bar:SetPoint('TOPRIGHT',sel,'BOTTOMRIGHT',0,-6)
  boards={
   world=buildBoard(host,bar,'world',WORLD_ROW,2,buildWorld,fillWorld),
   battleground=buildBoard(host,bar,'battleground',PLAIN_ROW,1,buildPlain,fillPlain),
   lifetime=buildBoard(host,bar,'lifetime',PLAIN_ROW,1,buildPlain,fillPlain),
+  weekly=buildBoard(host,bar,'weekly',PLAIN_ROW,1,buildPlain,fillPlain),
  }
- self.tabs,self.hero,self.bar,self.boards=tabs,hero,bar,boards
+ self.tabs,self.hero,self.bar,self.boards,self.selector=tabs,hero,bar,boards,sel
  host:HookScript('OnSizeChanged',layout)
 end
 function page.Update(self)
  if not boards then return end
  tabs:Update()
  layout()
+ local weekly=weeklyActive()
+ local isWorld=state.board=='world' and not state.fixture
+ sel:SetShown(isWorld)
+ bar:ClearAllPoints()
+ if isWorld then bar:SetPoint('TOPLEFT',sel,'BOTTOMLEFT',0,-6);bar:SetPoint('TOPRIGHT',sel,'BOTTOMRIGHT',0,-6)
+ else bar:SetPoint('TOPLEFT',hero,'BOTTOMLEFT',0,-8);bar:SetPoint('TOPRIGHT',hero,'BOTTOMRIGHT',0,-8) end
+ if isWorld then
+  sel.lifetime:SetSelected(not weekly);sel.weekly:SetSelected(weekly)
+  local l=weekList();local i=weekly and weekIndex(l)
+  sel.older:SetShown(weekly);sel.newer:SetShown(weekly);sel.label:SetShown(weekly)
+  if weekly then
+   sel.older:SetEnabledState(i~=nil and l[i+1]~=nil,'No older retained week');sel.newer:SetEnabledState(i~=nil and l[i-1]~=nil,'Already the newest week')
+   sel.label:SetText(weekLabel())
+  end
+ end
  for id,list in pairs(boards) do
-  local on=id==state.board
+  local on=(id=='weekly' and weekly) or (id==state.board and not (id=='world' and weekly))
   list:SetShown(on);list.heading:SetShown(on)
  end
- local list=boards[state.board]
+ local list=weekly and boards.weekly or boards[state.board]
  if state.query~='' then list.empty:Set('No guildmate matches that search','Clear the search box to see the whole board.')
+ elseif weekly then list.empty:Set('No retained observations for '..tostring(state.week),'KWC keeps weekly honorable-kill deltas only from native counter samples it observed. Nothing is backfilled, so earlier weeks can be empty or partial.')
  else list.empty:Set('No scores shared yet','Guildmates appear after their client shares a valid honor total.') end
  list:SetData(rows())
  local mine=mineIndex(list.data)
@@ -397,7 +444,7 @@ function page.Update(self)
 end
 -- Scroll the current board so your own row is in view.
 function page.ShowMine()
- local list=boards and boards[state.board]
+ local list=boards and ((weeklyActive() and boards.weekly) or boards[state.board])
  local index=list and mineIndex(list.data)
  if index then list:ScrollTo(math.max(1,index-2)) end
 end
