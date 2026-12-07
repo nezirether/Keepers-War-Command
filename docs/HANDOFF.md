@@ -180,3 +180,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **UI only** — `UI/Pages/CheckerTable.lua` replaces the raw response text in Settings with a summary line, a progress or empty-state line and a fixed-height scrollable table (guildmate, version, status, replied). It reads `K.AddonChecker` and the roster; no engine or protocol change.
 - **Statuses** — Only what a reply proves: up to date, newer, update available, version differs, older KWC (older protocol), incompatible protocol (explicit wire-version mismatch). An online guildmate without a reply is `Waiting...` for 12 seconds after a request, then `No reply`; `not installed` is never claimed because a client without KWC cannot answer.
+
+## 2026-12-07 — World PvP battlefield intelligence page (Claude)
+
+- **Header and rows** — Faction header plate with live 24-hour counts; textured activity rows on the faction row plate tinted by kind (honorable kill, killing blow without honor, guild death, enemy sighting) with a kind chip and accent stripe, the verified enemy portrait or the native kind icon, zone, provenance and age. Sightings come from bounty sightings and the player's own scout reports. Filters: All, Kills, Deaths, Sightings.
+- **Field Intel** — Report buttons open the existing scout and death forms on demand; danger-zone cards show real death and kill counts per zone for the last 24 hours with a proportional bar; enemy and watchlist rows carry portraits.
+- **Shared helpers** — `UI/Pages/Plates.lua` (faction plate slices and header) for later pages. No engine files touched.

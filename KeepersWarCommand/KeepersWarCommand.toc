@@ -65,6 +65,7 @@ Engine/BountyContextMenu.lua
 UI/WarRoom.lua
 UI/WinterVeil.lua
 UI/Pages/Common.lua
+UI/Pages/Plates.lua
 UI/Components.lua
 UI/Pages/Dashboard.lua
 UI/Pages/CallsToArms.lua
