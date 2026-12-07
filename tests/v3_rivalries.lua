@@ -58,6 +58,23 @@ H.Check('priority button shown for officers',R.dossier.priority:IsShown()==true)
 R.selected=rows[1];R:TogglePriority()
 H.Check('priority toggle goes through K.Rivalries.SetPriority',prio.g1==true)
 
+
+-- member standings mode: observed, kill-only, no fabricated deaths/assists/scores
+local msSeen={}
+K.Rivalries.Status=function() return {available=true} end
+K.Rivalries.List=function() return rows end
+K.Rivalries.MemberStandings=function(view,q,limit) msSeen={view,q,limit}
+ return {{name='Ash Ember',kills=12,rivalGuilds=2,rivals={{key='g1',name='Nightfall',kills=9,lastSeen=now-60},{key='g3',name='Embers',kills=3}}},
+  {name='Bram',kills=2,rivalGuilds=1,rivals={{key='g1',name='Nightfall',kills=2}}}} end
+R.mode='members';R.view='lifetime';R.selected=nil;R.query='nigh';Sh.Update()
+H.Check('members mode lists observed kills with a bounded search passed to the engine',R.state.mode=='members' and R.state.total==2 and msSeen[2]=='nigh' and msSeen[3]<=1200 and R.rows[1].value.text=='12 kills')
+H.Check('member row names the top rival guild',R.rows[1].sub.text:find('Most against Nightfall (9)',1,true)~=nil and R.rows[1].sub.text:find('2 rival guilds',1,true)~=nil)
+H.Check('member dossier shows rival breakdown and kill-only note',R.dossier.body.text:find('Nightfall: 9',1,true)~=nil and R.dossier.note.text:find('KILL REPORTS ONLY',1,true)~=nil and R.dossier.body.text:find('not tracked here',1,true)~=nil)
+H.Check('member mode never shows deaths or K/D',R.dossier.stats[2].label.text=='RIVAL GUILDS' and R.dossier.stats[3].label.text=='' and R.dossier.priority:IsShown()==false)
+R.view='week';Sh.Update()
+H.Check('weekly member view requested',msSeen[1]=='week')
+R.mode='guilds';R.query='';R.view='lifetime';R.selected=nil;Sh.Update()
+H.Check('guild mode restores deaths and K/D labels',R.dossier.stats[2].label.text=='DEATHS' and R.dossier.stats[3].label.text=='K/D')
 -- week view passes through; unavailable status hides everything
 local seen;K.Rivalries.List=function(view) seen=view;return {} end
 R.view='week';Sh.Update()

@@ -265,3 +265,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - Added read-only `K.Rivalries.MemberStandings(view, query, limit)` over existing guild-scoped rivalry aggregates. It ranks live-roster-verified members by observed rivalry kill reports and includes their opposing-guild breakdown. Verified identity aliases follow member renames; unmatched names are omitted.
 - No protocol, SavedVariables, permissions or UI changes. The projection does not infer deaths, assists, or complete PvP scores; live faction-wide transport remains unverified.
 - Focused checks on base `9cf6f13`: `tests/guild_rivalries.lua` 25/25, `tests/universal_guild.lua` passed, `tests/v3_engine_integration.lua` 14/14, Lua 5.1 syntax parse and `git diff --check` passed. No broad gate or stress test.
+
+### Claude: PR 39 integrated, Guild Rivalries "Our hunters" view (directive 7490183222)
+- Merged PR 39 (ff1890f) clean against dispatch 9cf6f13. Guild Rivalries now has a "Rival guilds | Our hunters" switch under the list. "Our hunters" lists verified current guild members by observed kills, lifetime or this week, with the shared bounded search; the side panel shows the per-rival-guild kill breakdown.
+- Kill-only and observed: the panel is labelled "OBSERVED KILL REPORTS ONLY - NOT A FULL SCORE", deaths/K/D are not shown in this view, and it states deaths, assists and complete scores are not tracked. UI-only; no engine, packet, permission or SavedVariables change.
+- Tests: v3_rivalries 27/27, guild_rivalries 25/25, v3_engine_integration 14/14, v3_pages 29/29, kwc_load 38/38, universal_guild pass.
