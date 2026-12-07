@@ -64,6 +64,27 @@ H.Check('guild switch hides the previous partition',#GR.List('lifetime','')==0)
 grom.guildID=4242;w:Fire(grom,'PLAYER_GUILD_UPDATE')
 H.Check('returning to a guild restores its rivalry history',GR.Dossier('enemy guild','lifetime').kills==1 and GR.Dossier('enemy guild','lifetime').deaths==1)
 
+target(grom,'Rival Mage','Second Rival Guild')
+H.Check('a second observed rival kill is recorded',GR.Record('K','Rival Mage','Arathi Highlands',1))
+w:Advance(12)
+local standings=GR.MemberStandings('lifetime')
+H.Check('member standings aggregate only observed kills across rival guilds',#standings==1
+ and standings[1].name=='Grom Warcry' and standings[1].kills==2 and standings[1].rivalGuilds==2
+ and standings[1].rivals[1].kills==1 and standings[1].rivals[2].kills==1
+ and standings[1].deaths==nil and standings[1].assists==nil)
+H.Check('member standings sync to guildmates and remain private to the guild',
+ receiver.MemberStandings('lifetime')[1].name=='Grom Warcry' and #thorn.env.KWC.Rivalries.MemberStandings('lifetime')==0)
+H.Check('member standings can filter by rival and respect the row limit',
+ #GR.MemberStandings('lifetime','Second Rival Guild',1)==1
+ and #GR.MemberStandings('lifetime','No Such Rival')==0 and #GR.MemberStandings('lifetime','',0)==0)
+local receiptsBefore=#grom.env.KWCDB.guildRivalries.receiptOrder
+GR.MemberStandings('week');GR.MemberStandings('lifetime')
+H.Check('standings queries do not mutate encounter receipts',#grom.env.KWCDB.guildRivalries.receiptOrder==receiptsBefore)
+w:Rename('Grom Warcry','Grom Warcry Renewed');w:FireAll('GUILD_ROSTER_UPDATE');w:Advance(10)
+standings=GR.MemberStandings('lifetime')
+H.Check('verified roster rename retains standings under the current member name',#standings==1
+ and standings[1].name=='Grom Warcry Renewed' and standings[1].kills==2)
+
 local errors={};for _,c in ipairs(w.clients) do for _,e in ipairs(c.errors) do errors[#errors+1]=e end end
 H.Check('no client errors',#errors==0,table.concat(errors,' | '))
 os.exit(H.Summary('guild_rivalries') and 0 or 1)
