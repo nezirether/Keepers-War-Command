@@ -125,7 +125,17 @@ local function remember(victim,killer,zone,method,evidence)
  local map,x,y
  local me=K.CharacterDisplayName(UnitName and UnitName('player'),true)
  if type(me)=='string' and type(victim)=='string' and victim:lower()==me:lower() and K.Geo then map,x,y=K.Geo.PlayerPosition() end
- table.insert(records,1,{victim=victim,killer=killer,zone=zone,at=K.Now(),epoch=time(),method=method or 'Recent player damage',evidence=evidence,map=map,x=x,y=y})
+ local killerGUID=evidence and evidence.guid
+ if not (K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(killerGUID)) then
+  killerGUID=nil
+  local confirmed=type(killer)=='string' and killer:match('^Killed by: (.+)$')
+  if confirmed and K.EnemyIdentity and K.EnemyIdentity.Get then
+   local identity=K.EnemyIdentity.Get(confirmed);killerGUID=identity and identity.guid
+  end
+ end
+ local record={victim=victim,killer=killer,zone=zone,at=K.Now(),epoch=time(),method=method or 'Recent player damage',evidence=evidence,map=map,x=x,y=y}
+ if K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(killerGUID) then record.killerGUID=killerGUID end
+ table.insert(records,1,record)
  while #records>75 do table.remove(records) end
 end
 local function playSound(v)

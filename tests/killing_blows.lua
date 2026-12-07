@@ -26,6 +26,7 @@ local out=sends(function() w:Fire(a,'PARTY_KILL','Player-1-0000000A','Player-2-0
 H.Check('own no-honor killing blow is shared as WORLDKB',has(out,'^2;WORLDKB;Low Gnome;'),table.concat(out,' / '))
 w:Pump()
 H.Check('honor-only mode: receiver records but shows no popup',not TB.frame:IsShown() and (b.env.KWCDB.worldPvPKills or {})[1] and b.env.KWCDB.worldPvPKills[1].victim=='Low Gnome')
+H.Check('future no-honor kill records retain the verified enemy GUID',a.env.KWCDB.worldPvPKills[1] and a.env.KWCDB.worldPvPKills[1].victimGUID=='Player-2-0000E002')
 KB.WorldPvPKills.SetKillMode('all')
 w:Advance(10)
 out=sends(function() w:Fire(a,'PARTY_KILL','Player-1-0000000A','Player-2-0000E003');w:Advance(4) end);w:Pump()
@@ -42,6 +43,7 @@ out=sends(function()
  a.sessionHK=(a.sessionHK or 0)+1
  w:Fire(a,'PLAYER_PVP_KILLS_CHANGED','player');w:Advance(4) end)
 H.Check('honorable killing blow is reported once, via WORLDKILL',has(out,'WORLDKILL;Evil Rogue;1;') and not has(out,'WORLDKB'),table.concat(out,' / '))
+H.Check('future honorable kill records retain the verified enemy GUID',a.env.KWCDB.worldPvPKills[1] and a.env.KWCDB.worldPvPKills[1].victimGUID=='Player-2-0000E001')
 -- 3) Ignored inputs.
 w:Advance(10)
 out=sends(function()

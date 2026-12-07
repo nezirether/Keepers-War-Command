@@ -120,20 +120,25 @@ local function playSound(v)
   pcall(PlaySound,(SOUNDKIT and SOUNDKIT.UI_PVP_HONOR_PRESTIGE_RANK_UP) or 888,'Master')
  end
 end
-local function remember(killer,victim,count,zone,method)
+local function remember(killer,victim,count,zone,method,victimGUID)
  if not KWCDB then return end
  KWCDB.worldPvPKills=KWCDB.worldPvPKills or {}
  local records=KWCDB.worldPvPKills
- table.insert(records,1,{killer=killer,victim=victim,count=count,zone=zone,at=K.Now and K.Now() or time(),method=method})
+ if not (K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(victimGUID)) and victim and K.EnemyIdentity and K.EnemyIdentity.Get then
+  local identity=K.EnemyIdentity.Get(victim);victimGUID=identity and identity.guid
+ end
+ local record={killer=killer,victim=victim,count=count,zone=zone,at=K.Now and K.Now() or time(),method=method}
+ if K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(victimGUID) then record.victimGUID=victimGUID end
+ table.insert(records,1,record)
  while #records>75 do table.remove(records) end
 end
 local function chatEnabled() local v=settings();return v and v.pvpKillChat~=false end
-local function display(killer,victim,count,zone,method,identity,automatic,token)
+local function display(killer,victim,count,zone,method,identity,automatic,token,victimGUID)
  local v=settings()
  if not v then return end
  local now=time()
  local config=A.GetBattleSettings()
- remember(killer,victim,count,zone,method)
+ remember(killer,victim,count,zone,method,victimGUID)
  local gate=nil
  if automatic then gate=token end
  if automatic and not alertsAllowed(token) then decision('Instance alert suppression: chat, popup and sound withheld',gate);return end
@@ -167,22 +172,23 @@ end
 A.lastSource='none'
 -- Victim names seen on recent honor chat lines or kill events, oldest first.
 local hints={}
-local function addHint(name)
+local function addHint(name,guid)
  name=cleanName(name)
  if not name then return end
+ if not (K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(guid)) then guid=nil end
  local now=time()
  for i=#hints,1,-1 do
   if now-hints[i].t>3 then break end
-  if hints[i].name==name then return end
+  if hints[i].name==name then if not hints[i].guid then hints[i].guid=guid end;return end
  end
- hints[#hints+1]={t=now,name=name}
+ hints[#hints+1]={t=now,name=name,guid=guid}
  while #hints>12 do table.remove(hints,1) end
 end
 local function takeHints(n)
  local now,out=time(),{}
  while #hints>0 and #out<n do
   local h=table.remove(hints,1)
-  if now-h.t<=15 then out[#out+1]=h.name end
+  if now-h.t<=15 then out[#out+1]={name=h.name,guid=h.guid} end
  end
  return out
 end
@@ -217,7 +223,9 @@ local function unitVictim(unit)
   if UnitIsEnemy and accessible(UnitIsEnemy('player',unit))~=true then return end
   name=accessible(UnitName(unit))
  end)
- return name
+ local guid
+ if name and UnitGUID then local ok,value=pcall(UnitGUID,unit);if ok then guid=accessible(value) end end
+ return name,guid
 end
 
 local pending=false
@@ -249,7 +257,8 @@ local function check()
  if delta>10 then decision('Honorable kill count jumped by '..delta..'; treated as catch-up, not reported',token);return end
  if not wasOutdoors then decision('Kill outside the open world; not reported',token);return end
  local names=takeHints(delta)
- local victim=names[1]
+ local victim=names[1] and names[1].name
+ local victimGUID=delta==1 and names[1] and names[1].guid or nil
  local zone=zoneName()
  recordPersonal('honor',delta,victim)
  local v=settings()
@@ -264,7 +273,7 @@ local function check()
  if K.Rivalries and K.Rivalries.Record then
   K.Rivalries.Record('K',delta==1 and victim or nil,zone,delta)
  end
- display(killer,victim,delta,zone,'Honorable kill: '..A.lastSource,nil,true,token)
+ display(killer,victim,delta,zone,'Honorable kill: '..A.lastSource,nil,true,token,victimGUID)
 end
 local function signal()
  lastSignalAt=time()
@@ -280,7 +289,7 @@ local function signal()
  run()
 end
 K.On('PLAYER_PVP_KILLS_CHANGED',function(unit)
- addHint(unitVictim(unit))
+ local name,guid=unitVictim(unit);addHint(name,guid)
  signal()
 end)
 K.On('CHAT_MSG_COMBAT_HONOR_GAIN',function(text)
@@ -345,9 +354,9 @@ local function victimNameFromGUID(guid)
  if not ok then return nil end
  return cleanName(accessible(name))
 end
-local function showKB(killer,victim,zone,automatic,token)
+local function showKB(killer,victim,zone,automatic,token,victimGUID)
  local v=settings();if not v then return end
- remember(killer,victim,0,zone,'Killing blow (no honor)')
+ remember(killer,victim,0,zone,'Killing blow (no honor)',victimGUID)
  if killMode()~='all' then decision('Killing blow recorded; popup only in All killing blows mode',automatic and token or nil);return end
  if automatic and not alertsAllowed(token) then return end
  local suppressed=battleState((killer:lower()..':kb:'..(victim or time())),time(),v.pvpKillSmart~=false,A.GetBattleSettings())
@@ -374,7 +383,7 @@ K.On('PARTY_KILL',function(attacker,target)
  kbStats.seen=kbStats.seen+1
  if K.Celebrations then K.Celebrations.KillingBlow(target,attacker..':'..target..':'..observedAt) end
  local victim=victimNameFromGUID(target)
- if victim then addHint(victim) end
+ if victim then addHint(victim,target) end
  if K.EnemyIdentity then K.EnemyIdentity.RememberGUID(target) end -- race/class of the player we killed
  -- Open-world decision, guild scope and alert token are captured at the kill.
  local wasOutdoors=outdoors()
@@ -395,7 +404,7 @@ K.On('PARTY_KILL',function(attacker,target)
   kbStats.reported=kbStats.reported+1
   K.EventEvidence.Send('WORLDKB',(victim or '-')..';'..zone)
   if K.Rivalries and K.Rivalries.Record then K.Rivalries.Record('K',victim,zone,1) end
-  showKB(killer,victim,zone,true,token)
+  showKB(killer,victim,zone,true,token,target)
  end
  if C_Timer and C_Timer.After and pcall(C_Timer.After,A.KB_HONOR_WINDOW,function() pcall(settle) end) then return end
  pcall(settle)

@@ -12,7 +12,8 @@ K.Identity.CaptureLocalProfile()
 local selfProfile=K.Identity.Profile('Ash Ember')
 H.Check('native local identity is saved in the active guild partition',selfProfile and selfProfile.race=='BloodElf' and selfProfile.class=='ROGUE' and selfProfile.sex==3 and selfProfile.rank==5)
 e.UnitPVPRank=function() return 0 end
-H.Check('unranked stays unknown instead of displaying a rank badge',D.LocalIdentity().rank==nil)
+local unranked=D.LocalIdentity()
+H.Check('native rank zero is a verified unranked identity without a badge',unranked.rank==0 and K.Design.Ranks.Title(0)==K.Design.Ranks.unranked and K.Design.Ranks.BadgeTexture(0)==nil)
 e.UnitRace=function() return nil end;e.UnitSex=function() return 1 end;e.UnitPVPRank=nil
 id=D.LocalIdentity()
 H.Check('missing or unsupported values stay nil',id.race==nil and id.sex==nil and id.rank==nil)
