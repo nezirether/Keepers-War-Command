@@ -6,6 +6,7 @@ local c=w:Client('Ash Ember')
 w:LoadAddon(c,'KeepersWarCommand');w:Login(c);w:Advance(1)
 local K=c.env.KWC;local V=K.V3;local P=V.Pages.WorldPvP;local Sh=V.Shell
 local db=c.env.KWCDB;local now=c.env.time()
+Sh.SetEnabled(true) -- the 3.0 shell is opt-in
 
 Sh.Show('pvp')
 H.Check('empty state before any PvP',Sh.IsShown() and P.state.total==0 and P.empty.text:find('No world PvP recorded yet',1,true)~=nil and P.dossier.empty.text:find('No enemies recorded',1,true)~=nil)
