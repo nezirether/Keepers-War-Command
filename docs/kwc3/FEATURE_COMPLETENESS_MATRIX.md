@@ -49,6 +49,10 @@ This is a feature inventory and engineering status snapshot, not a new UI milest
 
 ## Independent engineering increment in progress
 
+### Personal enemy notes increment
+
+The public engine now provides bounded, searchable enemy notes scoped to the verified local character GUID. Notes remain local-only and are never added to guild partitions or sent over addon messaging. GUID association is used only when the existing EnemyIdentity engine verifies the enemy/name relationship; otherwise a note is keyed by the exact normalized name. Focused persistence, isolation, mutation-safety and network-boundary evidence is recorded in `tests/personal_enemy_notes.lua`.
+
 Per owner comment 7467443070, Codex is implementing a read-only KWC-earned rank projection from K.PvP.Rankings('world'). It uses only positive available/stale native World-HK snapshots, deterministic name tie-breaking, the approved slot caps, and distinct zero (unranked) versus missing (unknown) states. It does not write SavedVariables, change packets, replace actual honor rank, or touch presentation files. Claude can consume the API after the focused code review; current visual work is not blocked.
 
 ## Audit limits and next acceptance
