@@ -34,7 +34,8 @@ local K_=page.Kinds
 H.Check('each kind has its own label and tint; unknown portraits fall back to the neutral skull or eye, never a weapon',K_.honor.label~=K_.blow.label and K_.sighting.icon~=K_.death.icon and K_.honor.tint[2]~=K_.death.tint[2] and K_.honor.icon:find('Skull',1,true) and not (K_.honor.icon..K_.blow.icon):find('Sword',1,true))
 local function texts() local t={};for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' and o:IsVisible() then t[o:GetText() or '']=true end end;return t end
 local t=texts()
-H.Check('the activity rows show their kind chip (HONORABLE KILL / NO HONOR / GUILD DEATH / SIGHTING)',t['HONORABLE KILL'] and t['KILLING BLOW - NO HONOR'] and t['GUILD DEATH'] and t['ENEMY SIGHTING'])
+local function has(part) for k in pairs(t) do if k:find(part,1,true) then return true end end end
+H.Check('the activity rows show their kind chip with the age (HONORABLE KILL / NO HONOR / GUILD DEATH / SIGHTING)',has('HONORABLE KILL') and has('KILLING BLOW - NO HONOR') and has('GUILD DEATH') and has('ENEMY SIGHTING'))
 local counts=page.Counts(c.env.time())
 H.Check('the header counts the last 24 hours from the records',counts.honor==1 and counts.blow==1 and counts.death==2 and counts.sighting>=1)
 -- Filters
@@ -80,7 +81,7 @@ H.Check('the personal statistics feed the battle record card (kills, deaths, K/D
  and side.record.cells[1].value:GetText()=='2' and side.record.cells[2].value:GetText()=='1' and side.record.cells[3].value:GetText()=='2.00' and side.record.cells[4].value:GetText():find('/',1,true)~=nil,
  tostring(side.record.cells[4].value:GetText()))
 -- Private enemy notes (PR #31): add, edit and search from the enemy dossier.
-state.view='ENEMY';state.enemyQuery='Rival Orc';state.enemyIndex=1;state.enemyKey=nil;side.enemySearch:Set('Rival Orc');page:Update();w:Advance(0.3)
+state.view='ENEMY';state.dossierOpen=true;state.enemyQuery='Rival Orc';state.enemyIndex=1;state.enemyKey=nil;side.enemySearch:Set('Rival Orc');page:Update();w:Advance(0.3)
 H.Check('the enemy dossier offers a private note ("No private note yet")',side.noteHead:IsShown() and side.noteEdit:IsShown() and (side.noteText:GetText() or ''):find('No private note yet',1,true)~=nil)
 side.noteEdit.scripts.OnClick(side.noteEdit);page:Update()
 H.Check('Add note opens the note field',side.noteField:IsShown() and side.noteSave:IsShown())
@@ -89,7 +90,7 @@ local N=K.PersonalEnemyNotes
 H.Check('Save stores the note privately for this character',N.Get('Rival Orc') and N.Get('Rival Orc').note=='Stealths at the Ashenvale bridge' and (side.noteText:GetText() or ''):find('bridge',1,true)~=nil)
 -- A note on an enemy with no encounters is found by searching the note text.
 N.Set('Ghost Mage','hides behind the lumber mill')
-state.enemyQuery='lumber';state.enemyIndex=1;state.enemyKey=nil;side.enemySearch:Set('lumber');page:Update()
+state.dossierOpen=false;state.enemyQuery='lumber';state.enemyIndex=1;state.enemyKey=nil;side.enemySearch:Set('lumber');page:Update()
 H.Check('searching note text finds that enemy even without recorded encounters',(function() for _,b in ipairs(side.enemyRows) do if b:IsShown() and (b.text:GetText() or ''):find('Ghost Mage',1,true) then return true end end return false end)())
 local function contains(t,needle,seen)
  seen=seen or {};if seen[t] then return false end;seen[t]=true
@@ -101,5 +102,15 @@ local function contains(t,needle,seen)
 end
 local dbn=c.env.KWCDB
 H.Check('notes live only in the character-private store: not in guild partitions or the identity book',contains(dbn.personalEnemyNotes,'bridge') and not contains(dbn.guildPartitions or {},'bridge') and not contains(dbn.identity or {},'bridge'))
+-- Direct dossier navigation: choosing the note-only enemy opens its dossier; Back keeps the search.
+for _,b in ipairs(side.enemyRows) do if b:IsShown() and (b.text:GetText() or ''):find('Ghost Mage',1,true) then b.scripts.OnClick(b);break end end
+page:Update()
+H.Check('one click opens the dossier and hides the results',state.dossierOpen and side.dossierBack:IsShown() and not side.enemySearch:IsShown() and side.dossierCard:IsShown())
+side.dossierBack.scripts.OnClick(side.dossierBack)
+H.Check('Back returns to the results with the search kept',not state.dossierOpen and side.enemySearch:IsShown() and state.enemyQuery=='lumber' and not side.dossierBack:IsShown())
+-- Tabs share the row evenly instead of wrapping.
+local tw=side.tabs[1]:GetWidth()
+H.Check('the three side tabs share one row',side.tabs[2]:GetWidth()==tw and side.tabs[3]:GetWidth()==tw and tw>=70)
+state.view='FIELD';page:Update()
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('world_pvp_page: done')

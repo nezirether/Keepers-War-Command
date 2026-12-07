@@ -198,7 +198,7 @@ function Kit.List(parent,rowHeight,gap,build,fill)
  list.rows={};list.data={};list.offset=0;list.rowHeight=rowHeight;list.gap=gap or 0
  list:EnableMouseWheel(true)
  local track=CreateFrame('Frame',nil,list)
- track:SetPoint('TOPRIGHT',-1,0);track:SetPoint('BOTTOMRIGHT',-1,0);track:SetWidth(10)
+ track:SetPoint('TOPRIGHT',-1,0);track:SetPoint('BOTTOMRIGHT',-1,0);track:SetWidth(8)
  track:EnableMouse(true);list.track=track
  local owner=K.WarRoomSkin and K.WarRoomSkin.OWNER or 'warroom'
  Kit.Fill(track,owner,'base','BACKGROUND',0.35)
@@ -206,7 +206,7 @@ function Kit.List(parent,rowHeight,gap,build,fill)
  -- whose fill operation uses Texture:SetColorTexture. The hit button is a
  -- separate, transparent interaction layer so it cannot break page builds.
  local thumb=track:CreateTexture(nil,'OVERLAY')
- thumb:SetWidth(8);Kit.Paint(thumb,owner,'line','fill',0.9);list.thumb=thumb
+ thumb:SetWidth(6);Kit.Paint(thumb,owner,'line','fill',0.9);list.thumb=thumb
  local thumbDrag=CreateFrame('Button',nil,track)
  thumbDrag:SetWidth(14);thumbDrag:EnableMouse(true);list.thumbDrag=thumbDrag
  scrollbarArt(track,thumbDrag)
@@ -313,9 +313,9 @@ function Kit.Scroll(parent)
  scroll:SetScrollChild(content)
  scroll:EnableMouseWheel(true)
  local owner=K.WarRoomSkin and K.WarRoomSkin.OWNER or 'warroom'
- local track=CreateFrame('Frame',nil,scroll);track:SetPoint('TOPRIGHT',-1,0);track:SetPoint('BOTTOMRIGHT',-1,0);track:SetWidth(10);track:EnableMouse(true)
+ local track=CreateFrame('Frame',nil,scroll);track:SetPoint('TOPRIGHT',-1,0);track:SetPoint('BOTTOMRIGHT',-1,0);track:SetWidth(8);track:EnableMouse(true)
  Kit.Fill(track,owner,'base','BACKGROUND',0.30)
- local thumb=CreateFrame('Button',nil,track);thumb:SetWidth(8);Kit.Fill(thumb,owner,'line','BACKGROUND',0.95);thumb:EnableMouse(true)
+ local thumb=CreateFrame('Button',nil,track);thumb:SetWidth(6);Kit.Fill(thumb,owner,'line','BACKGROUND',0.95);thumb:EnableMouse(true)
  scroll.scrollTrack,scroll.scrollThumb=track,thumb
  scrollbarArt(track,thumb)
  local function refreshBar(self)

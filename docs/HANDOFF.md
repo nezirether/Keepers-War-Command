@@ -194,3 +194,10 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Battle record** — Field Intel shows kills, deaths, K/D and current / best streak from `K.PersonalPvP.CombatStats()`, with an honest tooltip (KWC-recorded events only; streaks tracked since the first recorded event).
 - **Private notes** — The enemy dossier shows a private note with Add, Edit, Save and Delete; notes are searched from the enemy search box (a note can surface an enemy with no recorded encounters); rows carry a [NOTE] tag. Stored only in the character-private store.
 - **Addon Checker** — Verified: the results list scrolls independently of the Settings page.
+
+## 2026-12-07 — Standalone readability pass (Claude)
+
+- **World PvP rows** — Portrait 36 px, the painted mark reduced to a 24 px corner stamp so the verified face stays visible; kind label and age share one right-hand label (short labels under 520 px) and the detail line spans the full width. Header counters shortened (`24h  N honor  N no honor  N deaths  N sightings`).
+- **Side panel** — The three tabs share one row at any width; the record card uses weighted columns (streak widest); enemy search shows results only and one click opens the dossier directly, with Back to results restoring search and scroll.
+- **Headers** — World PvP, Guild Records and Alerts use the same ornate V2 page header art as Settings (existing assets).
+- **Scrollbars and checker** — Slimmer scrollbars (8 px track, 6 px thumb, same hit area); Addon Checker rows 22 px, 8 visible, tighter status lines.

@@ -14,10 +14,10 @@ local ICON='Interface\\Icons\\'
 local MARKS='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoomClassic\\WorldPvP\\'
 -- The four kinds of intelligence, each visibly its own: icon, label, accent and the plate tint.
 local KINDS={
- honor={label='HONORABLE KILL',tone={0.55,0.86,0.5},tint={0.78,1,0.8},icon=SKULL},
- blow={label='KILLING BLOW - NO HONOR',tone={0.74,0.82,0.6},tint={0.92,1,0.9},icon=SKULL},
- death={label='GUILD DEATH',tone={0.93,0.42,0.38},tint={1,0.76,0.72},icon=SKULL},
- sighting={label='ENEMY SIGHTING',tone={0.96,0.76,0.36},tint={1,0.93,0.76},icon=ICON..'INV_Misc_Eye_01'},
+ honor={label='HONORABLE KILL',short='HONOR KILL',tone={0.55,0.86,0.5},tint={0.78,1,0.8},icon=SKULL},
+ blow={label='KILLING BLOW - NO HONOR',short='NO HONOR',tone={0.74,0.82,0.6},tint={0.92,1,0.9},icon=SKULL},
+ death={label='GUILD DEATH',short='DEATH',tone={0.93,0.42,0.38},tint={1,0.76,0.72},icon=SKULL},
+ sighting={label='ENEMY SIGHTING',short='SIGHTING',tone={0.96,0.76,0.36},tint={1,0.93,0.76},icon=ICON..'INV_Misc_Eye_01'},
 }
 page.Kinds=KINDS
 local ROW_H,ROW_GAP=46,3
@@ -145,10 +145,10 @@ local function buildRow(row)
  row.plate=P.Slices(row,'BACKGROUND',0)
  row.stripe=row:CreateTexture(nil,'ARTWORK');row.stripe:SetWidth(3);row.stripe:SetPoint('TOPLEFT',row,'TOPLEFT',3,-4);row.stripe:SetPoint('BOTTOMLEFT',row,'BOTTOMLEFT',3,4)
  row.faceOpts={unknownIcon=SKULL}
- row.face=K.Design.Portrait.Build(row,32,row.faceOpts);row.face:SetPoint('LEFT',row,'LEFT',12,0)
+ row.face=K.Design.Portrait.Build(row,36,row.faceOpts);row.face:SetPoint('LEFT',row,'LEFT',9,0)
  -- Painted outcome mark across the portrait: a green check for a kill, a red X for a death.
  row.markHolder=CreateFrame('Frame',nil,row);row.markHolder:SetFrameLevel(row.face:GetFrameLevel()+4);row.markHolder:SetAllPoints(row.face)
- row.mark=row.markHolder:CreateTexture(nil,'OVERLAY');row.mark:SetSize(38,38);row.mark:SetPoint('CENTER',row.face,'CENTER',2,-1)
+ row.mark=row.markHolder:CreateTexture(nil,'OVERLAY');row.mark:SetSize(24,24);row.mark:SetPoint('BOTTOMLEFT',row.face,'BOTTOMLEFT',-5,-6)
  row.title=Kit.Text(row,OWNER,'display',14,'text');row.title:SetJustifyH('LEFT');if row.title.SetWordWrap then row.title:SetWordWrap(false) end
  row.sub=S.Text(row,'small','muted');row.sub:SetJustifyH('LEFT');if row.sub.SetWordWrap then row.sub:SetWordWrap(false) end
  row.chip=S.Text(row,'kicker','faint');row.chip:SetJustifyH('RIGHT')
@@ -158,18 +158,19 @@ local function buildRow(row)
   local w=self:GetWidth();if w<=0 then w=600 end
   local k=self.item and KINDS[self.item.kind] or KINDS.honor
   P.FitSlices(self.plate,P.PlatePath('row_normal'),20,20,512,64,w,ROW_H)
-  local chipW=math.min(190,math.floor(w*0.34))
+  local it=self.item
+  self.chip:SetText(it and (((w<520 and k.short or k.label)..'  '..S.Code('faint')..(it.at and it.at>0 and Kit.Age(it.at) or '')..'|r')) or '')
+  local chipW=math.min(math.floor(w*0.55),math.max(60,(self.chip:GetStringWidth() or 120)+6))
   self.chip:ClearAllPoints();self.chip:SetPoint('TOPRIGHT',self,'TOPRIGHT',-12,-8);self.chip:SetWidth(chipW)
-  self.age:ClearAllPoints();self.age:SetPoint('BOTTOMRIGHT',self,'BOTTOMRIGHT',-12,7);self.age:SetWidth(chipW)
   self.title:ClearAllPoints();self.title:SetPoint('TOPLEFT',self,'TOPLEFT',54,-6);self.title:SetPoint('RIGHT',self.chip,'LEFT',-8,0)
-  self.sub:ClearAllPoints();self.sub:SetPoint('TOPLEFT',self,'TOPLEFT',54,-25);self.sub:SetPoint('RIGHT',self.age,'LEFT',-8,0)
+  self.sub:ClearAllPoints();self.sub:SetPoint('TOPLEFT',self,'TOPLEFT',54,-25);self.sub:SetPoint('RIGHT',self,'RIGHT',-12,0)
  end
  row:HookScript('OnSizeChanged',row.Fit)
  row:SetScript('OnClick',function(r,button)
   if button=='RightButton' then return end
   local enemy=r.item and r.item.enemy
   if type(enemy)~='string' or enemy=='' then return end
-  state.view='ENEMY';state.enemyQuery=enemy;state.enemyIndex=1;state.enemyKey=enemy:lower();side.enemySearch:Set(enemy)
+  state.view='ENEMY';state.dossierOpen=true;state.enemyQuery=enemy;state.enemyIndex=1;state.enemyKey=enemy:lower();side.enemySearch:Set(enemy)
   -- A partial-name match must not select another player ahead of the clicked enemy.
   for i,e in ipairs(dossiers()) do if e.name:lower()==enemy:lower() then state.enemyIndex=i;break end end
   page:Update();side.scroll:SetVerticalScroll(0)
@@ -196,8 +197,8 @@ local function fill(row,it)
  else row.mark:Hide() end
  row.title:SetText(it.title)
  row.sub:SetText(it.zone..'   '..S.Code(it.detailTone or 'faint')..tostring(it.detail or '')..'|r')
- row.chip:SetText(k.label);row.chip:SetTextColor(k.tone[1],k.tone[2],k.tone[3],1)
- row.age:SetText(it.at and it.at>0 and Kit.Age(it.at) or '')
+ row.chip:SetTextColor(k.tone[1],k.tone[2],k.tone[3],1)
+ row.age:SetText('')
  row:Fit()
 end
 
@@ -274,10 +275,13 @@ function page.Build(self,host)
  side.enemyClear=S.Button(c,'Show all','secondary',function() side.enemySearch:Set('');state.enemyQuery='';state.enemyIndex=1;state.enemyKey=nil;self:Update() end,100,30)
  side.enemyRows={}
  for i=1,5 do
-  local b=S.Button(c,'','secondary',function(btn) if btn.enemyKey then state.enemyKey=btn.enemyKey;state.enemyIndex=btn.resultIndex;self:Update() end end,330,34)
+  local b=S.Button(c,'','secondary',function(btn) if btn.enemyKey then state.enemyKey=btn.enemyKey;state.enemyIndex=btn.resultIndex;state.listScroll=scroll:GetVerticalScroll();state.dossierOpen=true;self:Update();scroll:SetVerticalScroll(0) end end,330,34)
   b.text:ClearAllPoints();b.text:SetPoint('LEFT',38,0);b.text:SetPoint('RIGHT',-8,0)
   b.text:SetJustifyH('LEFT');if b.text.SetWordWrap then b.text:SetWordWrap(false) end;side.enemyRows[i]=b
  end
+ side.dossierBack=S.Button(c,'< Back to results','secondary',function()
+  state.dossierOpen=false;state.noteOpen=false;page:Update();scroll:SetVerticalScroll(state.listScroll or 0)
+ end,170,28)
  side.dossier=P.Section(c,'Enemy dossier',330);sectionIcon(side.dossier,'Dossier')
  -- Private notes: this character only, never shared. Search the notes from the enemy search box above.
  side.noteHead=S.Text(c,'kicker','faint');side.noteHead:SetText('PRIVATE NOTE  -  THIS CHARACTER ONLY')
@@ -300,7 +304,7 @@ function page.Build(self,host)
  side.record=CreateFrame('Frame',nil,c);side.record:SetSize(330,60)
  side.record.plate=P.Slices(side.record,'BACKGROUND',0)
  side.record.cells={}
- for i,label in ipairs({'KILLS','DEATHS','K / D','STREAK  now / best'}) do
+ for i,label in ipairs({'KILLS','DEATHS','K / D','STREAK now / best'}) do
   local cell={value=Kit.Text(side.record,OWNER,'narrow',20,'text'),label=S.Text(side.record,'kicker','faint')}
   S.Kick(cell.label,label);side.record.cells[i]=cell
  end
@@ -399,7 +403,7 @@ function page.Build(self,host)
  local zoneFrames={side.zonesHead,side.zoneEmpty}
  for _,z in ipairs(side.zoneCards) do zoneFrames[#zoneFrames+1]=z end
  side.groups={FIELD={side.record,side.openScout,side.openDeath,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutCancel,side.scoutNote,side.reports,side.deathHead,side.killer,side.report,side.deathCancel},
-  ENEMY={side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},
+  ENEMY={side.dossierBack,side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},
   WATCH={side.watchOpen,side.watchName,side.watchAdd,side.watchList,side.watchPrev,side.watchNext,side.watchRemove}}
  for _,f in ipairs(zoneFrames) do side.groups.FIELD[#side.groups.FIELD+1]=f end
  for _,b in ipairs(side.enemyRows) do side.groups.ENEMY[#side.groups.ENEMY+1]=b end
@@ -436,7 +440,7 @@ end
 
 function page.OnShow(self,arg)
  if type(arg)=='table' and type(arg.enemy)=='string' and side then
-  state.view,state.enemyQuery,state.enemyIndex,state.enemyKey='ENEMY',arg.enemy,1,arg.enemy:lower()
+  state.view,state.enemyQuery,state.enemyIndex,state.enemyKey='ENEMY',arg.enemy,1,arg.enemy:lower();state.dossierOpen=true
   side.enemySearch:Set(arg.enemy)
   for i,e in ipairs(dossiers()) do if e.name:lower()==arg.enemy:lower() then state.enemyIndex=i;break end end
  end
@@ -446,12 +450,12 @@ function page.Update(self)
  list:SetData(rows())
  local day=dayCounts(time())
  header:Set('World PvP Intelligence',
-  'Last 24 hours:  '..S.Code('good')..day.honor..' honorable kill'..(day.honor==1 and '' or 's')..'|r   '..S.Code('good')..day.blow..' without honor|r   '..
-  S.Code('danger')..day.death..' guild death'..(day.death==1 and '' or 's')..'|r   '..S.Code('warn')..day.sighting..' sighting'..(day.sighting==1 and '' or 's')..'|r')
+  S.Code('faint')..'24h|r   '..S.Code('good')..day.honor..' honor|r   '..S.Code('good')..day.blow..' no honor|r   '..S.Code('danger')..day.death..' deaths|r   '..S.Code('warn')..day.sighting..' sightings|r')
  local st=side.stack;st.width=math.max(1,st.parent:GetWidth()>0 and st.parent:GetWidth() or 314);st:Reset()
  -- Hide controls from inactive views before reflow; Stack:Reset alone does not hide them.
  for key,group in pairs(side.groups) do if key~=state.view then for _,f in ipairs(group) do f:Hide() end end end
  for _,b in ipairs(side.tabs) do b:SetSelected(b.view==state.view) end
+ do local tw=math.max(70,math.floor((st.width-16)/3));for _,b in ipairs(side.tabs) do b:SetWidth(tw) end end
  st:Actions(side.tabs,12)
  if state.view=='ENEMY' then
  local results=dossiers()
@@ -483,14 +487,27 @@ function page.Update(self)
   side.bountyName=(not b or (b.status or 'ACTIVE')~='ACTIVE') and e.name or nil
  end
  if not e then side.bountyID,side.bountyName=nil,nil end
- side.dossier:Set(detail,'Enemy dossier ('..#results..')')
- side.enemyPrev:SetEnabledState(state.enemyIndex>5,'Beginning of results')
- side.enemyNext:SetEnabledState(math.floor((state.enemyIndex-1)/5)*5+5<#results,'End of results')
- st:Place(side.enemySearch,52,6)
- st:Actions({side.enemyFind,side.enemyClear},6)
- browser(st,side.enemyRows,results,state.enemyIndex,true)
- side.enemyPrev:SetLabel('Prev page');side.enemyNext:SetLabel('Next page')
- if #results>5 then st:Actions({side.enemyPrev,side.enemyNext},6) else side.enemyPrev:Hide();side.enemyNext:Hide() end
+ local open=state.dossierOpen and e~=nil
+ local detailSet={side.dossierBack,side.dossierCard,side.dossier,side.dossierStats,side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.openBounty,side.postBounty,side.watchDossier}
+ local listSet={side.enemySearch,side.enemyFind,side.enemyClear,side.enemyPrev,side.enemyNext}
+ for _,b in ipairs(side.enemyRows) do listSet[#listSet+1]=b end
+ if not open then
+  -- Results view: search and results only; one click on a row opens that enemy's dossier.
+  for _,f in ipairs(detailSet) do f:Hide() end
+  side.enemyPrev:SetEnabledState(state.enemyIndex>5,'Beginning of results')
+  side.enemyNext:SetEnabledState(math.floor((state.enemyIndex-1)/5)*5+5<#results,'End of results')
+  st:Place(side.enemySearch,52,6)
+  st:Actions({side.enemyFind,side.enemyClear},6)
+  if #results==0 then side.dossier:Set(detail,'Enemy records (0)');st:Place(side.dossier,nil,6) else side.dossier:Hide() end
+  browser(st,side.enemyRows,results,state.enemyIndex,true)
+  side.enemyPrev:SetLabel('Prev page');side.enemyNext:SetLabel('Next page')
+  if #results>5 then st:Actions({side.enemyPrev,side.enemyNext},6) else side.enemyPrev:Hide();side.enemyNext:Hide() end
+  return
+ end
+ -- Dossier view: straight to the selected enemy; Back returns to the results with search and scroll kept.
+ for _,f in ipairs(listSet) do f:Hide() end
+ st:Place(side.dossierBack,28,8)
+ side.dossier:Set(detail,'Enemy dossier')
  if e then
   local PT=K.Design.Portrait
   local id=PT.AnyIdentity(e.name)
@@ -565,15 +582,17 @@ function page.Update(self)
   local cs=K.PersonalPvP.CombatStats()
   P.FitSlices(rc.plate,P.PlatePath('row_normal'),20,20,512,64,st.width,60)
   P.TintSlices(rc.plate,0.9,0.92,1)
-  local kd=cs.kd and string.format('%.2f',cs.kd) or (cs.recordedKills>0 and 'no deaths' or '-')
-  local streak=cs.streakTracked and (tostring(cs.currentStreak or 0)..' / '..tostring(cs.bestStreak or 0)) or 'tracking starts now'
+  local kd=cs.kd and string.format('%.2f',cs.kd) or '-'
+  local streak=cs.streakTracked and (tostring(cs.currentStreak or 0)..' / '..tostring(cs.bestStreak or 0)) or '-'
   local vals={tostring(cs.recordedKills),tostring(cs.recordedDeaths),kd,streak}
   local colors={{0.55,0.86,0.5},{0.93,0.42,0.38},{0.95,0.9,0.78},{0.96,0.76,0.36}}
-  local q=st.width/4
+  local weights={0.2,0.2,0.2,0.4}
+  local x=10
   for i,cell in ipairs(rc.cells) do
-   cell.value:ClearAllPoints();cell.value:SetPoint('TOPLEFT',rc,'TOPLEFT',10+(i-1)*q,-10);cell.value:SetWidth(q-8);cell.value:SetJustifyH('LEFT')
+   local q=math.max(24,st.width*weights[i]-6)
+   cell.value:ClearAllPoints();cell.value:SetPoint('TOPLEFT',rc,'TOPLEFT',x,-10);cell.value:SetWidth(q);cell.value:SetJustifyH('LEFT');x=x+st.width*weights[i]
    cell.value:SetText(vals[i]);cell.value:SetTextColor(colors[i][1],colors[i][2],colors[i][3],1)
-   cell.label:ClearAllPoints();cell.label:SetPoint('TOPLEFT',cell.value,'BOTTOMLEFT',0,-2);cell.label:SetWidth(q-8)
+   cell.label:ClearAllPoints();cell.label:SetPoint('TOPLEFT',cell.value,'BOTTOMLEFT',0,-2);cell.label:SetWidth(q)
   end
   rc.tip=(cs.honorableKills..' honorable kills and '..cs.noHonorKills..' kills without honor, '..cs.recordedDeaths..' deaths. Counted from KWC-recorded open-world events only: it is not a complete game ledger.')..(cs.trackingSince and ('\nStreaks have been tracked since '..date('%Y-%m-%d',cs.trackingSince)..' and reset when you die.') or '\nStreaks start counting from your next recorded kill.')
   st:Place(rc,60,10)

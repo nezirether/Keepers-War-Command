@@ -8,7 +8,7 @@ local Kit,S,P=K.Kit,K.WarRoomSkin,K.WarRoomPages
 local OWNER=S.OWNER
 local R={};K.CheckerReport=R
 
-R.ROW_H,R.ROWS=24,7
+R.ROW_H,R.ROWS=22,8
 R.WAIT=12 -- seconds after a request during which a missing reply is still "Waiting"
 
 -- "3.0.0-dev.6" -> 3,0,0,6 ; "3.0.0" -> 3,0,0,math.huge (a release outranks its dev builds). nil when unreadable.
@@ -119,7 +119,7 @@ end
 function P.CheckerTable(parent)
  local f=CreateFrame('Frame',nil,parent)
  f.summary=S.Text(f,'body','text');f.summary:SetPoint('TOPLEFT',0,0)
- f.state=S.Text(f,'small','muted');f.state:SetPoint('TOPLEFT',f.summary,'BOTTOMLEFT',0,-4)
+ f.state=S.Text(f,'small','muted');f.state:SetPoint('TOPLEFT',f.summary,'BOTTOMLEFT',0,-2)
  f.headBar=CreateFrame('Frame',nil,f)
  f.headBar:SetHeight(20)
  f.heads={}
@@ -166,7 +166,7 @@ function P.CheckerTable(parent)
   width=math.max(1,width)
   self:SetSize(width,48+20+R.ROWS*(R.ROW_H+1))
   self.summary:SetWidth(width);self.state:SetWidth(width)
-  local top=self.summary:GetStringHeight()+self.state:GetStringHeight()+14
+  local top=self.summary:GetStringHeight()+self.state:GetStringHeight()+8
   self.headBar:ClearAllPoints();self.headBar:SetPoint('TOPLEFT',self,'TOPLEFT',0,-top);self.headBar:SetPoint('TOPRIGHT',self,'TOPRIGHT',0,-top)
   local nameW=math.floor((width-10)*0.34);local verW=math.floor((width-10)*0.22);local statW=math.floor((width-10)*0.28)
   local xs={18,18+nameW,18+nameW+verW,18+nameW+verW+statW}

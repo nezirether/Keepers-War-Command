@@ -58,7 +58,8 @@ local V3_NAV_ICON={dashboard='navDashboard',bounties='navBounty',cta='navCta',le
  ['officer-command']='navWarCouncil',services='navServices',alerts='navAlerts',settings='navSettings',
  pvp='navPvP',records='navRecords'}
 local V3_PAGE_HEADER={dashboard='headerDashboard',bounties='headerBounty',cta='headerCta',
- leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil'}
+ leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil',
+ pvp='headerCta',records='headerDashboard',alerts='headerSettings'} -- every page wears an ornate page header, like Settings
 
 local function settings() return KWCDB and KWCDB.settings or {} end
 -- Illustrations beside the title on pages without their own header artwork.
