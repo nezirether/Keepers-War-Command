@@ -207,8 +207,21 @@ function K.Send(kind,payload)
  return K.Net.Send('KWC3',msg,'GUILD')
 end
 local guildFields={'ops','bounties','responses','deletions','raidSignups','raidCommand','raidCommandTemplates',
- 'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils','guildRivalries'}
+ 'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils','guildRivalries',
+ 'worldPvPKills','worldPvPDeaths'}
 local activeGuild,guildBound
+local function archiveUnscopedWorldPvP(d)
+ local kills,deaths=d.worldPvPKills,d.worldPvPDeaths
+ local hasHistory=(type(kills)=='table' and next(kills)~=nil) or (type(deaths)=='table' and next(deaths)~=nil)
+ if hasHistory then
+  d.unscopedGuildArchive=type(d.unscopedGuildArchive)=='table' and d.unscopedGuildArchive or {}
+  local archive=d.unscopedGuildArchive.worldPvPHistoryBeforeGuildScope
+  if type(archive)~='table' then archive={};d.unscopedGuildArchive.worldPvPHistoryBeforeGuildScope=archive end
+  archive[#archive+1]={guildAttribution='unknown',sourcePartitionBoundAtArchive=d.guildPartitionBound,
+   worldPvPKills=kills,worldPvPDeaths=deaths,archivedAt=time()}
+ end
+ d.worldPvPKills,d.worldPvPDeaths=nil,nil
+end
 function K.GuildScope()
  if not IsInGuild() or not C_Club or not C_Club.GetGuildClubId then return end
  local ok,id=pcall(C_Club.GetGuildClubId)
@@ -221,6 +234,17 @@ local function bindGuild()
  local scope=K.GuildScope()
  local d=KWCDB
  if guildBound and activeGuild==scope then return end
+ -- World PvP reports were historically stored in global arrays with no guild
+ -- identifier. Archive that one-time legacy snapshot instead of assigning it to
+ -- whichever guild happens to be active during this upgrade.
+ if d.guildPvPHistoryPartitionVersion==nil then
+  archiveUnscopedWorldPvP(d)
+  d.guildPvPHistoryPartitionVersion=1
+ elseif guildBound and not activeGuild and scope then
+  -- Events captured while outside a guild have no trustworthy guild owner.
+  -- Keep them in the legacy archive rather than attaching them to the next join.
+  archiveUnscopedWorldPvP(d)
+ end
  d.guildPartitions=d.guildPartitions or {}
  if activeGuild then
   local previous=d.guildPartitions[activeGuild]
