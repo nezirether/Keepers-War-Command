@@ -98,6 +98,7 @@ end
 local queryCooldown={}
 local function processGuildQuery(message,sender)
  if type(message)~='string' then return end
+ if issecretvalue and (issecretvalue(message) or issecretvalue(sender)) then return end
  local normalized=message:lower():match('^%s*(.-)%s*$')
  local kind
  if normalized=='!cta' or normalized=='!kt cta' or normalized=='!kt ctas' then kind='CTA'

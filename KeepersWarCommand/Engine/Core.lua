@@ -342,6 +342,14 @@ pcall(F.RegisterEvent,F,'INITIAL_CLUBS_LOADED')
 F:SetScript('OnEvent',function(_,event,...)
  if event=='ADDON_LOADED' and ...=='KeepersWarCommand' then K.Init() end
  if K.Schema and K.Schema.readOnly then return end
+ -- Protected (secret) chat values cannot be indexed, compared or parsed by addon code. Drop the whole
+ -- chat event before any handler touches them; ordinary chat processing is unchanged.
+ if event:sub(1,9)=='CHAT_MSG_' and issecretvalue then
+  for i=1,select('#',...) do
+   local ok,secret=pcall(issecretvalue,(select(i,...)))
+   if not ok or secret then return end
+  end
+ end
  if event=='PLAYER_GUILD_UPDATE' or event=='GUILD_ROSTER_UPDATE' or event=='INITIAL_CLUBS_LOADED' or event=='PLAYER_ENTERING_WORLD' or event=='CLUB_ADDED' or event=='CLUB_REMOVED' or event=='CLUB_UPDATED' or event=='CHAT_MSG_ADDON' then bindGuild() end
  if event=='CHAT_MSG_ADDON' and KWCDB and not activeGuild then
   local prefix,_,channel=...
