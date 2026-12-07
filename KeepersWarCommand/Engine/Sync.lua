@@ -697,6 +697,11 @@ end
 local recoveryCursor=0
 local recoveryGuild
 local recoveryPages={}
+-- One member can contribute up to seven Guild Records groups. At the supported
+-- 1,200-member roster size that is at most 8,400 rows, or 1,400 six-row pages.
+-- Keep room for other recovery datasets and future additive records while
+-- retaining a bounded cursor that eventually wraps to retry missed packets.
+local MAX_RECOVERY_PAGES=2048
 function S.RecoveryOfficers()
  local candidates={}
  if not GetNumGuildMembers or not GetGuildRosterInfo then return candidates end
@@ -727,7 +732,7 @@ local function requestRecovery(now)
  local key=target
  local peerGuid=K.Identity and K.Identity.RosterGUID(target) or target:lower()
  local pageKey=guild..':'..tostring(peerGuid)
- local page=math.max(0,tonumber(recoveryPages[pageKey]) or 0)%20
+ local page=math.max(0,tonumber(recoveryPages[pageKey]) or 0)%MAX_RECOVERY_PAGES
  recoveryPages[pageKey]=page+1
  recoveryRequest={target=target,token=token,expires=now+29,guild=guild}
  return K.Net.Send(PREFIX,'RQ|'..guild..'|'..token..'|'..page,'WHISPER',target,'ALERT')

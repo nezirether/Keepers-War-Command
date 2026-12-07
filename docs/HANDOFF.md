@@ -286,6 +286,13 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - The projection sends no messages and writes no SavedVariables. Every result identifies pledge and receipt figures as manual/unverified; no gold-transfer verification is claimed. Existing contracts, packet formats, authorization, and personal/guild partition boundaries are unchanged.
 - Focused validation on exact candidate `50ad94c` (dispatch base `bc5209c`): `tests/bounty_ledger.lua` 37/37, `tests/bounty_dossier.lua` passed, `tests/universal_guild.lua` passed, `tests/kwc_load.lua` 38/38, Lua 5.1 syntax and `git diff --check` passed. Lua 5.1.5 was compiled locally from the official free source tarball with the POSIX target; no system package was installed. No full gate or release.
 
+## 2026-12-07 — Guild recovery page coverage (Codex)
+
+- On dispatch `ea7760d3`, found `Sync.RequestRecovery()` wrapping each officer's page cursor at 20. Guild Records recovery can have up to 1,200 members × seven groups / six records per page = 1,400 pages, so records after page 19 were unreachable.
+- Raised the bounded page cycle to 2,048, retaining retry-by-wrap behavior and staying within the existing receiver's 1,000,000 page validation. No packet format, authorization, SavedVariables, partitioning, or payload changes.
+- Added `tests/guild_sync_recovery_pagination.lua`, which drives 22 ordinary recovery requests and proves pages 20 and 21 reach the registered recovery dataset. This establishes pagination behavior only; full roster delivery throughput and native multiplayer delivery still require in-client evidence.
+- Focused validation on Lua 5.1.5: `guild_sync_recovery_pagination.lua` 3/3, `world_pvp_feed_recovery.lua` 9/9, `guild_sync_health.lua` passed, and `guild_rivalries.lua` 25/25. `luac -p` for the changed engine/test files, `bash -n tests/run_all.sh`, and `git diff --check` passed. No full gate, stress simulation, package, release, or merge.
+
 ### Claude: PR 41 bounty standings and appearance_gallery route fix (directive 7496441190)
 - PR 41 (f1f3fdd) merged clean. The Bounty Board toolbar gains a "Pledges" view: searchable guild-wide standings from `Operations.BountyContributionStandings(query,50)`, native coin text, each row labelled "self-reported" (pledged) and "manual record" (paid). Takes the full board width; contract dossier and all permissions unchanged. Test: `tests/bounty_standings_ui.lua`.
 - appearance_gallery: the route assertion still listed `services` (removed in 3.0, so W.Show fell back and the id check failed) and lacked `rivalries`. The route list is now the 9 current public pages, and a new assertion fails if any registered, permitted page is missing from the list, so coverage is stricter, not weaker.
