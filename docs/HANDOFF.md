@@ -237,3 +237,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **PR #35 (f0eadbf)** merged cleanly into dispatch `6030f24` (GitHub's UNKNOWN mergeability was only a stale base check; no conflicts). Adds `Engine/WorldPvPRecovery.lua` (officer-attested recovery dataset `WPH`) and stable event IDs on new kill/death rows.
 - **Review** — guild isolation (active partition only, reporter GUID verified against the live roster, other guild or archived rows never serialized), duplicate protection (stable event ID, idempotent on replay, 75-row cap), privacy (coordinates and recap evidence never serialized; legacy unprovenanced rows stay local and unreplayed), mixed versions (unknown dataset tags are ignored by older clients, so no protocol break). Archive untouched.
 - **Test timing fix** — the replay assertion in `tests/world_pvp_feed_recovery.lua` failed on the PR branch itself because the second request landed inside the 30 s sync cooldown (`Request` returned false, so nothing was replayed); the wait is now 65 s so the replay really happens and the 1-kill / 1-death result proves deduplication.
+
+## 2026-12-07 — Guild bounty member summary (Codex)
+
+- Added read-only `K.Operations.MemberBountySummary(name)` for current verified guild members, defaulting to the local member. It aggregates current pledge balances across retained contracts and manual payout receipts for the claimant, following only verified current-name aliases.
+- Totals are explicitly `manual=true`, `verified=false`; a receipt does not prove gold moved. Unknown/non-roster identities and malformed ledgers fail closed. No packet, SavedVariables, permissions, or UI changes.
+- Focused evidence: `tests/bounty_ledger.lua` 28/28; `tests/bounty_dossier.lua` passes; Lua 5.1 `loadfile` syntax checks and `git diff --check` pass. The existing late-member recovery fixture remains single-contract and passes before the added multi-contract aggregate case.

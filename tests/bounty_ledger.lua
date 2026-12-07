@@ -49,6 +49,21 @@ H.Check('payment receipt syncs with recorder and recipient',board.paidCopper==20
  and board.payments[1].claimant=='Ash Ember' and peerLedger.payments[1].recordedBy=='Grom Warcry')
 H.Check('ledger separates pledged, paid and outstanding amounts',board.pledgedCopper==50000 and board.outstandingCopper==30000
  and board.manual==true and board.verified==false)
+local summary=O.MemberBountySummary('Ash Ember')
+H.Check('member summary distinguishes pledged copper from recorded payout receipts',summary and summary.pledgedCopper==50000
+ and summary.completedPledgedCopper==50000 and summary.activePledgedCopper==0
+ and summary.payoutReceiptCopper==20000 and summary.payoutReceiptCount==1
+ and summary.manual==true and summary.verified==false)
+local ownSummary=contributor.MemberBountySummary()
+H.Check('summary defaults to the verified local guild member',ownSummary and ownSummary.member=='Ash Ember' and ownSummary.pledgedCopper==50000)
+local unknownSummary,unknownReason=O.MemberBountySummary('Unlisted Player')
+H.Check('summary rejects names without current guild identity',unknownSummary==nil and tostring(unknownReason):find('verified guild member',1,true)~=nil)
+local pledgeEventsBefore=#entry.pledgeEvents
+local paymentCountBefore=0;for _ in pairs(entry.payments) do paymentCountBefore=paymentCountBefore+1 end
+local originalAmount=entry.payments[receipt.id].amountCopper;entry.payments[receipt.id].amountCopper=-1
+local corruptSummary,corruptReason=O.MemberBountySummary('Ash Ember')
+entry.payments[receipt.id].amountCopper=originalAmount
+H.Check('malformed contract ledger fails the aggregate closed',corruptSummary==nil and tostring(corruptReason):find('payment',1,true)~=nil)
 local paymentDuplicate,repeatReason=O.ApplyBountyPayment(entry,'Grom Warcry',receipt.id,'Ash Ember',20000,'Handed over',receipt.at)
 H.Check('payment receipt ID is idempotent',not paymentDuplicate and tostring(repeatReason):lower():find('duplicate',1,true)~=nil)
 local excessive,excessiveReason=O.RecordBountyPayment(id,'Ash Ember',40000,'Too much')
@@ -64,6 +79,21 @@ local recovered=rook.env.KWC.Operations.BountyLedger(id)
 H.Check('late guild member recovers pledge and payment history',recovered and recovered.pledgedCopper==50000
  and recovered.paidCopper==20000 and #recovered.pledges==1 and #recovered.payments==1,
  tostring(recovered and recovered.pledgedCopper)..'/'..tostring(recovered and recovered.paidCopper))
+-- Keep the original late-member recovery fixture at one bounty; exercise the
+-- aggregate against both active and completed contracts after recovery.
+local activeOK,activeID=O.AddBounty('Enemy Hunter',{target='Enemy Hunter',reward='5g'})
+H.Check('second active bounty is available for aggregate coverage',activeOK and activeID~=nil)
+w:Advance(12)
+local activePledge=contributor.PledgeBounty(activeID,1250,'Second pot')
+H.Check('member pledges to a second active bounty',activePledge==true)
+w:Advance(12)
+summary=O.MemberBountySummary('Ash Ember')
+H.Check('member summary aggregates across active and completed bounties',summary and summary.pledgedCopper==51250
+ and summary.activePledgedCopper==1250 and summary.completedPledgedCopper==50000
+ and summary.payoutReceiptCopper==20000 and summary.pledgeCount==2 and summary.activePledgeCount==1)
+local pledgeEventsAfter=#entry.pledgeEvents
+local paymentCountAfter=0;for _ in pairs(entry.payments) do paymentCountAfter=paymentCountAfter+1 end
+H.Check('summary queries do not mutate ledger history',pledgeEventsBefore==pledgeEventsAfter and paymentCountBefore==paymentCountAfter)
 
 grom.guildID=7777;w:Fire(grom,'PLAYER_GUILD_UPDATE')
 H.Check('guild switch hides the previous bounty ledger',grom.env.KWC.Operations.BountyLedger(id)==nil)
