@@ -59,6 +59,7 @@ Engine/TacticalMap.lua
 Engine/TacticalCompat.lua
 Engine/TacticalBroadcast.lua
 Engine/EnemyIdentity.lua
+Engine/PersonalEnemyNotes.lua
 Engine/WorldPvPDeaths.lua
 Engine/WorldPvPKills.lua
 Engine/BountyContextMenu.lua
