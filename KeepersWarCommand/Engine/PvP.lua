@@ -408,7 +408,46 @@ function K.PvP.Rankings(metric,requestedWeek)
  local players,byName={},{}
  local weeklyKey=metric=='weekly' and (requestedWeek or week()) or nil
  if metric=='weekly' and not validWeekKey(weeklyKey) then return players end
+ -- The native guild roster is the authoritative source for current members.
+ -- Index it once so resolving N saved rows does not call Core's linear roster
+ -- lookup N times (which otherwise becomes quadratic for large guilds).
+ local rosterNames,rosterByName={},{}
+ if K.CurrentGuildMember and type(GetNumGuildMembers)=='function' and type(GetGuildRosterInfo)=='function' then
+  local ok,total=pcall(GetNumGuildMembers)
+  if ok and type(total)=='number' and total>0 then
+   for i=1,math.floor(total) do
+    local info={pcall(GetGuildRosterInfo,i)}
+    local name=info[1] and info[2]
+    if type(name)=='string' and not (issecretvalue and issecretvalue(name)) and name~='' then
+     local key=name:lower()
+     if rosterByName[key]==nil then rosterByName[key]=name else rosterByName[key]=false end
+    end
+   end
+  end
+  for key,name in pairs(rosterByName) do
+   if type(name)=='string' then rosterNames[#rosterNames+1]={id=key,name=name} end
+  end
+ end
+ local identityCache={}
  local function identity(name)
+  if type(name)=='string' then
+   local key=name:lower()
+   local direct=rosterByName[key]
+   if direct then return key,direct end
+   local cached=identityCache[key]
+   if cached then return cached.id,cached.display end
+   local current=K.Identity and K.Identity.Current(name) or name
+   local id,display
+   if K.CurrentGuildMember then
+    id=K.CurrentGuildMember(current)
+    if id then display=peerCanonical(current) or current end
+   else
+    display=K.PvP.CanonicalDisplayName(current) or current
+    if type(display)=='string' then id=display:lower() end
+   end
+   identityCache[key]={id=id or false,display=display}
+   return id,display
+  end
   local current=K.Identity and K.Identity.Current(name) or name
   if K.CurrentGuildMember then
    local id=K.CurrentGuildMember(current)
@@ -452,10 +491,9 @@ function K.PvP.Rankings(metric,requestedWeek)
  end
  -- Never seed scores from a missing cache. Only a live, verified roster member
  -- may receive an unranked Awaiting Stats row.
- if K.CurrentGuildMember and GetNumGuildMembers and GetGuildRosterInfo then
-  for i=1,GetNumGuildMembers() or 0 do
-   local name=GetGuildRosterInfo(i)
-   local id,display=identity(name)
+ if #rosterNames>0 then
+  for _,member in ipairs(rosterNames) do
+   local id,display=member.id,member.name
    if id and not byName[id] then byName[id]={name=display,status='Awaiting Stats'} end
   end
  end
