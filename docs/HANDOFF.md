@@ -270,3 +270,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - Merged PR 39 (ff1890f) clean against dispatch 9cf6f13. Guild Rivalries now has a "Rival guilds | Our hunters" switch under the list. "Our hunters" lists verified current guild members by observed kills, lifetime or this week, with the shared bounded search; the side panel shows the per-rival-guild kill breakdown.
 - Kill-only and observed: the panel is labelled "OBSERVED KILL REPORTS ONLY - NOT A FULL SCORE", deaths/K/D are not shown in this view, and it states deaths, assists and complete scores are not tracked. UI-only; no engine, packet, permission or SavedVariables change.
 - Tests: v3_rivalries 27/27, guild_rivalries 25/25, v3_engine_integration 14/14, v3_pages 29/29, kwc_load 38/38, universal_guild pass.
+
+## 2026-12-07 — Guild activity unread state (Codex)
+
+- Added `K.GuildActivityState.Unread()` and `MarkRead()` over the active guild's existing World PvP kill/death feed. Per-character/per-guild cursors are local SavedVariables only; they do not enter the guild partition or addon sync. Existing retained rows are baselined read on first use; later events become unread until explicitly marked.
+- Stable `syncID` values are used when available; legacy feed rows use a deterministic fingerprint with duplicate occurrence handling. Read state is bounded to 24 characters, 32 guilds per character and the 150 retained feed rows. The API is engine-only; Activity surface integration and other event types remain follow-up work.
+- Focused evidence on base `9cf6f13`: `guild_activity_state.lua` 16/16, `world_pvp_guild_partition.lua` passed, `world_pvp_feed_recovery.lua` 9/9, `kwc_load.lua` 38/38, Lua 5.1 syntax, `bash -n tests/run_all.sh`, and `git diff --check` passed. No full gate or stress test.

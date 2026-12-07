@@ -64,6 +64,7 @@ Engine/EnemyDossier.lua
 Engine/WorldPvPDeaths.lua
 Engine/WorldPvPKills.lua
 Engine/WorldPvPRecovery.lua
+Engine/GuildActivityState.lua
 Engine/BountyContextMenu.lua
 UI/WarRoom.lua
 UI/WinterVeil.lua
