@@ -335,8 +335,26 @@ local function activityCard(parent)
  c.list=Kit.List(c.body,FEED_ROW,FEED_GAP,buildActivity,fillActivity);c.list:SetAllPoints(c.body)
  c.empty=S.Empty(c.body,'Quiet out there','Guild kills, deaths, calls to arms and bounty news appear here.',300)
  c.empty:SetPoint('TOPLEFT',0,-2)
- c:HeaderAction('View encounters',function() W.Show('pvp') end)
+ local view=c:HeaderAction('View encounters',function() W.Show('pvp') end)
+ -- Local unread state (per character and guild, never shared): one compact link, shown only while
+ -- there are unread reports. Reading is always an explicit action; nothing pops up or alerts.
+ c.unread=S.Link(c.titleBar,'',function()
+  local A=K.GuildActivityState
+  if A and A.MarkRead then A.MarkRead() end
+  c:RefreshUnread()
+ end)
+ c.unread:SetPoint('RIGHT',view,'LEFT',-8,0);c.unread:Hide()
+ Kit.Tooltip(c.unread,'Mark read','Marks the retained guild World PvP reports as read on this character. Nothing is sent to the guild.')
+ function c:RefreshUnread()
+  local A=K.GuildActivityState
+  local ok,u=false,nil
+  if A and A.Unread then ok,u=pcall(A.Unread) end
+  local n=ok and type(u)=='table' and u.available and tonumber(u.total) or 0
+  self.unreadCount=n
+  if n>0 then self.unread:SetLabel('Mark read ('..(n>99 and '99+' or n)..')');self.unread:Show() else self.unread:Hide() end
+ end
  function c:Fill(items)
+  self:RefreshUnread()
   local rows=math.max(2,math.min(#items,FEED_VISIBLE))
   if self.rows~=rows then self.rows=rows;page.countsChanged=true end
   self.list:SetData(items);self.list:SetShown(#items>0);self.empty:SetShown(#items==0)
