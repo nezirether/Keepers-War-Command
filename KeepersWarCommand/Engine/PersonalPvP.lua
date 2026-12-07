@@ -62,6 +62,28 @@ local function career(create)
  if not db[key] and create then db[key]={honor=0,noHonorBlows=0,deaths=0,enemies={},started=time()} end
  return type(db[key])=='table' and db[key] or nil
 end
+local function counter(value)
+ if type(value)~='number' or value~=value or value<0 or value==math.huge or value%1~=0 then return nil end
+ return math.min(value,100000000)
+end
+local function timestamp(value)
+ if type(value)~='number' or value~=value or value<0 or value==math.huge then return nil end
+ return value
+end
+local function beginStreakTracking(record,now)
+ if type(record)~='table' then return false end
+ if record.streakSchema==nil then
+  record.streakSchema=1
+  record.currentStreak=0
+  record.bestStreak=0
+  record.streakTrackingSince=now
+ elseif record.streakSchema~=1 then
+  return false -- preserve fields from an unknown future schema
+ end
+ if counter(record.currentStreak)==nil then record.currentStreak=0 end
+ if counter(record.bestStreak)==nil then record.bestStreak=0 end
+ return true
+end
 function A.Record(kind,count,victim)
  if kind~='honor' and kind~='noHonorBlows' and kind~='deaths' then return end
  if type(count)~='number' or count<1 or count>10 or count~=math.floor(count) or (kind~='honor' and count~=1) then return end
@@ -70,6 +92,16 @@ function A.Record(kind,count,victim)
  local total=r[kind]
  if type(total)~='number' or total<0 or total~=math.floor(total) or total==math.huge or type(r.enemies)~='table' then return end
  r[kind]=total+count
+ local now=time()
+ if beginStreakTracking(r,now) then
+  if kind=='deaths' then
+   r.currentStreak=0
+  else
+   r.currentStreak=math.min(100000000,r.currentStreak+count)
+   r.bestStreak=math.max(r.bestStreak,r.currentStreak)
+  end
+  r.streakUpdatedAt=now
+ end
  if count~=1 then return end
  local key=name(victim)
  if not key or #key>48 or key:find('[%c;|]') then return end
@@ -85,6 +117,33 @@ function A.Record(kind,count,victim)
  if type(previous)=='number' and previous>=0 and previous==math.floor(previous) and previous<math.huge then e[field]=previous+1 end
 end
 function A.Career() return career(false) or {honor=0,noHonorBlows=0,deaths=0,enemies={}} end
+
+-- Honest, local projection of KWC-recorded open-world events. This is not a
+-- complete in-game career ledger: unavailable recap evidence and pre-tracking
+-- streak history are not reconstructed or guessed.
+function A.CombatStats(source)
+ local r=source or A.Career()
+ if type(r)~='table' then r={} end
+ local honor=counter(r.honor) or 0
+ local noHonor=counter(r.noHonorBlows) or 0
+ local deaths=counter(r.deaths) or 0
+ local kills=math.min(100000000,honor+noHonor)
+ local tracked=r.streakSchema==1
+ local current=tracked and counter(r.currentStreak) or nil
+ local best=tracked and counter(r.bestStreak) or nil
+ return {
+  source='KWC-recorded open-world events',honorableKills=honor,noHonorKills=noHonor,
+  recordedKills=kills,recordedDeaths=deaths,kd=deaths>0 and kills/deaths or nil,
+  currentStreak=current,bestStreak=best,trackingSince=tracked and timestamp(r.streakTrackingSince) or nil,
+  streakReset='PLAYER_DEAD',streakTracked=tracked==true,
+ }
+end
+K.On('PLAYER_DEAD',function()
+ local r=career(false)
+ if not r then return end
+ local now=time()
+ if beginStreakTracking(r,now) then r.currentStreak=0;r.streakUpdatedAt=now end
+end)
 
 -- Read-only dossier projection; no guild messages or saved-variable mutations.
 local function safeCount(v)
