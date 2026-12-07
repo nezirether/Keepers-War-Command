@@ -271,6 +271,15 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - Kill-only and observed: the panel is labelled "OBSERVED KILL REPORTS ONLY - NOT A FULL SCORE", deaths/K/D are not shown in this view, and it states deaths, assists and complete scores are not tracked. UI-only; no engine, packet, permission or SavedVariables change.
 - Tests: v3_rivalries 27/27, guild_rivalries 25/25, v3_engine_integration 14/14, v3_pages 29/29, kwc_load 38/38, universal_guild pass.
 
+## 2026-12-07 — Guild activity unread state (Codex)
+
+- Added `K.GuildActivityState.Unread()` and `MarkRead()` over the active guild's existing World PvP kill/death feed. Per-character/per-guild cursors are local SavedVariables only; they do not enter the guild partition or addon sync. Existing retained rows are baselined read on first use; later events become unread until explicitly marked.
+- Stable `syncID` values are used when available; legacy feed rows use a deterministic fingerprint with duplicate occurrence handling. Read state is bounded to 24 characters, 32 guilds per character and the 150 retained feed rows. The API is engine-only; Activity surface integration and other event types remain follow-up work.
+- Focused evidence on base `9cf6f13`: `guild_activity_state.lua` 16/16, `world_pvp_guild_partition.lua` passed, `world_pvp_feed_recovery.lua` 9/9, `kwc_load.lua` 38/38, Lua 5.1 syntax, `bash -n tests/run_all.sh`, and `git diff --check` passed. No full gate or stress test.
+
+### Claude: Rivalries navigation (7495582558) and PR 40 unread indicator (7495549975)
+- P0: the Rivalries page existed only in the opt-in V3 shell, so the standalone nav never listed it. Added a native War Room page `UI/Pages/Rivalries.lua` (id `rivalries`, group ops) listed directly below Bounty Board, open to all guild members (priority marking stays officer-gated through K.IsOfficer). Rival guilds and "Our hunters" (PR 39 standings, kill-only) with Lifetime/This week and search. Nav is a scrolling list, so no other entry is displaced. Test: `tests/rivalries_nav.lua`.
+- PR 40 (ec6e175) merged (only conflict: tests/run_all.sh suites line, both kept). Dashboard "World PvP activity" card shows one compact "Mark read (N)" link only while unread reports exist; click calls `K.GuildActivityState.MarkRead()`. Local per character/guild, nothing sent, no popups or sounds. Test: `tests/activity_unread_ui.lua`.
 ## 2026-12-07 — Guild bounty contributor standings (Codex)
 
 - Added read-only `K.Operations.BountyContributionStandings(query, limit)` over current roster-verified guild members and the existing retained bounty ledger. It ranks each member's current pledged balances across retained contracts, with active/completed totals and recipient payout receipts. Results are bounded to 50, support a 48-character case-insensitive query, fail closed on malformed ledgers, ignore identities absent from the live roster, and keep ambiguous bare-name aliases unattributed.
