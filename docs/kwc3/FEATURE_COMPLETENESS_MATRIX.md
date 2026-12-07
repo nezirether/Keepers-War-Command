@@ -55,7 +55,7 @@ The public engine now provides bounded, searchable enemy notes scoped to the ver
 
 `Engine/EnemyDossier.lua` provides read-only `K.EnemyDossier.Get(name, guid)` and `Search(query, limit)` APIs. Search results combine existing identity, bounty and local note data with bounded PvP observation logs. History explicitly labels confirmed recap, suspected recap and victim-reported attribution. It does not infer assists, create identity records, rewrite SavedVariables or send addon messages. Focused behavior is covered in `tests/enemy_dossier.lua`.
 
-Per owner comment 7467443070, Codex is implementing a read-only KWC-earned rank projection from K.PvP.Rankings('world'). It uses only positive available/stale native World-HK snapshots, deterministic name tie-breaking, the approved slot caps, and distinct zero (unranked) versus missing (unknown) states. It does not write SavedVariables, change packets, replace actual honor rank, or touch presentation files. Claude can consume the API after the focused code review; current visual work is not blocked.
+The read-only KWC-earned rank projection from `K.PvP.Rankings('world')` uses positive available/stale native World-HK snapshots, deterministic name tie-breaking, approved slot caps, and distinct zero (unranked) versus missing (unknown) states. It does not write SavedVariables, change packets, replace actual honor rank, or touch presentation files. Focused rank-engine validation is recorded in the prior implementation handoff; native display checks remain with Claude.
 
 ## Audit limits and next acceptance
 
