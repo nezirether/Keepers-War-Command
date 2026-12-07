@@ -25,6 +25,7 @@ local opened=0
 local toggle=K.UI.Toggle
 K.UI.Toggle=function(...) opened=opened+1;return toggle(...) end
 b.scripts.OnClick(b)
+H.Check('the icon is the KWC crest',(b.icon:GetTexture() or ''):find('Crest',1,true)~=nil,tostring(b.icon:GetTexture()))
 H.Check('clicking the icon opens KWC',opened==1 and #c.errors==0)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('guild_frame_link: done')

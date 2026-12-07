@@ -143,3 +143,10 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **Correction** — The in-KWC buttons that opened the guild window were removed (rail link, Dashboard action, menu entry, ``/kt guild``). KWC now adds one icon to the client's own Guild & Communities window (``UI/GuildFrameLink.lua``) that opens the War Room.
 - **Safety** — The icon is a child of ``CommunitiesFrame`` (fallback ``GuildFrame``), installed on ``PLAYER_LOGIN`` or ``ADDON_LOADED`` of the load-on-demand Blizzard module, anchored below the window's existing side tabs, and never moves, hides or re-anchors another tab or addon. Only ``CreateFrame``, ``HookScript`` and ``ADDON_LOADED`` are used. ``tests/guild_frame_link.lua`` checks that existing tab anchors are unchanged and repeat loads add one icon. Native placement still needs a capture.
+
+## 2026-12-07 — Native feedback corrections (Claude)
+
+- **Guild window icon** — repainted with the KWC crest on every show (skin asset, else the crest file), with a bronze ring, so it reads as KWC beside the native tabs.
+- **Bounty list** — rows use the shared portrait: verified race and class badge, or the native skull when unknown; the parchment scroll no longer appears.
+- **Density** — leaderboard rows 44 to 40 px, plain boards 30 to 28, header 64 to 56, bounty rows 42 to 38; banners keep their art.
+- **Search** — the shared toolbar search box now has a clear button and the native Escape behaviour (clear, then leave).

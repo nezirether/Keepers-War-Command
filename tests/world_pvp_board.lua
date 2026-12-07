@@ -146,7 +146,7 @@ for _,case in ipairs({{656,436,'HordeHeader'},{936,636,'HordeHeader'},{1456,976,
   if 136+row.name:GetWidth()+row.val:GetWidth()+18>rw then fits=false end
   if row.art[1]:GetWidth()+row.art[3]:GetWidth()>=rw then fits=false end
   -- end caps keep their source proportions
-  if math.abs(row.art[1]:GetWidth()-20*44/64)>0.01 then fits=false end
+  if math.abs(row.art[1]:GetWidth()-20*40/64)>0.01 then fits=false end
  end end
  H.Check(label..' names, values and row art stay inside the row',fits)
 end

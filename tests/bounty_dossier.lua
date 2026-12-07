@@ -22,6 +22,10 @@ H.Check('actions are not inside the scrolling content',v.pin:GetParent()~=v.scro
 -- Unknown target: neutral native bounty icon, no letter tile and no invented identity.
 local face=v.card.portrait.face
 H.Check('unknown enemy shows the neutral bounty icon, not a letter tile',(face:GetTexture() or ''):find('INV_Misc_Bone_HumanSkull',1,true)~=nil and (v.card.portrait.initial:GetText() or '')=='' and not v.card.portrait.badge:IsShown())
+-- The list row uses the same native skull for an unknown target (never the generic parchment scroll).
+v.listRef:SetSize(560,300);v.listRef:Refresh()
+local row=v.listRef.rows[1]
+H.Check('bounty list row shows the native skull for an unknown target and hides the parchment icon',row~=nil and row.portrait~=nil and (row.portrait.face:GetTexture() or ''):find('HumanSkull',1,true)~=nil and not row.icon:IsShown(),tostring(row and row.portrait))
 -- Verified evidence: race face plus class badge.
 K.EnemyIdentity.Remember('Enemy Rogue','Orc','ROGUE',2,60)
 page:Update()

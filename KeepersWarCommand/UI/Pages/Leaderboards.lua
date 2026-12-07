@@ -26,7 +26,7 @@ local EPIC={row='Row_Epic',emblem='Emblem_Epic',v=63/64,name={0.96,0.86,1},accen
 local ELITE={row='Row_Elite',emblem='Emblem_Elite',v=59/64,name={0.88,0.95,1},accent={0.58,0.82,1}}
 local STANDARD={row='Row_Standard',v=1,name={0.93,0.89,0.82},accent={0.76,0.62,0.42}}
 
-local WORLD_ROW,PLAIN_ROW,TAB_W,TAB_H=44,30,170,36
+local WORLD_ROW,PLAIN_ROW,TAB_W,TAB_H=40,28,170,34
 local hostFrame,tabs,hero,bar,boards
 
 -- 1234567 -> "1,234,567"
@@ -327,7 +327,7 @@ local function guildName()
  if GetGuildInfo then ok,name=pcall(GetGuildInfo,'player') end
  if ok and type(name)=='string' and name~='' and not (issecretvalue and issecretvalue(name)) then return name end
 end
-local HERO_H=64
+local HERO_H=56
 local function layout()
  if not hero then return end
  local width=hostFrame:GetWidth()
@@ -341,8 +341,8 @@ local function layout()
  hero.art:SetShown(scene~=nil and width>=560)
  if scene then hero.art:SetTexture(Kit.MEDIA..scene);hero.art:SetSize(512,HERO_H) end
  local g=guildName()
- hero.title:ClearAllPoints();hero.title:SetPoint('TOPLEFT',hero,'TOPLEFT',22,-11);hero.title:SetWidth(math.max(1,width-60));hero.title:SetText(board.title)
- hero.note:ClearAllPoints();hero.note:SetPoint('TOPLEFT',hero,'TOPLEFT',22,-40);hero.note:SetWidth(math.max(1,width-60))
+ hero.title:ClearAllPoints();hero.title:SetPoint('TOPLEFT',hero,'TOPLEFT',22,-8);hero.title:SetWidth(math.max(1,width-60));hero.title:SetText(board.title)
+ hero.note:ClearAllPoints();hero.note:SetPoint('TOPLEFT',hero,'TOPLEFT',22,-34);hero.note:SetWidth(math.max(1,width-60))
  hero.note:SetText(state.fixture and ('DEMO FIXTURE ('..state.fixture..'): ranks 0-14, not live data') or (((state.board=='world' and g) and (g..'  -  ') or '')..board.note))
 end
 
@@ -365,7 +365,7 @@ end
 function page.Build(self,host)
  hostFrame=host
  tabs=buildTabs(host);tabs:SetPoint('TOPLEFT');tabs:SetPoint('TOPRIGHT')
- hero=buildHero(host);hero:SetPoint('TOPLEFT',tabs,'BOTTOMLEFT',0,-6);hero:SetPoint('RIGHT',host,'RIGHT',0,0);hero:SetHeight(64)
+ hero=buildHero(host);hero:SetPoint('TOPLEFT',tabs,'BOTTOMLEFT',0,-6);hero:SetPoint('RIGHT',host,'RIGHT',0,0);hero:SetHeight(56)
  bar=P.Toolbar(host,{search=function(t) state.query=t;if boards then for _,list in pairs(boards) do list.offset=0 end;self:Update() end end,searchHint='Find a guildmate',
   action='Refresh my stats',onAction=function() K.PvP.RefreshMyStats();self:Update() end,actionWidth=160,
   secondary='Show my rank',onSecondary=function() page.ShowMine() end,secondaryWidth=130})

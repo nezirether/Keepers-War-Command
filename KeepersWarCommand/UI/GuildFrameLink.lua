@@ -13,9 +13,15 @@ local TABS={'ChatTab','RosterTab','GuildBenefitsTab','GuildInfoTab'}
 local SIZE=32
 local buttons={}
 
+-- The same crest as the minimap button; if the skin has not resolved it yet, the file itself.
+local FALLBACK='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoomClassic\\Crest_SmallMark'
 local function iconPath()
  local S=K.WarRoomSkin
- return S and S.AssetPath and S.AssetPath('crestSmallMark')
+ return (S and S.AssetPath and S.AssetPath('crestSmallMark')) or FALLBACK
+end
+local function paint(b)
+ local path=iconPath()
+ b.icon:SetTexture(path);b.glow:SetTexture(path)
 end
 
 local function place(button,frame)
@@ -39,10 +45,11 @@ local function build(frame)
  b:SetFrameLevel((frame:GetFrameLevel() or 1)+5)
  b.back=b:CreateTexture(nil,'BACKGROUND');b.back:SetAllPoints(b);b.back:SetColorTexture(0.05,0.04,0.03,0.85)
  b.icon=b:CreateTexture(nil,'ARTWORK');b.icon:SetPoint('TOPLEFT',2,-2);b.icon:SetPoint('BOTTOMRIGHT',-2,2)
- local path=iconPath();if path then b.icon:SetTexture(path) end
  b.glow=b:CreateTexture(nil,'HIGHLIGHT');b.glow:SetAllPoints(b.icon)
- if path then b.glow:SetTexture(path) end
  b.glow:SetBlendMode('ADD');b.glow:SetAlpha(0.4)
+ b.ring=b:CreateTexture(nil,'BORDER');b.ring:SetAllPoints(b);b.ring:SetColorTexture(0.55,0.42,0.28,1)
+ b.back:ClearAllPoints();b.back:SetPoint('TOPLEFT',1,-1);b.back:SetPoint('BOTTOMRIGHT',-1,1)
+ paint(b)
  b:SetScript('OnClick',function()
   if K.UI and K.UI.Toggle then K.UI.Toggle() end
  end)
@@ -63,7 +70,7 @@ local function attach(frame)
  local ok=pcall(function()
   local b=build(frame)
   place(b,frame)
-  frame:HookScript('OnShow',function(self) local btn=buttons[self];if btn then place(btn,self);btn:Show() end end)
+  frame:HookScript('OnShow',function(self) local btn=buttons[self];if btn then paint(btn);place(btn,self);btn:Show() end end)
  end)
  return ok
 end

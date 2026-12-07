@@ -22,6 +22,7 @@ local function money(text)
  end
  return text
 end
+local BOUNTY_ICON='Interface\\Icons\\INV_Misc_Bone_HumanSkull_01' -- neutral Warcraft bounty icon for an unknown target
 local function find(id) for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do if e.id==id then return e end end end
 local function target(e) return e.details and e.details.target or tostring(e.text or ''):match('^([^@%-|]+)') or e.text end
 -- Search existing contract and sighting data; no new persisted or synced fields.
@@ -106,11 +107,10 @@ local function fillRow(row,e)
  -- target keeps the original scroll icon rather than a guess.
  local PT=K.Design.Portrait
  if not row.portrait then
-  row.portrait=PT.Build(row,30);row.portrait:SetPoint('CENTER',row.iconWell,'CENTER');row.portrait:SetFrameLevel(row.iconWell:GetFrameLevel()+3)
+  row.portrait=PT.Build(row,30,{unknownIcon=BOUNTY_ICON});row.portrait:SetPoint('CENTER',row.iconWell,'CENTER');row.portrait:SetFrameLevel(row.iconWell:GetFrameLevel()+3)
  end
  row.identity=PT.AnyIdentity(target(e))
- if row.portrait:Set(row.identity,target(e)) then row.portrait:Show();row.icon:Hide()
- else row.portrait:Hide();row.icon:Show() end
+ row.portrait:Set(row.identity,target(e));row.portrait:Show();row.icon:Hide() -- verified race+class, or the native skull when unknown
  local rarity=tostring((e.details and e.details.rarity) or e.rarity or ''):lower()
  local frameKey=rarity=='epic' and 'bountyEpic' or rarity=='legendary' and 'bountyLegendary' or 'bountyStandard'
  if not row.v3BountyFrame then
@@ -148,7 +148,6 @@ end
 ------------------------------------------------------------------ view
 -- Pinned header: identity, reward summary, primary actions, optional gold entry and tab strip stay above
 -- the scroll area at every width; only the selected tab's content scrolls.
-local BOUNTY_ICON='Interface\\Icons\\INV_Misc_Bone_HumanSkull_01' -- neutral Warcraft bounty icon for an unknown target
 local function buildView(pane)
  local w=330
  view.pin=CreateFrame('Frame',nil,pane);view.pin:SetPoint('TOPLEFT',pane,'TOPLEFT',20,-14);view.pin:SetSize(w,100)
@@ -430,7 +429,7 @@ function page.Build(self,host)
   segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'}},get=function() return state.filter end,
   set=function(v) state.filter=v;self:Update() end,segWidth=72,
   action='New bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end,actionWidth=130})
- list=Kit.List(left,42,2,function(row) S.RowBuild(row)
+ list=Kit.List(left,38,2,function(row) S.RowBuild(row)
   row.location=S.Text(row,'body','muted');row.location:SetPoint('RIGHT',row,'RIGHT',-85,0)
   row:HookScript('OnSizeChanged',layoutRow)
   row:SetScript('OnClick',function(r,btn) if btn=='RightButton' then return end;state.selected=r.item.id;state.detail=true;state.more=false;state.mode='view';self:Update() end)
@@ -502,4 +501,4 @@ function page.Badge()
  local n=0;for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do if (e.status or 'ACTIVE')=='ACTIVE' then n=n+1 end end;return n
 end
 W.Register(page)
-function page.ViewParts() return view end -- read-only access for focused tests
+function page.ViewParts() view.listRef=list;return view end -- read-only access for focused tests
