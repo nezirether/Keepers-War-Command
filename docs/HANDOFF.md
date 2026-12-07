@@ -249,3 +249,8 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **PR #37 (211a657)** — fixture-only fix; root cause was a jittered automatic login sync resetting the shared `Sync.Request` cooldown, not a dedupe defect. It supersedes my earlier 65 s wait; `world_pvp_feed_recovery` passed 9/9 on three runs here.
 - **PR #36 (5667875)** — weekly archive engine (`AvailableWeeklyPeriods`, `WeeklyRankings(week)`, `WeeklyInfo(week)`), integrated unchanged.
 - **Weekly selector** — World PvP tab: Lifetime (flagship, default, rank banners unchanged) or Weekly with prev/next retained weeks; weekly rows use the plain list, every row marked partial, and labels say THIS WEEK or ARCHIVED, partial retained data, no backfill.
+## 2026-12-07 — Guild bounty member summary (Codex)
+
+- Added read-only `K.Operations.MemberBountySummary(name)` for current verified guild members, defaulting to the local member. It aggregates current pledge balances across retained contracts and manual payout receipts for the claimant, following only verified current-name aliases.
+- Totals are explicitly `manual=true`, `verified=false`; a receipt does not prove gold moved. Unknown/non-roster identities and malformed ledgers fail closed. No packet, SavedVariables, permissions, or UI changes.
+- Focused evidence: `tests/bounty_ledger.lua` 28/28; `tests/bounty_dossier.lua` passes; Lua 5.1 `loadfile` syntax checks and `git diff --check` pass. The existing late-member recovery fixture remains single-contract and passes before the added multi-contract aggregate case.

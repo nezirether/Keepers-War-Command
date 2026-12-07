@@ -933,6 +933,77 @@ function O.BountyLedger(id)
   overpaidCopper=math.max(0,paidCopper-pledgedCopper),
   pledges=pledges,payments=payments,manual=true,verified=false}
 end
+-- Read-only, current-guild rollup for the existing self-reported bounty ledgers.
+-- Receipts are recorded as payouts to the claimant; they do not prove gold moved.
+function O.MemberBountySummary(name)
+ if not K.GuildScope or not K.GuildScope() then return nil,'Guild scope is not ready.' end
+ if not K.CurrentGuildMember or not KWCDB then return nil,'Verified guild identity is unavailable.' end
+ local function resolveMember(value)
+  if type(value)~='string' or value=='' or (issecretvalue and issecretvalue(value)) then return nil end
+  local current=value
+  if K.Identity and K.Identity.Current then
+   local ok,resolved=pcall(K.Identity.Current,value)
+   if not ok or type(resolved)~='string' then return nil end
+   current=resolved
+  end
+  local id=K.CurrentGuildMember(current)
+  if not id then return nil end
+  return id,current
+ end
+ local requested=name
+ if requested==nil and K.LocalGuildMember then requested=K.LocalGuildMember() end
+ local memberID,memberName=resolveMember(requested)
+ if not memberID then return nil,'A current verified guild member is required.' end
+ local display=K.CharacterDisplayName and K.CharacterDisplayName(memberName) or memberName
+ local summary={member=display,pledgedCopper=0,activePledgedCopper=0,completedPledgedCopper=0,
+  payoutReceiptCopper=0,pledgeCount=0,activePledgeCount=0,completedPledgeCount=0,payoutReceiptCount=0,
+  bountiesWithPledges=0,bountiesWithPayoutReceipts=0,manual=true,verified=false}
+ local bounties=KWCDB.bounties or {}
+ if type(bounties)~='table' then return nil,'Stored bounty list is invalid.' end
+ local bountyCount=0
+ local function addCopper(field,amount)
+  local current=summary[field]
+  if current>LEDGER_MAX_COPPER*100-amount then return false end
+  summary[field]=current+amount
+  return true
+ end
+ for _,entry in ipairs(bounties) do
+  bountyCount=bountyCount+1
+  if bountyCount>100 then return nil,'Stored bounty list exceeds its safe limit.' end
+  if type(entry)~='table' or type(entry.id)~='string' then return nil,'Stored bounty entry is invalid.' end
+  local ok,ledger,reason=pcall(O.BountyLedger,entry.id)
+  if not ok then return nil,'Stored bounty ledger data is invalid.' end
+  if not ledger then return nil,reason end
+  local status=entry.status or 'ACTIVE'
+  local pledgedThisBounty,payoutsThisBounty=0,0
+  for _,pledge in ipairs(ledger.pledges) do
+   local pledgeID=resolveMember(pledge.member)
+   if pledgeID==memberID then pledgedThisBounty=pledgedThisBounty+pledge.amountCopper end
+  end
+  for _,payment in ipairs(ledger.payments) do
+   local claimantID=resolveMember(payment.claimant)
+   if claimantID==memberID then payoutsThisBounty=payoutsThisBounty+payment.amountCopper end
+  end
+  if not addCopper('pledgedCopper',pledgedThisBounty) or not addCopper('payoutReceiptCopper',payoutsThisBounty) then
+   return nil,'Member bounty totals exceed safe limits.'
+  end
+  if pledgedThisBounty>0 then
+   summary.pledgeCount=summary.pledgeCount+1;summary.bountiesWithPledges=summary.bountiesWithPledges+1
+   if status=='ACTIVE' then
+    summary.activePledgeCount=summary.activePledgeCount+1
+    if not addCopper('activePledgedCopper',pledgedThisBounty) then return nil,'Member bounty totals exceed safe limits.' end
+   elseif status=='COMPLETED' then
+    summary.completedPledgeCount=summary.completedPledgeCount+1
+    if not addCopper('completedPledgedCopper',pledgedThisBounty) then return nil,'Member bounty totals exceed safe limits.' end
+   end
+  end
+  if payoutsThisBounty>0 then
+   summary.payoutReceiptCount=summary.payoutReceiptCount+1
+   summary.bountiesWithPayoutReceipts=summary.bountiesWithPayoutReceipts+1
+  end
+ end
+ return summary
+end
 function O.PledgeBounty(id,amountCopper,note)
  if not validCopper(amountCopper,true) then return false,'Enter a valid whole-copper amount.' end
  local e=findEntry('BOUNTY',id)
