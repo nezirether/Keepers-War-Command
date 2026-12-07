@@ -301,3 +301,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - PR 42 (4cadca7) merged clean. Review: recovery page cursor now wraps at 2048 instead of 20; the responder already accepts any page up to 1,000,000 and wraps by modulo, so the request format and authorization are unchanged and mixed versions stay compatible (an older responder simply serves the same page index modulo its own page count).
 - Rivalries page: list header now reads "GUILDMATE · OBSERVED KILLS" for Our hunters and "RIVAL GUILD · LIFETIME/THIS WEEK" for guilds; the empty detail pane no longer says "Select a rivalry" in hunters mode ("Select a hunter" / "No hunter to show").
 - Bounty Board toolbar: the Pledges segment stays inside the window at 1180/860/720px in the simulated client (P.Toolbar flows segments by width); native visual confirmation still pending.
+
+## 2026-12-07 — Guild leaderboard large-roster resolution (Codex)
+
+- On integrated dispatch `7e9b04e`, `K.PvP.Rankings()` repeatedly called the core linear `CurrentGuildMember()` resolver for every retained row and again for every live roster entry. At 1,200 members, this caused quadratic `GetGuildRosterInfo()` reads on a single ranking request.
+- The query now indexes verified native roster entries once, uses the direct index for exact current names, and keeps the existing verified alias resolution path for historical names. Duplicate-name ambiguity is not attributed. The read-only projection, tie ordering, zero/unknown semantics, and SavedVariables are unchanged.
+- Added `tests/leaderboard_roster_scale.lua` for 1,200 roster members; registered in `tests/run_all.sh`. Focused Lua 5.1.5 checks: leaderboard scale 4/4, `pvp_leaderboard.lua` passed, weekly archive 10/10, competitive ranks 10 cases passed, identity rename 27/27. Changed Lua syntax, runner syntax, and `git diff --check` passed; no full gate or stress simulation.
