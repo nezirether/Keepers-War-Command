@@ -186,3 +186,11 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 - **Header and rows** — Faction header plate with live 24-hour counts; textured activity rows on the faction row plate tinted by kind (honorable kill, killing blow without honor, guild death, enemy sighting) with a kind chip and accent stripe, the verified enemy portrait or the native kind icon, zone, provenance and age. Sightings come from bounty sightings and the player's own scout reports. Filters: All, Kills, Deaths, Sightings.
 - **Field Intel** — Report buttons open the existing scout and death forms on demand; danger-zone cards show real death and kill counts per zone for the last 24 hours with a proportional bar; enemy and watchlist rows carry portraits.
 - **Shared helpers** — `UI/Pages/Plates.lua` (faction plate slices and header) for later pages. No engine files touched.
+
+## 2026-12-07 — PRs #29, #30, #31 integrated; painted outcome marks; battle record; private notes (Claude)
+
+- **Engine integration** — PR #29 (enemy GUID persistence), #30 (personal combat statistics, kill streaks) and #31 (private per-character enemy notes) merged locally on top of the branch with no conflicts; `personal_combat_stats`, `personal_enemy_notes` and `v3_identity` are registered in `tests/run_all.sh`.
+- **World PvP rows** — The portrait is the verified race and class of the relevant player (the killed enemy for a kill, the fallen guildmate for a death); unknown stays on the neutral skull. A painted green check (`Mark_Kill`, subdued without honor) or red X (`Mark_Death`) overlays it; generated procedurally as 64x64 TGAs, no third-party art.
+- **Battle record** — Field Intel shows kills, deaths, K/D and current / best streak from `K.PersonalPvP.CombatStats()`, with an honest tooltip (KWC-recorded events only; streaks tracked since the first recorded event).
+- **Private notes** — The enemy dossier shows a private note with Add, Edit, Save and Delete; notes are searched from the enemy search box (a note can surface an enemy with no recorded encounters); rows carry a [NOTE] tag. Stored only in the character-private store.
+- **Addon Checker** — Verified: the results list scrolls independently of the Settings page.

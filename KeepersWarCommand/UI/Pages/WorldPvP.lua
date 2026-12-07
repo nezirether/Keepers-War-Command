@@ -11,10 +11,11 @@ local state={feed='ALL',query='',enemyQuery='',enemyIndex=1,watchIndex=1,view='F
 local list,side,header
 local SKULL='Interface\\Icons\\INV_Misc_Bone_HumanSkull_01'
 local ICON='Interface\\Icons\\'
+local MARKS='Interface\\AddOns\\KeepersWarCommand\\Media\\WarRoomClassic\\WorldPvP\\'
 -- The four kinds of intelligence, each visibly its own: icon, label, accent and the plate tint.
 local KINDS={
- honor={label='HONORABLE KILL',tone={0.55,0.86,0.5},tint={0.78,1,0.8},icon=ICON..'INV_Sword_04'},
- blow={label='KILLING BLOW - NO HONOR',tone={0.74,0.82,0.6},tint={0.92,1,0.9},icon=ICON..'Ability_Rogue_Ambush'},
+ honor={label='HONORABLE KILL',tone={0.55,0.86,0.5},tint={0.78,1,0.8},icon=SKULL},
+ blow={label='KILLING BLOW - NO HONOR',tone={0.74,0.82,0.6},tint={0.92,1,0.9},icon=SKULL},
  death={label='GUILD DEATH',tone={0.93,0.42,0.38},tint={1,0.76,0.72},icon=SKULL},
  sighting={label='ENEMY SIGHTING',tone={0.96,0.76,0.36},tint={1,0.93,0.76},icon=ICON..'INV_Misc_Eye_01'},
 }
@@ -43,7 +44,23 @@ local function recentDeathPosition()
  end
  return best
 end
-local function dossiers() return K.PersonalPvP.IntelligenceDossiers(state.enemyQuery,KWCDB,Kit.StampEpoch) end
+local function dossiers()
+ local list=K.PersonalPvP.IntelligenceDossiers(state.enemyQuery,KWCDB,Kit.StampEpoch)
+ -- A private note that matches the search surfaces its enemy even without recorded encounters.
+ local N=K.PersonalEnemyNotes
+ if N and state.enemyQuery~='' then
+  local have={}
+  for _,e in ipairs(list) do have[tostring(e.name):lower()]=true end
+  for _,rec in ipairs(N.List(state.enemyQuery)) do
+   local lname=rec.name:lower()
+   if not have[lname] then
+    have[lname]=true
+    list[#list+1]={key=lname,name=rec.name,kills=0,noHonorBlows=0,deaths=0,latest=0,hasGuild=false}
+   end
+  end
+ end
+ return list
+end
 -- Reuse the already packaged master-library motifs in compact section headers.
 local function sectionIcon(section,asset)
  local h=section.head
@@ -80,8 +97,9 @@ local function allRows()
  for _,r in ipairs(KWCDB.worldPvPDeaths or {}) do
   local t=r.epoch or Kit.StampEpoch(r.at) or 0
   local ev,tone,named=evidence(r)
+  -- The portrait is the guildmate who fell (their verified race and class), with the red X across it.
   out[#out+1]={at=t,kind='death',title=P.Short(r.victim)..' was slain',zone=tostring(r.zone or '?'),detail=ev,detailTone=tone,
-   record=r,enemy=ev:match('^Confirmed killer: ') and named or nil,portrait=named}
+   record=r,enemy=ev:match('^Confirmed killer: ') and named or nil,portrait=r.victim}
  end
  -- Sightings: guild-reported sightings on active bounties, and this player's own scout reports.
  for _,b in ipairs(KWCDB.bounties or {}) do
@@ -128,6 +146,9 @@ local function buildRow(row)
  row.stripe=row:CreateTexture(nil,'ARTWORK');row.stripe:SetWidth(3);row.stripe:SetPoint('TOPLEFT',row,'TOPLEFT',3,-4);row.stripe:SetPoint('BOTTOMLEFT',row,'BOTTOMLEFT',3,4)
  row.faceOpts={unknownIcon=SKULL}
  row.face=K.Design.Portrait.Build(row,32,row.faceOpts);row.face:SetPoint('LEFT',row,'LEFT',12,0)
+ -- Painted outcome mark across the portrait: a green check for a kill, a red X for a death.
+ row.markHolder=CreateFrame('Frame',nil,row);row.markHolder:SetFrameLevel(row.face:GetFrameLevel()+4);row.markHolder:SetAllPoints(row.face)
+ row.mark=row.markHolder:CreateTexture(nil,'OVERLAY');row.mark:SetSize(38,38);row.mark:SetPoint('CENTER',row.face,'CENTER',2,-1)
  row.title=Kit.Text(row,OWNER,'display',14,'text');row.title:SetJustifyH('LEFT');if row.title.SetWordWrap then row.title:SetWordWrap(false) end
  row.sub=S.Text(row,'small','muted');row.sub:SetJustifyH('LEFT');if row.sub.SetWordWrap then row.sub:SetWordWrap(false) end
  row.chip=S.Text(row,'kicker','faint');row.chip:SetJustifyH('RIGHT')
@@ -169,6 +190,10 @@ local function fill(row,it)
  row.faceOpts.unknownIcon=k.icon
  row.identity=it.portrait and K.Design.Portrait.AnyIdentity(it.portrait) or nil
  row.face:Set(row.identity,it.portrait or it.title)
+ if it.kind=='death' then row.mark:SetTexture(MARKS..'Mark_Death');row.mark:SetVertexColor(1,1,1,1);row.mark:Show()
+ elseif it.kind=='honor' then row.mark:SetTexture(MARKS..'Mark_Kill');row.mark:SetVertexColor(1,1,1,1);row.mark:Show()
+ elseif it.kind=='blow' then row.mark:SetTexture(MARKS..'Mark_Kill');row.mark:SetVertexColor(0.78,0.86,0.66,0.85);row.mark:Show() -- no honor: the same check, subdued
+ else row.mark:Hide() end
  row.title:SetText(it.title)
  row.sub:SetText(it.zone..'   '..S.Code(it.detailTone or 'faint')..tostring(it.detail or '')..'|r')
  row.chip:SetText(k.label);row.chip:SetTextColor(k.tone[1],k.tone[2],k.tone[3],1)
@@ -234,7 +259,7 @@ function page.Build(self,host)
   local b=S.Button(c,tab[2],'secondary',function() state.view=key;self:Update();scroll:SetVerticalScroll(0) end,96,28,true)
   side.tabs[#side.tabs+1]=b;b.view=key
  end
- side.enemySearch=S.Field(c,'Find recorded enemy',330,48,'Name or partial name')
+ side.enemySearch=S.Field(c,'Find recorded enemy or note',330,48,'Name, partial name or note text')
  -- Results follow typing; Enter and Search still work.
  side.enemySearch.edit:HookScript('OnTextChanged',function(_,byUser)
   if not byUser then return end
@@ -254,6 +279,38 @@ function page.Build(self,host)
   b.text:SetJustifyH('LEFT');if b.text.SetWordWrap then b.text:SetWordWrap(false) end;side.enemyRows[i]=b
  end
  side.dossier=P.Section(c,'Enemy dossier',330);sectionIcon(side.dossier,'Dossier')
+ -- Private notes: this character only, never shared. Search the notes from the enemy search box above.
+ side.noteHead=S.Text(c,'kicker','faint');side.noteHead:SetText('PRIVATE NOTE  -  THIS CHARACTER ONLY')
+ side.noteText=S.Para(c,330,'text',13)
+ side.noteEdit=S.Button(c,'Add note','secondary',function() state.noteOpen=not state.noteOpen;page:Update() end,110,28)
+ side.noteField=S.Field(c,'Note (240 characters, never shared)',330,240,'What do you know about this enemy?')
+ side.noteSave=S.Button(c,'Save note','primary',function()
+  local e=side.noteTarget;if not e then return end
+  local ok,err=K.PersonalEnemyNotes.Set(e.name,side.noteField:Get(),e.guid)
+  if not ok then side.noteField:Error(tostring(err or 'Could not save the note.'));return end
+  state.noteOpen=false;page:Update()
+ end,110,28)
+ side.noteDelete=S.Button(c,'Delete note','ghost',function()
+  local e=side.noteTarget;if e then K.PersonalEnemyNotes.Remove(e.name,e.guid) end
+  state.noteOpen=false;page:Update()
+ end,110,28)
+ side.noteCancel=S.Button(c,'Cancel','ghost',function() state.noteOpen=false;page:Update() end,80,28)
+ side.noteField.edit:SetScript('OnEnterPressed',function() side.noteSave:Click() end)
+ -- Your battle record: kills, deaths, K/D and streaks from KWC-recorded open-world events.
+ side.record=CreateFrame('Frame',nil,c);side.record:SetSize(330,60)
+ side.record.plate=P.Slices(side.record,'BACKGROUND',0)
+ side.record.cells={}
+ for i,label in ipairs({'KILLS','DEATHS','K / D','STREAK  now / best'}) do
+  local cell={value=Kit.Text(side.record,OWNER,'narrow',20,'text'),label=S.Text(side.record,'kicker','faint')}
+  S.Kick(cell.label,label);side.record.cells[i]=cell
+ end
+ side.record:EnableMouse(true)
+ side.record:SetScript('OnEnter',function(self)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText('Your battle record',1,1,1)
+  GameTooltip:AddLine(self.tip or '',0.85,0.82,0.76,true);GameTooltip:Show()
+ end)
+ side.record:SetScript('OnLeave',function() if GameTooltip then GameTooltip:Hide() end end)
  side.dossierStats=P.StatList(c)
  side.dossierCard=P.IdentityCard(c,330,{unknownIcon=SKULL})
  side.openBounty=S.Button(c,'Open contract','secondary',function() if side.bountyID then W.Show('bounties',{select=side.bountyID}) end end,150,28)
@@ -341,8 +398,8 @@ function page.Build(self,host)
  side.zone:Set(P.HereZone())
  local zoneFrames={side.zonesHead,side.zoneEmpty}
  for _,z in ipairs(side.zoneCards) do zoneFrames[#zoneFrames+1]=z end
- side.groups={FIELD={side.openScout,side.openDeath,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutCancel,side.scoutNote,side.reports,side.deathHead,side.killer,side.report,side.deathCancel},
-  ENEMY={side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},
+ side.groups={FIELD={side.record,side.openScout,side.openDeath,side.mapNote,side.mapPin,side.mapCopy,side.scoutHead,side.zone,side.enemy,side.cnt,side.file,side.scoutCancel,side.scoutNote,side.reports,side.deathHead,side.killer,side.report,side.deathCancel},
+  ENEMY={side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel,side.postBounty,side.enemySearch,side.enemyFind,side.enemyClear,side.dossier,side.dossierStats,side.openBounty,side.enemyPrev,side.enemyNext,side.watchDossier},
   WATCH={side.watchOpen,side.watchName,side.watchAdd,side.watchList,side.watchPrev,side.watchNext,side.watchRemove}}
  for _,f in ipairs(zoneFrames) do side.groups.FIELD[#side.groups.FIELD+1]=f end
  for _,b in ipairs(side.enemyRows) do side.groups.ENEMY[#side.groups.ENEMY+1]=b end
@@ -370,7 +427,7 @@ local function browser(st,buttons,results,index,watched,known)
    local active=watched and bountyFor(e.name)
    b.portrait:Set(PT.AnyIdentity(e.name),e.name);b.portrait:Show()
    b:SetLabel(K.Clean(e.name,28)..(watched and K.PersonalPvP.IsWatched(e.name) and '  [WATCHED]' or '')..
-    (active and (active.status or 'ACTIVE')=='ACTIVE' and '  [BOUNTY]' or '')..(seen and ('  '..S.Code('faint')..seen..'|r') or ''))
+    (active and (active.status or 'ACTIVE')=='ACTIVE' and '  [BOUNTY]' or '')..(K.PersonalEnemyNotes and K.PersonalEnemyNotes.Get(e.name) and '  [NOTE]' or '')..(seen and ('  '..S.Code('faint')..seen..'|r') or ''))
    b:SetSelected(n==index);st:Place(b,34,3)
   else b:Hide();b.portrait:Hide() end
  end
@@ -445,6 +502,28 @@ function page.Update(self)
  st:Place(side.dossier,nil,6)
  side.dossierStats:SetWidth(st.width);side.dossierStats:Set(groups)
  if #groups>0 then st:Place(side.dossierStats,nil,8) else side.dossierStats:Hide() end
+ -- private note
+ do
+  local N=K.PersonalEnemyNotes
+  local rec=e and N and N.Get(e.name,e.guid)
+  side.noteTarget=e
+  if e and N then
+   st:Place(side.noteHead,14,6)
+   side.noteText:SetText(rec and K.Clean(rec.note,240) or S.Code('faint')..'No private note yet.|r')
+   st:Place(side.noteText,nil,6)
+   side.noteEdit:SetLabel(rec and 'Edit note' or 'Add note')
+   if state.noteOpen then
+    if not side.noteLoadedFor or side.noteLoadedFor~=e.key then side.noteField:Set(rec and rec.note or '');side.noteLoadedFor=e.key end
+    st:Place(side.noteField,52,6);st:Actions({side.noteSave,rec and side.noteDelete or nil,side.noteCancel},8)
+    if not rec then side.noteDelete:Hide() end
+   else
+    side.noteLoadedFor=nil;side.noteField:Hide();side.noteSave:Hide();side.noteDelete:Hide();side.noteCancel:Hide()
+    st:Actions({side.noteEdit},8)
+   end
+  else
+   for _,f in ipairs({side.noteHead,side.noteText,side.noteEdit,side.noteField,side.noteSave,side.noteDelete,side.noteCancel}) do f:Hide() end
+  end
+ end
  local contract={}
  if side.bountyID then contract[#contract+1]=side.openBounty else side.openBounty:Hide() end
  if side.bountyName then contract[#contract+1]=side.postBounty else side.postBounty:Hide() end
@@ -481,6 +560,24 @@ function page.Update(self)
  side.openScout:SetLabel(state.scoutOpen and 'Hide scout form' or 'File scout report')
  side.openDeath:SetLabel(state.deathOpen and 'Hide death form' or 'Report my death')
  st:Actions({side.openScout,side.openDeath},10)
+ do
+  local rc=side.record
+  local cs=K.PersonalPvP.CombatStats()
+  P.FitSlices(rc.plate,P.PlatePath('row_normal'),20,20,512,64,st.width,60)
+  P.TintSlices(rc.plate,0.9,0.92,1)
+  local kd=cs.kd and string.format('%.2f',cs.kd) or (cs.recordedKills>0 and 'no deaths' or '-')
+  local streak=cs.streakTracked and (tostring(cs.currentStreak or 0)..' / '..tostring(cs.bestStreak or 0)) or 'tracking starts now'
+  local vals={tostring(cs.recordedKills),tostring(cs.recordedDeaths),kd,streak}
+  local colors={{0.55,0.86,0.5},{0.93,0.42,0.38},{0.95,0.9,0.78},{0.96,0.76,0.36}}
+  local q=st.width/4
+  for i,cell in ipairs(rc.cells) do
+   cell.value:ClearAllPoints();cell.value:SetPoint('TOPLEFT',rc,'TOPLEFT',10+(i-1)*q,-10);cell.value:SetWidth(q-8);cell.value:SetJustifyH('LEFT')
+   cell.value:SetText(vals[i]);cell.value:SetTextColor(colors[i][1],colors[i][2],colors[i][3],1)
+   cell.label:ClearAllPoints();cell.label:SetPoint('TOPLEFT',cell.value,'BOTTOMLEFT',0,-2);cell.label:SetWidth(q-8)
+  end
+  rc.tip=(cs.honorableKills..' honorable kills and '..cs.noHonorKills..' kills without honor, '..cs.recordedDeaths..' deaths. Counted from KWC-recorded open-world events only: it is not a complete game ledger.')..(cs.trackingSince and ('\nStreaks have been tracked since '..date('%Y-%m-%d',cs.trackingSince)..' and reset when you die.') or '\nStreaks start counting from your next recorded kill.')
+  st:Place(rc,60,10)
+ end
  if state.scoutOpen then
   st:Place(side.scoutHead,14,8);st:Place(side.zone,52,8);st:Place(side.enemy,52,8);st:Place(side.cnt,52,12);st:Actions({side.file,side.scoutCancel},8)
   st:Place(side.scoutNote,nil,14)
@@ -515,3 +612,5 @@ function page.Update(self)
  side.reports:Set(#r>0 and table.concat(r,'\n') or S.Code('faint')..'None yet.|r');st:Place(side.reports,nil,10)
 end
 W.Register(page)
+
+function page.Parts() return side,state end -- read-only access for focused tests

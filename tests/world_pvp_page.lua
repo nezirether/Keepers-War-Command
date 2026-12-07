@@ -31,7 +31,7 @@ for _,it in ipairs(rows) do kinds[it.kind]=(kinds[it.kind] or 0)+1 end
 H.Check('honorable kills, killing blows, deaths and sightings are four distinct kinds',kinds.honor==1 and kinds.blow==1 and kinds.death==2 and (kinds.sighting or 0)>=1,
  'honor='..tostring(kinds.honor)..' blow='..tostring(kinds.blow)..' death='..tostring(kinds.death)..' sight='..tostring(kinds.sighting))
 local K_=page.Kinds
-H.Check('each kind has its own label, icon and tint',K_.honor.label~=K_.blow.label and K_.death.icon~=K_.honor.icon and K_.sighting.icon~=K_.death.icon and K_.honor.tint[2]~=K_.death.tint[2])
+H.Check('each kind has its own label and tint; unknown portraits fall back to the neutral skull or eye, never a weapon',K_.honor.label~=K_.blow.label and K_.sighting.icon~=K_.death.icon and K_.honor.tint[2]~=K_.death.tint[2] and K_.honor.icon:find('Skull',1,true) and not (K_.honor.icon..K_.blow.icon):find('Sword',1,true))
 local function texts() local t={};for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' and o:IsVisible() then t[o:GetText() or '']=true end end;return t end
 local t=texts()
 H.Check('the activity rows show their kind chip (HONORABLE KILL / NO HONOR / GUILD DEATH / SIGHTING)',t['HONORABLE KILL'] and t['KILLING BLOW - NO HONOR'] and t['GUILD DEATH'] and t['ENEMY SIGHTING'])
@@ -58,9 +58,48 @@ H.Check('danger zones are listed with their real death and kill counts',(functio
 local sawKnown,sawIcon=false,false
 for _,o in ipairs(c.allWidgets) do
  if o.kind=='Texture' and type(o.texture)=='string' and o:IsVisible() then
-  if o.texture:find('Eye',1,true) or o.texture:find('Ambush',1,true) or o.texture:find('INV_Sword_04',1,true) then sawIcon=true end
+  if o.texture:find('Eye',1,true) or o.texture:find('Skull',1,true) then sawIcon=true end
  end
 end
 H.Check('unknown identities show the native kind icon instead of a letter or a guess',sawIcon)
+-- Painted outcome marks: a green check on kills (subdued without honor), a red X on deaths, none on sightings.
+local marks={}
+for _,o in ipairs(c.allWidgets) do if o.kind=='Texture' and type(o.texture)=='string' and o:IsVisible() then
+ if o.texture:find('Mark_Kill',1,true) then marks.kill=(marks.kill or 0)+1 elseif o.texture:find('Mark_Death',1,true) then marks.death=(marks.death or 0)+1 end end end
+H.Check('kills carry the green check (honor and no-honor) and deaths the red X',marks.kill==2 and marks.death==2,tostring(marks.kill)..'/'..tostring(marks.death))
+local function fileOk(name) local f=io.open('KeepersWarCommand/Media/WarRoomClassic/WorldPvP/'..name..'.tga','rb');if not f then return false end;local h=f:read(18);f:close();return h:byte(3)==2 and h:byte(17)==32 and h:byte(13)==64 end
+H.Check('the overlay textures ship as 64x64 32-bit TGAs',fileOk('Mark_Kill') and fileOk('Mark_Death'))
+-- A fallen guildmate's portrait is their own verified race and class.
+c.env.KWCDB.worldPvPDeaths[1].victim='Ash Ember'
+-- Your battle record: K/D and streaks from the personal combat statistics (PR #30).
+local side,state=page.Parts()
+K.PersonalPvP.Record('honor',1,'Rival Orc');K.PersonalPvP.Record('honor',1,'Scout Gnome');K.PersonalPvP.Record('deaths',1)
+state.view='FIELD';page:Update();w:Advance(0.3)
+local cs=K.PersonalPvP.CombatStats()
+H.Check('the personal statistics feed the battle record card (kills, deaths, K/D, streaks)',cs.recordedKills==2 and cs.recordedDeaths==1 and cs.kd==2 and side.record:IsShown()
+ and side.record.cells[1].value:GetText()=='2' and side.record.cells[2].value:GetText()=='1' and side.record.cells[3].value:GetText()=='2.00' and side.record.cells[4].value:GetText():find('/',1,true)~=nil,
+ tostring(side.record.cells[4].value:GetText()))
+-- Private enemy notes (PR #31): add, edit and search from the enemy dossier.
+state.view='ENEMY';state.enemyQuery='Rival Orc';state.enemyIndex=1;state.enemyKey=nil;side.enemySearch:Set('Rival Orc');page:Update();w:Advance(0.3)
+H.Check('the enemy dossier offers a private note ("No private note yet")',side.noteHead:IsShown() and side.noteEdit:IsShown() and (side.noteText:GetText() or ''):find('No private note yet',1,true)~=nil)
+side.noteEdit.scripts.OnClick(side.noteEdit);page:Update()
+H.Check('Add note opens the note field',side.noteField:IsShown() and side.noteSave:IsShown())
+side.noteField:Set('Stealths at the Ashenvale bridge');side.noteSave.scripts.OnClick(side.noteSave);page:Update()
+local N=K.PersonalEnemyNotes
+H.Check('Save stores the note privately for this character',N.Get('Rival Orc') and N.Get('Rival Orc').note=='Stealths at the Ashenvale bridge' and (side.noteText:GetText() or ''):find('bridge',1,true)~=nil)
+-- A note on an enemy with no encounters is found by searching the note text.
+N.Set('Ghost Mage','hides behind the lumber mill')
+state.enemyQuery='lumber';state.enemyIndex=1;state.enemyKey=nil;side.enemySearch:Set('lumber');page:Update()
+H.Check('searching note text finds that enemy even without recorded encounters',(function() for _,b in ipairs(side.enemyRows) do if b:IsShown() and (b.text:GetText() or ''):find('Ghost Mage',1,true) then return true end end return false end)())
+local function contains(t,needle,seen)
+ seen=seen or {};if seen[t] then return false end;seen[t]=true
+ for k,v in pairs(t) do
+  if type(v)=='string' and v:find(needle,1,true) then return true end
+  if type(v)=='table' and contains(v,needle,seen) then return true end
+ end
+ return false
+end
+local dbn=c.env.KWCDB
+H.Check('notes live only in the character-private store: not in guild partitions or the identity book',contains(dbn.personalEnemyNotes,'bridge') and not contains(dbn.guildPartitions or {},'bridge') and not contains(dbn.identity or {},'bridge'))
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('world_pvp_page: done')

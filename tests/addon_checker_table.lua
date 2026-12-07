@@ -43,5 +43,11 @@ local t=sp.ac.table
 t:Update()
 H.Check('the page table lists every row in a scrollable list with a fixed height',t.list.data and #t.list.data==#done.rows and t:GetHeight()>0 and t.list:GetHeight()==R.ROWS*(R.ROW_H+1))
 H.Check('card is tall enough for the table (no clipping)',sp.ac:GetHeight()>=t:GetHeight())
+-- The results list scrolls on its own: the wheel moves the table, not the Settings page behind it.
+local pageScroll=sp.content:GetParent()
+local before=pageScroll.GetVerticalScroll and pageScroll:GetVerticalScroll() or 0
+H.Check('the table has its own mouse-wheel scrolling',type(t.list.scripts.OnMouseWheel)=='function')
+t.list.scripts.OnMouseWheel(t.list,-1)
+H.Check('scrolling the table leaves the page scroll position alone',(pageScroll.GetVerticalScroll and pageScroll:GetVerticalScroll() or 0)==before)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('addon_checker_table: done')
