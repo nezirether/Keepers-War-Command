@@ -22,6 +22,13 @@ local function money(text)
  end
  return text
 end
+local function rewardText(text)
+ if type(text)~='string' or text:match('^%s*$') then return S.Code('faint')..'Unspecified|r' end
+ local L=K.V3 and K.V3.Ledger
+ local copper=L and L.Parse and L.Parse(text)
+ if copper==0 then return S.Code('faint')..'No gold offered|r' end
+ return money(text)
+end
 local BOUNTY_ICON='Interface\\Icons\\INV_Misc_Bone_HumanSkull_01' -- neutral Warcraft bounty icon for an unknown target
 local function find(id) for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do if e.id==id then return e end end end
 local function target(e) return e.details and e.details.target or tostring(e.text or ''):match('^([^@%-|]+)') or e.text end
@@ -199,6 +206,7 @@ local function buildView(pane)
  view.potPay=S.Button(c,'Record payment','secondary',function() page.Pay() end,150,30);view.potPay.keepWidth=true
  view.potNote=S.Para(c,w,'faint',12)
  view.potNote:SetText('Pledges are self-reported and payments manually recorded. No escrow or gold transfer.')
+ view.manageHead=S.Text(c,'kicker','faint');view.manageHead:SetText('POSTER AND OFFICER ACTIONS')
  view.manage=CreateFrame('Frame',nil,c);view.manage:SetSize(w,40)
  local M=view.manage
  view.btn.edit=S.Button(M,'Edit','secondary',function() state.mode='edit';form.filled=false;page:Update() end,80)
@@ -222,7 +230,7 @@ local function buildView(pane)
  view.btn.report.tipBody='Prepares a /g line in your chat box. Nothing is sent until you press Enter.'
  view.empty=S.Empty(c,'No bounty selected','Post a bounty on an enemy player. Guildmates are alerted when the target shows up on their screen in the open world.',w)
 end
-local ALL_VIEW={'card','actions','contrib','tabs','terms','claims','sightings','combat','pot','payAmount','potWho','potPay','potNote','manage','empty'}
+local ALL_VIEW={'card','actions','contrib','tabs','terms','claims','sightings','combat','pot','payAmount','potWho','potPay','potNote','manageHead','manage','empty'}
 local function renderView(e)
  local st,pin=view.stack,view.pinStack
  st:Reset();pin:Reset()
@@ -248,10 +256,10 @@ local function renderView(e)
  -- pinned: identity + reward summary
  local lines={}
  local where=s1 and ('Last seen '..tostring(s1.zone or 'Unknown')..S.Code('faint')..'  '..Kit.Age(s1.receivedAt)..' ago|r') or (d0.location and d0.location~='' and ('Last known '..d0.location)) or (S.Code('faint')..'No sighting reported|r')
- lines[#lines+1]='Reward '..((d0.reward and d0.reward~='') and money(d0.reward) or S.Code('faint')..'unspecified|r')..(led and ('   Pot '..L.Money(led.pledgedCopper)) or '')
+ lines[#lines+1]=S.Code('faint')..'Reward|r  '..rewardText(d0.reward)..(led and ('   '..S.Code('faint')..'Pot|r '..L.Money(led.pledgedCopper)) or '')
  lines[#lines+1]=where
  view.card:SetWidthFit(pin.width)
- view.card:Set(name,id,id and id.level,lines,{kicker='Bounty  -  '..status,head={S.Code('text')..name..'|r'}})
+ view.card:Set(name,id,id and id.level,lines,{kicker='Bounty  -  '..status,name=K.Clean(name,32)})
  pin:Place(view.card,view.card:GetHeight(),8)
  -- pinned: primary actions
  local B=view.btn
@@ -282,7 +290,9 @@ local function renderView(e)
   MB.edit:SetShown(active and manage);MB.complete:SetShown(active and manage);MB.cancel:SetShown(active and manage)
   MB.record:SetShown(true);MB.report:SetShown(true);MB.delete:SetShown(O().CanDelete(e))
   local mh=P.Flow({MB.edit,MB.complete,MB.cancel,MB.record,MB.report,MB.delete},view.manage,st.width,0,8)
-  view.manage:SetHeight(mh);st:Place(view.manage,mh,10)
+  view.manage:SetHeight(mh)
+  if (active and manage) or MB.delete:IsShown() then st:Place(view.manageHead,14,6) end
+  st:Place(view.manage,mh,10)
  elseif tab=='sights' then
   local s={}
   for i,x in ipairs(e.sightings or {}) do

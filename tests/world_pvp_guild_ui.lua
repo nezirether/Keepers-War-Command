@@ -29,6 +29,12 @@ H.Check('every history-reading page opens in the new guild',ok and #c.errors==0,
 c.inGuild=false;K.RefreshGuildScope()
 local ok2=pcall(function() for _,id in ipairs({'dashboard','records','pvp'}) do W.Show(id);w:Advance(0.5) end end)
 H.Check('pages tolerate having no guild history at all',ok2 and #c.errors==0,tostring(c.errors[1]))
+db.unscopedGuildArchive=db.unscopedGuildArchive or {};db.unscopedGuildArchive.worldPvPHistoryBeforeGuildScope={{guildAttribution='unknown',worldPvPKills={{victim='Old Foe',count=1}}}}
+db.worldPvPKills,db.worldPvPDeaths={},{}
+W.Show('pvp');W.Refresh();w:Advance(1)
+local explained
+for _,o in ipairs(c.allWidgets) do if o:IsVisible() and o.GetText then local s2=o:GetText();if type(s2)=='string' and s2:find('archived safely',1,true) then explained=true end end end
+H.Check('an empty feed explains archived pre-guild history without restoring it',explained and #db.worldPvPKills==0)
 H.Check('personal career is untouched by guild switches',db.personalPvPCareer['Player-1-0000000A'].honor==9)
 H.Check('the other guild feed stays stored in its partition',db.guildPartitions['4242'].worldPvPKills[1].victim=='Alpha Foe')
 print('world_pvp_guild_ui: done')

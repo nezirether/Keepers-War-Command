@@ -264,7 +264,7 @@ function page.HistoryLines(name,guid,query)
 end
 function page.Build(self,host)
  local left,right=P.Split(host,360)
- P.FitDetail(host,right,0.40,340,430,function() if side and self.host and self.host:IsShown() then self:Update() end end)
+ P.FitDetail(host,right,0.38,300,430,function() if side and self.host and self.host:IsShown() then self:Update() end end)
  header=P.FactionHeader(left,'world_pvp_header',56)
  header:SetPoint('TOPLEFT',left,'TOPLEFT',0,0);header:SetPoint('TOPRIGHT',left,'TOPRIGHT',0,0)
  local bar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search players and zones',
@@ -479,17 +479,25 @@ function page.OnShow(self,arg)
 end
 function page.Update(self)
  if not list then return end
- list:SetData(rows())
+ local feed=rows()
+ list:SetData(feed)
+ if #feed==0 and state.query=='' and state.feed=='ALL' then
+  local arch=KWCDB.unscopedGuildArchive and KWCDB.unscopedGuildArchive.worldPvPHistoryBeforeGuildScope
+  local hasArchive=type(arch)=='table' and #arch>0
+  if hasArchive then
+   list.empty:Set('No world PvP recorded for this guild yet','Combat history is now kept separately for each guild. Older records from before that change could not be matched to a guild, so they are archived safely and not shown here. Nothing was deleted, and nothing is attributed to a guild without the owner approving it. Your personal career statistics are separate and unaffected.')
+  else list.empty:Set('No world PvP recorded yet','Guild kills appear when a guildmate earns an honorable kill in the open world; deaths when a guildmate running KWC dies to a player outside instances. Sightings come from bounty reports and your scout reports.') end
+ elseif #feed==0 then list.empty:Set('Nothing matches','Clear the search or choose All to see the full feed.') end
  local day=dayCounts(time())
  header:Set('World PvP Intelligence',
-  (header:GetWidth()<430 and (S.Code('faint')..'24h|r  '..S.Code('good')..day.honor..' HK|r  '..S.Code('good')..day.blow..' NH|r  '..S.Code('danger')..day.death..' D|r  '..S.Code('warn')..day.sighting..' S|r')
+  (header:GetWidth()<500 and (S.Code('faint')..'24h|r  '..S.Code('good')..day.honor..' HK|r  '..S.Code('good')..day.blow..' NH|r  '..S.Code('danger')..day.death..' D|r  '..S.Code('warn')..day.sighting..' S|r')
    or (S.Code('faint')..'24h|r   '..S.Code('good')..day.honor..' honor|r   '..S.Code('good')..day.blow..' no honor|r   '..S.Code('danger')..day.death..' deaths|r   '..S.Code('warn')..day.sighting..' sightings|r')))
  local st=side.stack;st.width=math.max(1,st.parent:GetWidth()>0 and st.parent:GetWidth() or 314);st:Reset()
  -- Hide controls from inactive views before reflow; Stack:Reset alone does not hide them.
  for key,group in pairs(side.groups) do if key~=state.view then for _,f in ipairs(group) do f:Hide() end end end
  for _,b in ipairs(side.tabs) do b:SetSelected(b.view==state.view) end
- do local tw=math.max(70,math.floor((st.width-16)/3));for _,b in ipairs(side.tabs) do b:SetWidth(tw) end end
- st:Actions(side.tabs,12)
+ do local tw=math.max(60,math.floor((st.width-12)/3));for _,b in ipairs(side.tabs) do b:SetWidth(tw) end end
+ st:Actions(side.tabs,6)
  if state.view=='ENEMY' then
  local results=dossiers()
  state.enemyIndex=selectIndex(results,state.enemyKey,state.enemyIndex)

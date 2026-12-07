@@ -110,7 +110,7 @@ side.dossierBack.scripts.OnClick(side.dossierBack)
 H.Check('Back returns to the results with the search kept',not state.dossierOpen and side.enemySearch:IsShown() and state.enemyQuery=='lumber' and not side.dossierBack:IsShown())
 -- Tabs share the row evenly instead of wrapping.
 local tw=side.tabs[1]:GetWidth()
-H.Check('the three side tabs share one row',side.tabs[2]:GetWidth()==tw and side.tabs[3]:GetWidth()==tw and tw>=70)
+H.Check('the three side tabs share one row',side.tabs[2]:GetWidth()==tw and side.tabs[3]:GetWidth()==tw and tw>=60)
 state.view='FIELD';page:Update()
 -- Dossier identity and actions: the name sits beside the portrait and Watch is reachable straight under the card.
 state.view='ENEMY';state.dossierOpen=true;state.enemyQuery='lumber';page:Update()

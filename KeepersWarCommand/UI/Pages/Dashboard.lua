@@ -341,7 +341,7 @@ local function activityCard(parent)
   if self.rows~=rows then self.rows=rows;page.countsChanged=true end
   self.list:SetData(items);self.list:SetShown(#items>0);self.empty:SetShown(#items==0)
  end
- function c:Height() return 56+(self.rows or 2)*(FEED_ROW+FEED_GAP) end
+ function c:Height() return 56+(self.rows or 2)*(FEED_ROW+FEED_GAP)+10 end
  return c
 end
 local function last24(records,ts)
@@ -484,14 +484,16 @@ function page.Layout(self)
  end
  local function pair(left,right)
   local function height(card)
-   return 44+math.max(2,card.lineCount or #card.lines)*26
+   local n=card.lineCount or #card.lines
+   return n==0 and 96 or (52+n*28)
   end
   local h=math.max(height(left),height(right))
   put(left,0,y,half,h,true);put(right,half+gap,y,w-half-gap,h,true)
   y=y+h+gap
  end
  pair(cards.cta,cards.bounty)
- local watchHeight=44+math.max(2,cards.watch.lineCount or #cards.watch.lines)*26
+ local wn=cards.watch.lineCount or #cards.watch.lines
+ local watchHeight=wn==0 and 96 or (52+wn*28)
  put(cards.watch,0,y,w,watchHeight,true)
  y=y+watchHeight+gap
  local hot=cards.hot

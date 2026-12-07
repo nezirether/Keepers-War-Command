@@ -223,3 +223,11 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **PR #34 (85aee2d)** merged cleanly into dispatch `11df740`: watched names bind to an enemy GUID only when EnemyIdentity already verifies it; renames keep the watch, show the current verified name, and unwatching removes every alias. Engine change is confined to `Engine/PersonalPvP.lua`.
 - **UI audit** — the World PvP Watch tab, enemy dossier ([Watched] tag, Watch/Unwatch) and alerts all go through `IsWatched`/`Watchlist`/`SetWatched`, so they follow renames with no presentation change. `tests/watchlist_identity_ui.lua` covers rename continuity, the private note following the GUID, the Watch tab naming, unwatch, and privacy (no packets, nothing in guild identity data). Archived legacy guild history was not touched or restored.
+
+## 2026-12-07 — Responsive World PvP fixes, bounty identity card, Dashboard padding, archive explanation (Claude)
+
+- **World PvP** — Side panel share 38% (300-430 px) so the feed is ~60% at narrow windows (the old 340 px floor made it ~50/50); the three tabs use a 6 px gap and `(width-12)/3` so they always fit one row; compact 24h counters below 500 px.
+- **Empty feed** — Explains that combat history is now per guild, older unattributable records are archived safely, nothing was deleted or attributed without owner approval, and personal career statistics are separate. No restoration.
+- **Bounty contract card** — Larger target name beside the verified portrait, reward shown as coins ("Unspecified" vs "No gold offered"), last seen, and a "Poster and officer actions" label separating management from the hunter actions; permissions unchanged.
+- **Dashboard** — Fixed row clipping I introduced by shortening cards: mini-card heights now follow their 28 px rows (52 + n x 28; 96 when empty) and the activity card has bottom padding.
+- Codex's `kwc3/world-pvp-feed-recovery` branch was not touched (engine scope).

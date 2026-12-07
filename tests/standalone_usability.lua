@@ -37,7 +37,7 @@ for _,seg in ipairs(v.tabs.segs) do if seg.value=='sights' then seg.scripts.OnCl
 W.Show('leaderboards');w:Advance(0.5)
 W.Show('bounties');w:Advance(0.5)
 page:Update()
-local card=v.card.text:GetText() or ''
+local card=(v.card.name:GetText() or '')..(v.card.text:GetText() or '')
 H.Check('returning to the Bounty Board keeps the selected target and the open tab',card:find('Enemy Mage',1,true)~=nil and (v.tabs and true) and v.pin:IsShown())
 -- A bounty form in progress survives leaving the page.
 local function visibleText(t) for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' and o:GetText()==t and o:IsVisible() then return true end end end
