@@ -259,3 +259,9 @@ Downloaded [CurseForge file 9793652](https://www.curseforge.com/wow/addons/keepe
 
 - **PR #38 (903f0d0)** merged into dispatch `c58ba60`; the only conflict was this handoff log (kept both sides). Read-only `Operations.MemberBountySummary`; no SavedVariables, protocol or permission change.
 - **Presentation** — The bounty dossier's Pot tab gains a "Your bounty ledger" section (pledged, active and completed pledges, recorded payouts to you) and every ledger amount now uses native gold/silver/copper icons (`GetCoinTextureString`) with a text fallback. Labels: pledges are "self-reported", payments are "manual record", and the section states KWC does not verify or move gold.
+
+## 2026-12-07 — Guild rivalry member standings (Codex)
+
+- Added read-only `K.Rivalries.MemberStandings(view, query, limit)` over existing guild-scoped rivalry aggregates. It ranks live-roster-verified members by observed rivalry kill reports and includes their opposing-guild breakdown. Verified identity aliases follow member renames; unmatched names are omitted.
+- No protocol, SavedVariables, permissions or UI changes. The projection does not infer deaths, assists, or complete PvP scores; live faction-wide transport remains unverified.
+- Focused checks on base `9cf6f13`: `tests/guild_rivalries.lua` 25/25, `tests/universal_guild.lua` passed, `tests/v3_engine_integration.lua` 14/14, Lua 5.1 syntax parse and `git diff --check` passed. No broad gate or stress test.
