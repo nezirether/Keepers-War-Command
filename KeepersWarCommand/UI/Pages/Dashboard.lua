@@ -92,7 +92,7 @@ blackwing lair;zul'gurub;ruins of ahn'qiraj;temple of ahn'qiraj;ahn'qiraj;naxxra
  EXCLUDED[name:match('^%s*(.-)%s*$')]=true
 end
 local KINDS={kill={'HONOR KILL','good'},death={'DEATH','danger'},cta={'CALL TO ARMS','accentText'},
- sighting={'SIGHTING','warn'},bounty={'BOUNTY DONE','info'}}
+ sighting={'SIGHTING','warn'},bounty={'BOUNTY DONE','info'},posted={'BOUNTY POSTED','warn'},rivalry={'RIVALRY','info'}}
 
 local function known(value)
  if type(value)~='string' then return nil end
@@ -173,6 +173,11 @@ function page.Records()
   local who,id=target(b),b.id
   local function open() W.Show('bounties',{select=id}) end
   if who then
+   -- Posting time comes from the contract id (creation time), never from when a copy arrived.
+   local postedAt=tonumber(tostring(id):match('^(%d+)%-%d+$'))
+   if postedAt and b.status~='CANCELLED' and named(b.author) then
+    add('posted',postedAt,P.Short(b.author)..' posted a bounty on '..who,nil,open,'posted|'..tostring(id),math.huge)
+   end
    for _,s in ipairs(b.sightings or {}) do
     if named(s.who) then
      add('sighting',s.receivedAt,who..' sighted by '..P.Short(s.who),known(s.zone),open,who..'|'..s.who..'|'..tostring(s.zone),60)
@@ -182,6 +187,24 @@ function page.Records()
     -- A relayed copy names the relay, not necessarily whoever completed it.
     local by=not b.relayedBy and named(b.updatedBy) and b.updatedBy
     add('bounty',b.modifiedAt,'Bounty on '..who..' completed'..(by and (' - marked by '..P.Short(by)) or ''),nil,open,tostring(id),math.huge)
+   end
+  end
+ end
+ -- Guild Rivalries keeps aggregates, not an event log. The only retained dated fact is the last time
+ -- each enemy guild was observed, so that is all this shows: one row per guild, never invented history.
+ local R=K.Rivalries
+ if R and R.List then
+  local ok,list=pcall(R.List,'lifetime','')
+  if ok and type(list)=='table' then
+   local rows={}
+   for _,g in ipairs(list) do
+    if type(g)=='table' and named(g.name) and type(g.lastSeen)=='number' then rows[#rows+1]=g end
+   end
+   table.sort(rows,function(a,b) return a.lastSeen>b.lastSeen end)
+   for i=1,math.min(#rows,10) do
+    local g=rows[i]
+    add('rivalry',g.lastSeen,'Last encounter with '..K.Clean(g.name,40)..' ('..(g.kills or 0)..' kills, '..(g.deaths or 0)..' deaths observed)',nil,
+     function() W.Show('rivalries') end,'rivalry|'..tostring(g.key),math.huge)
    end
   end
  end
