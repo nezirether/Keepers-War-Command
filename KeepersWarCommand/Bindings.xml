@@ -1,0 +1,4 @@
+<Bindings>
+  <Binding name="KWC_BACKUP" header="KWC" category="ADDONS">KWC_RequestBackup()</Binding>
+  <Binding name="KWC_TOGGLE" category="ADDONS">KWC_ToggleWarRoom()</Binding>
+</Bindings>

@@ -1,6 +1,15 @@
 ## Interface: 16001
 ## Title: Keepers War Command (Clean Slate Dev)
 ## Notes: World PvP command platform prototype
-## Version: 0.0.1-dev
+## Version: 0.0.2-dev
 ## SavedVariables: KWCNextDB
 Core.lua
+UI/Kit.lua
+UI/Presenter.lua
+UI/Portrait.lua
+UI/List.lua
+UI/WarRoom.lua
+UI/Alert.lua
+UI/Fixtures.lua
+UI/Commands.lua
+Bindings.xml
