@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0-RC1 (2026-12-08)
+
+- War Room for any guild, Horde or Alliance, with per-guild data separation and permission-based officer actions.
+- World PvP lifetime and weekly leaderboards (battlegrounds excluded), Bounty Board with pledges and recorded payouts, enemy dossiers and notes, Guild Rivalries, Dashboard activity feed, Streamer Mode.
+- Raid Tools, raid scheduling, WarSpoils and general-purpose LFG removed from the active add-on; their saved data is preserved.
+- See the [release notes](CURSEFORGE_CHANGELOG.md).
+
 ## 2.0.8 (2026-11-28)
 
 - Guildmates using GuildMap, OpenMap, GuildMapLite, GuildMate's location or Guild Map can see War Command users who share, after a new disclosure.
