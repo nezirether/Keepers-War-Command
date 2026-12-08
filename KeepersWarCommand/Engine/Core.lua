@@ -307,11 +307,13 @@ function K.GuildDebug()
   checker and checker.requests or 0,checker and checker.responses or 0))
 end
 function K.Init()
+ -- Schema.Initialize creates an empty KWCDB for a genuinely fresh install,
+ -- so capture first-use state before running the additive migrations.
+ local fresh=KWCDB==nil
  if K.Schema and not K.Schema.Initialize() then
   K.Say('SavedVariables schema is newer or unreadable; KWC is in read-only safe mode. '..tostring(K.Schema.reason))
   return false
  end
- local fresh=KWCDB==nil
  -- A new install has no settings yet. A load-time module may create KWCDB first.
  local newInstall=KWCDB==nil or KWCDB.settings==nil
  KWCDB=KWCDB or {};local d=KWCDB

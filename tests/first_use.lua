@@ -18,6 +18,9 @@ local w,c,K=boot('Alliance','Stormward Company')
 H.Check('fresh install: War Room is the 2.0 presentation by default',K.V3.Shell.Enabled()==false)
 H.Check('fresh install: no tutorial is forced open',not (K.Tutorial and K.Tutorial.IsActive and K.Tutorial.IsActive()))
 H.Check('fresh install: a discoverable entry point exists (minimap button)',K.Minimap~=nil)
+local discovery=0
+for _,line in ipairs(c.printed) do if line:find('Click the minimap button to open the War Room',1,true) then discovery=discovery+1 end end
+H.Check('fresh install: one-time minimap discovery guidance appears without opening a wizard',discovery==1 and not c.env.KWCDB.settings.tutorialFresh)
 local W=K.WarRoom2
 local ok=true
 for _,page in ipairs({'dashboard','leaderboards','bounties','pvp','cta','records','alerts','settings'}) do
@@ -43,6 +46,9 @@ local saved={KWCDB={settings={tutorialSeen=true,ui3=true,pvpKillAlerts=false,tac
  bounties={{id='keep-1',text='Rival @ Ashenvale',details={target='Rival'},status='ACTIVE',author='Guild Friend',created=1700000000}}}}
 local w2,c2,K2=boot('Horde','Iron Pact',saved)
 H.Check('returning user: existing alert preference is preserved',c2.env.KWCDB.settings.pvpKillAlerts==false)
+local returningDiscovery=0
+for _,line in ipairs(c2.printed) do if line:find('Click the minimap button to open the War Room',1,true) then returningDiscovery=returningDiscovery+1 end end
+H.Check('returning user: fresh-install discovery guidance is not repeated',returningDiscovery==0)
 local function hasBounty(db)
  for _,e in ipairs(db.bounties or {}) do if e.id=='keep-1' then return true end end
  for _,e in ipairs((db.unscopedGuildArchive or {}).bounties or {}) do if e.id=='keep-1' then return true end end -- legacy unscoped data is archived, never adopted into a guild
