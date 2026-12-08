@@ -1,0 +1,169 @@
+-- Maps the stable engine API to Claude's presentation contract. The UI only
+-- receives snapshots and named actions; it never reads persistence directly.
+local _, ns = ...
+if type(ns) ~= "table" then ns = {} end
+local K = ns.Engine
+local B = {}
+ns.EngineBridge = B
+
+local function responderStatus(status)
+    if status == "EN_ROUTE" or status == "ON_SCENE" or status == "ENGAGED" then return "coming" end
+    if status == "MAYBE" then return "maybe" end
+    if status == "WITHDRAWN" then return "busy" end
+    return nil
+end
+
+local function isMine(call)
+    local identity = K.Native.PlayerIdentity()
+    return identity.name and call.openedBy
+        and string.lower(identity.name) == string.lower(call.openedBy) or false
+end
+
+function B.CallSnapshot(call)
+    local now = K.Native.EpochTime()
+    local identity = K.Native.PlayerIdentity()
+    local responders, coming, ownStatus = call.responders or {}, 0, nil
+    local total = 0
+    for key, responder in pairs(responders) do
+        total = total + 1
+        if responder.status == "EN_ROUTE" or responder.status == "ON_SCENE" or responder.status == "ENGAGED" then
+            coming = coming + 1
+        end
+        if identity.name and key == K.Native.NormalizeName(identity.name) then ownStatus = responderStatus(responder.status) end
+    end
+    local expiresIn = call.expiresAt and now and math.max(0, call.expiresAt - now) or nil
+    local age = call.createdAt and now and math.max(0, now - call.createdAt) or nil
+    local coords
+    if type(call.x) == "number" and type(call.y) == "number" then
+        coords = string.format("%.1f, %.1f", call.x / 100, call.y / 100)
+    end
+    local key = K.Native.NormalizeName(identity.name)
+    local currentResponder = key and responders[key]
+    local canAccept = (call.state == "OPEN" or call.state == "ACTIVE")
+        and not isMine(call) and (not currentResponder or currentResponder.status == "WITHDRAWN" or currentResponder.status == "MAYBE")
+    local status = call.state == "CLOSED" and "resolved"
+        or expiresIn == 0 and "expired"
+        or call.state == "ACTIVE" and "responding" or "open"
+    local title = call.reason or "Guild assistance requested"
+    if call.state == "CLOSED" and call.outcome then title = title .. " — " .. call.outcome end
+    return {
+        id = call.id,
+        kind = call.kind == "death" and "death" or call.kind == "sighting" and "sighting" or "backup",
+        title = title,
+        zone = call.zone,
+        coords = coords,
+        age = age,
+        expiresIn = expiresIn,
+        urgent = call.urgent == true,
+        mine = isMine(call),
+        status = status,
+        evidence = (call.evidence == "player-confirmed" or call.outcomeEvidence == "player-confirmed"
+            or call.outcomeEvidence == "guild-player-confirmed") and "confirmed"
+            or call.evidence == "observed" and "observed" or "reported",
+        enemyCount = nil,
+        responders = { coming = coming, total = total },
+        myStatus = ownStatus,
+        canAccept = canAccept,
+        canLocate = call.locationConsent == true and call.zone ~= nil,
+        author = call.openedBy,
+        names = nil
+    }
+end
+
+function B.Snapshot()
+    local active = K.Response.ListRecentCalls(25)
+    local calls = {}
+    for index = 1, math.min(#active, 25) do calls[#calls + 1] = B.CallSnapshot(active[index]) end
+    return {
+        ready = K.state.ready and K.Storage.IsReady(),
+        preview = false,
+        note = K.state.readOnly and "Saved data is read-only." or nil,
+        calls = calls,
+        personalCombat = K.Combat.GetRecent(30),
+        combatStats = K.Combat.Statistics(),
+        bounties = {},
+        rank = { available = false, reason = "World PvP rankings are not available in this milestone." }
+    }
+end
+
+local function locate(call)
+    if not call or call.locationConsent ~= true or not call.zone then return false, "No location was shared for this call." end
+    local label = "KWC shared location: " .. call.zone
+    if type(call.x) == "number" and type(call.y) == "number" then
+        label = label .. string.format(" (%.1f, %.1f)", call.x / 100, call.y / 100)
+    end
+    if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+        DEFAULT_CHAT_FRAME:AddMessage(label)
+        return true
+    end
+    return false, "The chat frame is unavailable to show the shared location."
+end
+
+function B.Act(action, id)
+    if type(action) ~= "string" then return false, "Unknown action." end
+    if action == "backup" then
+        local call, err = K.Response.CreateCall("Guild assistance requested")
+        if not call then return false, err end
+        if call.syncState == "local" then return false, "Call saved locally; guild delivery is unavailable." end
+        return true
+    elseif action == "accept" then
+        return K.Response.AcceptCall(id)
+    elseif action == "maybe" then
+        return K.Response.SetResponderStatus(id, "MAYBE")
+    elseif action == "busy" then
+        return K.Response.SetResponderStatus(id, "WITHDRAWN")
+    elseif action == "locate" then
+        return locate(K.Response.GetCall(id))
+    elseif action == "resolve" then
+        return K.Response.CloseCall(id, "RESOLVED")
+    elseif action == "dismiss" then
+        if ns.Alert and ns.Alert.Hide then ns.Alert.Hide(); return true end
+        return false, "No alert is open."
+    elseif action == "mute" then
+        local ok = K.Storage.SetPreference("quietMode", true)
+        if ok and ns.Alert then ns.Alert.muted = true end
+        return ok, ok and nil or "Quiet mode is unavailable."
+    end
+    return false, "Unknown action."
+end
+
+function B.Redact(value, kind)
+    if type(value) ~= "string" then return "" end
+    local preferences = K.Storage.GetPreferences()
+    if not preferences or preferences.streamerMode ~= true then return value end
+    return kind == "location" and "Hidden location" or "Hidden player"
+end
+
+function B.Install()
+    local presenter = ns.Presenter
+    if not presenter or type(presenter.SetSource) ~= "function" then
+        K.state.diagnostics[#K.state.diagnostics + 1] = "UI presenter is unavailable; engine remains usable without presentation."
+        return false
+    end
+    presenter.SetSource({ Snapshot = B.Snapshot, Act = B.Act, Redact = B.Redact })
+    local preferences = K.Storage.GetPreferences() or {}
+    if ns.Alert then ns.Alert.muted = preferences.quietMode == true end
+    if ns.UICommands then
+        -- UI commands keep ownership of the visual home/preview verbs.
+        ns.UICommands.engineReady = true
+    end
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+    return true
+end
+
+K.On("READY", B.Install)
+K.On("CALL_CHANGED", function(call, reason)
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+    if reason == "remote-create" and call and call.urgent and ns.UI and ns.UI.Notify then
+        ns.UI.Notify(B.CallSnapshot(call))
+    end
+end)
+K.On("OPEN_HOME", function()
+    if ns.UI and ns.UI.Toggle then ns.UI.Toggle() end
+end)
+K.On("PREFERENCES_CHANGED", function(name, value)
+    if name == "quietMode" and ns.Alert then ns.Alert.muted = value == true end
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+
+return B

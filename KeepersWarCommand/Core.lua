@@ -1,20 +1,136 @@
--- New implementation. No legacy code.
-local state = { ready = false }
-local function report(message)
-    if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("KWC: " .. message)
+-- Keepers War Command, clean-slate runtime foundation.
+-- This addon intentionally owns a new SavedVariables root and wire protocol.
+local _, ns = ...
+if type(ns) ~= "table" then ns = {} end
+local K = {}
+ns.Engine = K
+K.version = "0.0.2-dev"
+K.protocol = 1
+K.state = { ready = false, readOnly = false, events = {}, diagnostics = {} }
+K.handlers = {}
+
+function K.On(name, callback)
+    if type(name) ~= "string" or type(callback) ~= "function" then return false end
+    local list = K.handlers[name]
+    if not list then list = {}; K.handlers[name] = list end
+    list[#list + 1] = callback
+    return true
+end
+
+function K.Emit(name, ...)
+    local list = K.handlers[name]
+    if not list then return end
+    for i = 1, #list do
+        local ok, err = pcall(list[i], ...)
+        if not ok then
+            K.state.diagnostics[#K.state.diagnostics + 1] = tostring(err)
+            while #K.state.diagnostics > 50 do table.remove(K.state.diagnostics, 1) end
+        end
     end
 end
-local frame = CreateFrame("Frame")
-frame:RegisterEvent("PLAYER_LOGIN")
-frame:SetScript("OnEvent", function()
-    if state.ready then return end
-    if type(KWCNextDB) ~= "table" then KWCNextDB = {} end
-    if KWCNextDB.schema == nil then KWCNextDB.schema = 1 end
-    state.ready = KWCNextDB.schema == 1
-end)
-SLASH_KWCNEXT1 = "/kwc"
-SlashCmdList["KWCNEXT"] = function()
-    if state.ready then report("Clean-slate foundation ready.")
-    else report("Not ready; check data schema or login.") end
+
+local function report(message)
+    if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+        DEFAULT_CHAT_FRAME:AddMessage("KWC: " .. tostring(message))
+    end
 end
+
+local function command(message)
+    if not K.state.ready then report("The War Room is still initializing."); return end
+    message = tostring(message or "")
+    local action, rest = message:match("^%s*(%S*)%s*(.-)%s*$")
+    action = string.lower(action or "")
+    if action == "" or action == "home" then
+        K.Emit("OPEN_HOME")
+    elseif action == "emergency" or action == "call" then
+        local call, err
+        if K.Response then call, err = K.Response.CreateCall(rest ~= "" and rest or "Guild assistance requested") end
+        if call and err then report("Call saved locally; guild send failed: " .. err)
+        elseif call and call.syncState == "queued" then report("Emergency call queued for guild delivery: " .. call.id)
+        elseif call then report("Emergency call opened: " .. call.id)
+        else report(err or "Could not open an emergency call.") end
+    elseif action == "accept" then
+        local id = rest:match("^(%S+)")
+        local ok, err = id and K.Response.AcceptCall(id)
+        report(ok and "You are marked en route." or (err or "Call not found."))
+    elseif action == "status" then
+        local id, status = rest:match("^(%S+)%s+(%S+)")
+        local ok, err = id and status and K.Response.SetResponderStatus(id, string.upper(status))
+        report(ok and "Response status updated." or (err or "Use /kwc status <call-id> <EN_ROUTE|ON_SCENE|ENGAGED|SAFE|WITHDRAWN>."))
+    elseif action == "close" then
+        local id, outcome = rest:match("^(%S+)%s+(%S+)")
+        local ok, err = id and outcome and K.Response.CloseCall(id, string.upper(outcome))
+        report(ok and "Call closed with the supplied outcome." or (err or "Use /kwc close <call-id> <RESOLVED|ESCAPED|NO_CONTACT|CANCELLED>."))
+    elseif action == "share-location" then
+        local value = string.lower(rest)
+        if value ~= "on" and value ~= "off" then report("Use /kwc share-location on|off."); return end
+        local ok = K.Storage.SetPreference("shareOwnLocation", value == "on")
+        report(ok and ("Guild location sharing " .. (value == "on" and "enabled." or "disabled.")) or "Preference unavailable.")
+    elseif action == "share-deaths" then
+        local value = string.lower(rest)
+        if value ~= "on" and value ~= "off" then report("Use /kwc share-deaths on|off."); return end
+        local ok = K.Storage.SetPreference("shareDeathAlerts", value == "on")
+        report(ok and ("Guild death alerts " .. (value == "on" and "enabled." or "disabled.")) or "Preference unavailable.")
+    elseif action == "streamer" then
+        local value = string.lower(rest)
+        if value ~= "on" and value ~= "off" then report("Use /kwc streamer on|off."); return end
+        local ok = K.Storage.SetPreference("streamerMode", value == "on")
+        report(ok and ("Streamer privacy " .. (value == "on" and "enabled." or "disabled.")) or "Preference unavailable.")
+    elseif action == "quiet" then
+        local value = string.lower(rest)
+        if value ~= "on" and value ~= "off" then report("Use /kwc quiet on|off."); return end
+        local ok = K.Storage.SetPreference("quietMode", value == "on")
+        report(ok and ("Quiet mode " .. (value == "on" and "enabled." or "disabled.")) or "Preference unavailable.")
+    elseif action == "help" then
+        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, share-location on|off, share-deaths on|off, streamer on|off, quiet on|off")
+    else
+        report("Unknown command. Use /kwc help.")
+    end
+end
+
+SLASH_KWCNEXT1 = "/kwc"
+SLASH_KWCNEXT2 = "/kt"
+SlashCmdList = SlashCmdList or {}
+SlashCmdList.KWCNEXT = command
+
+local events = {
+    "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD",
+    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+    "CHAT_MSG_COMBAT_HONOR_GAIN", "CHAT_MSG_ADDON", "GUILD_ROSTER_UPDATE",
+    "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA"
+}
+
+local frame = CreateFrame("Frame")
+for i = 1, #events do
+    local event = events[i]
+    local ok = pcall(frame.RegisterEvent, frame, event)
+    if ok then K.state.events[event] = true end
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+    if event == "PLAYER_LOGIN" then
+        if K.Storage then K.Storage.Initialize() end
+        if K.Native then K.Native.RefreshIdentity() end
+        K.state.ready = K.Storage and K.Storage.IsReady() or false
+        K.Emit("READY", K.state.ready)
+        if K.Native and K.Native.RequestGuildRoster then K.Native.RequestGuildRoster() end
+        if K.Transport then K.Transport.Initialize() end
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        if K.Native then
+            -- Roster updates also arrive when guild membership changes. Refresh
+            -- identity first so persistence and transport switch partitions
+            -- before handling the new roster.
+            K.Native.RefreshIdentity()
+            K.Native.RefreshGuildRoster()
+        end
+        if K.Transport then K.Transport.RequestState() end
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
+        if K.Native then K.Native.RefreshIdentity() end
+        K.Emit("CONTEXT_CHANGED", event)
+    elseif event == "PLAYER_LOGOUT" then
+        K.Emit("LOGOUT")
+    end
+    K.Emit("NATIVE_EVENT", event, ...)
+end)
+
+K.Frame = frame

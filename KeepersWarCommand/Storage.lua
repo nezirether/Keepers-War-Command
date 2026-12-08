@@ -1,0 +1,274 @@
+-- Versioned, guild-isolated persistence. KWCNextDB is new and never aliases
+-- any historical KWC or Raid Tools SavedVariables.
+local _, ns = ...
+local K = ns.Engine
+local S = {}
+K.Storage = S
+
+local PROFILE_DEFAULTS = {
+    shareOwnLocation = false,
+    shareDeathAlerts = false,
+    streamerMode = false,
+    quietMode = false,
+    urgentSound = false,
+    deferNonUrgentDuringCombat = true,
+    allKillsAlerts = true,
+    honorableKillsOnly = false
+}
+local MAX_COMBAT_RECORDS = 2000
+local MAX_GUILD_CALLS = 200
+
+local profile
+local guildScope
+local guildPartition
+local initialized = false
+
+local function newDatabase()
+    return { schema = 1, profiles = {}, guilds = {}, metadata = { nextId = 0 } }
+end
+
+local function validContainer(parent, key)
+    if parent[key] == nil then parent[key] = {} end
+    return type(parent[key]) == "table"
+end
+
+local function profileKey(identity)
+    if identity.guid and identity.guid ~= "" then return "guid:" .. identity.guid end
+    if identity.name and identity.realm then
+        return "name:" .. string.lower(identity.name) .. "@" .. string.lower(identity.realm)
+    end
+    return nil
+end
+
+function S.Initialize()
+    if type(KWCNextDB) ~= "table" then
+        if KWCNextDB ~= nil then
+            K.state.readOnly = true
+            K.state.diagnostics[#K.state.diagnostics + 1] = "KWCNextDB has an unsupported value; preserved without modification."
+            return false
+        end
+        KWCNextDB = newDatabase()
+    end
+    local db = KWCNextDB
+    if type(db.schema) == "number" and db.schema > 1 then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Saved data was written by a newer KWC build; opened read-only."
+        return false
+    end
+    if db.schema == nil then db.schema = 1 end
+    if db.schema ~= 1 or not validContainer(db, "profiles") or not validContainer(db, "guilds") then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Saved data schema is not usable; data was preserved."
+        return false
+    end
+    if not validContainer(db, "metadata") then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Saved metadata is not usable; data was preserved."
+        return false
+    end
+    if type(db.metadata.nextId) ~= "number" then db.metadata.nextId = 0 end
+    local identity = K.Native and K.Native.Identity() or {}
+    local key = profileKey(identity)
+    if not key then
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Character identity unavailable; records are not being written."
+        return false
+    end
+    if db.profiles[key] == nil then
+        db.profiles[key] = {
+            identity = { name = identity.name, realm = identity.realm, faction = identity.faction },
+            preferences = {},
+            combat = { kills = {}, deaths = {} },
+            metadata = { nextId = 0 }
+        }
+    end
+    profile = db.profiles[key]
+    if type(profile) ~= "table" then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Character profile is malformed; data was preserved."
+        return false
+    end
+    if not validContainer(profile, "preferences") or not validContainer(profile, "combat") or not validContainer(profile, "metadata") then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Character profile is malformed; data was preserved."
+        return false
+    end
+    if not validContainer(profile.combat, "kills") or not validContainer(profile.combat, "deaths") then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Combat history is malformed; data was preserved."
+        return false
+    end
+    if type(profile.metadata.nextId) ~= "number" then profile.metadata.nextId = 0 end
+    for name, value in pairs(PROFILE_DEFAULTS) do
+        if profile.preferences[name] == nil then profile.preferences[name] = value end
+    end
+    if profile.identity == nil then profile.identity = {} end
+    if type(profile.identity) ~= "table" then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Character identity data is malformed; data was preserved."
+        return false
+    end
+    profile.identity.name = identity.name or profile.identity.name
+    profile.identity.realm = identity.realm or profile.identity.realm
+    profile.identity.faction = identity.faction or profile.identity.faction
+    initialized = true
+    S.SelectGuild(identity.guildScope)
+    return true
+end
+
+function S.IsReady()
+    return initialized and not K.state.readOnly
+end
+
+function S.GetProfile()
+    if not S.IsReady() then return nil end
+    return profile
+end
+
+function S.GetPreferences()
+    return profile and profile.preferences or nil
+end
+
+function S.SetPreference(name, value)
+    if not S.IsReady() or PROFILE_DEFAULTS[name] == nil or type(value) ~= "boolean" then return false end
+    profile.preferences[name] = value
+    K.Emit("PREFERENCES_CHANGED", name, value)
+    return true
+end
+
+function S.GetGuildScope()
+    return guildScope
+end
+
+function S.SelectGuild(scope)
+    guildScope = type(scope) == "string" and scope ~= "" and scope or nil
+    guildPartition = nil
+    if not initialized or not guildScope or K.state.readOnly then return nil end
+    if KWCNextDB.guilds[guildScope] == nil then
+        KWCNextDB.guilds[guildScope] = {
+            scope = guildScope,
+            calls = {},
+            deaths = {},
+            permissions = { officerRankMax = 1 },
+            metadata = { nextCallId = 0 }
+        }
+    end
+    local partition = KWCNextDB.guilds[guildScope]
+    if type(partition) ~= "table" then
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
+        return nil
+    end
+    if not validContainer(partition, "calls") or not validContainer(partition, "deaths")
+        or not validContainer(partition, "permissions") or not validContainer(partition, "metadata") then
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
+        return nil
+    end
+    if type(partition.metadata.nextCallId) ~= "number" then partition.metadata.nextCallId = 0 end
+    if type(partition.permissions.officerRankMax) ~= "number" then partition.permissions.officerRankMax = 1 end
+    guildPartition = partition
+    return guildPartition
+end
+
+function S.GetGuildData(create)
+    if not initialized or not guildScope then return nil end
+    if create == false then return guildPartition end
+    return guildPartition or S.SelectGuild(guildScope)
+end
+
+function S.ApplyGuildPolicy(officerRankMax, sender)
+    local data = S.GetGuildData()
+    if not data or not K.Native.IsGuildLeader(sender) then return false end
+    officerRankMax = tonumber(officerRankMax)
+    if not officerRankMax or officerRankMax < 0 or officerRankMax > 9 or officerRankMax ~= math.floor(officerRankMax) then return false end
+    data.permissions.officerRankMax = officerRankMax
+    K.Emit("GUILD_POLICY_CHANGED", data.permissions)
+    return true
+end
+
+function S.SetOfficerRankMax(officerRankMax)
+    local data = S.GetGuildData()
+    local identity = K.Native.PlayerIdentity()
+    if not data or identity.guildRank ~= 0 or not K.Native.IsGuildLeader(identity.name) then
+        return false, "only the verified guild leader can change officer rank mapping"
+    end
+    officerRankMax = tonumber(officerRankMax)
+    if not officerRankMax or officerRankMax < 0 or officerRankMax > 9 or officerRankMax ~= math.floor(officerRankMax) then
+        return false, "rank mapping must be an integer from 0 through 9"
+    end
+    local previous = data.permissions.officerRankMax
+    data.permissions.officerRankMax = officerRankMax
+    local sent, err = K.Transport.Send("GUILD_POLICY", { officerRankMax = tostring(officerRankMax) })
+    if not sent then data.permissions.officerRankMax = previous; return false, err end
+    K.Emit("GUILD_POLICY_CHANGED", data.permissions)
+    return true
+end
+
+function S.NextId(kind)
+    if not S.IsReady() then return nil end
+    local meta = profile.metadata
+    meta.nextId = meta.nextId + 1
+    local now = K.Native and K.Native.EpochTime()
+    local identity = K.Native and K.Native.PlayerIdentity() or {}
+    local seed = identity.guid or (identity.name or "player") .. "@" .. (identity.realm or "realm")
+    local hash = 5381
+    for index = 1, string.len(seed) do hash = (hash * 33 + string.byte(seed, index)) % 4294967296 end
+    return tostring(kind or "event") .. "-" .. string.format("%08x", hash)
+        .. "-" .. tostring(now or "local") .. "-" .. tostring(meta.nextId)
+end
+
+local function trim(list, limit)
+    while #list > limit do table.remove(list, 1) end
+end
+
+function S.AddCombatRecord(kind, record)
+    if not S.IsReady() or type(record) ~= "table" then return false end
+    local list = kind == "kill" and profile.combat.kills or kind == "death" and profile.combat.deaths
+    if not list then return false end
+    list[#list + 1] = record
+    trim(list, MAX_COMBAT_RECORDS)
+    return true
+end
+
+function S.GetCombatRecords(kind)
+    if not profile then return { kills = {}, deaths = {} } end
+    if kind == "kill" then return profile.combat.kills end
+    if kind == "death" then return profile.combat.deaths end
+    return { kills = profile.combat.kills, deaths = profile.combat.deaths }
+end
+
+function S.PutCall(call)
+    local data = S.GetGuildData()
+    if not data or type(call) ~= "table" or type(call.id) ~= "string" then return false end
+    if data.calls[call.id] == nil then
+        data.calls[call.id] = call
+        data.metadata.nextCallId = data.metadata.nextCallId + 1
+    else
+        data.calls[call.id] = call
+    end
+    local count, oldestId, oldestTime = 0, nil, nil
+    for id, saved in pairs(data.calls) do
+        count = count + 1
+        local timestamp = type(saved.createdAt) == "number" and saved.createdAt or 0
+        if oldestTime == nil or timestamp < oldestTime then oldestId, oldestTime = id, timestamp end
+    end
+    if count > MAX_GUILD_CALLS and oldestId then data.calls[oldestId] = nil end
+    return true
+end
+
+function S.FindCall(id)
+    local data = S.GetGuildData(false)
+    return data and data.calls[id] or nil
+end
+
+function S.AppendGuildDeath(record)
+    local data = S.GetGuildData()
+    if not data or type(record) ~= "table" then return false end
+    if record.sender and record.event then
+        for i = #data.deaths, 1, -1 do
+            local existing = data.deaths[i]
+            if existing.sender == record.sender and existing.event == record.event then return false end
+        end
+    end
+    data.deaths[#data.deaths + 1] = record
+    trim(data.deaths, 500)
+    return true
+end

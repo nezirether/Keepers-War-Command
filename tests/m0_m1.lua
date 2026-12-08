@@ -1,0 +1,249 @@
+local checks, failures = 0, 0
+local function check(name, value)
+    checks = checks + 1
+    if value then
+        print("PASS " .. name)
+    else
+        failures = failures + 1
+        print("FAIL " .. name)
+    end
+end
+
+local sent, frames, now = {}, {}, 100
+local currentGuild = "Iron Wolves"
+local localRank = 1
+local messages = {}
+SlashCmdList = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) messages[#messages + 1] = text end }
+function CreateFrame()
+    local frame = { events = {}, scripts = {}, visible = true }
+    function frame:RegisterEvent(event) self.events[event] = true end
+    function frame:SetScript(name, fn) self.scripts[name] = fn end
+    function frame:Show() self.visible = true end
+    function frame:Hide() self.visible = false end
+    frames[#frames + 1] = frame
+    return frame
+end
+function UnitName(unit) if unit == "player" then return "Ash Ember" end end
+function GetRealmName() return "Teldrassil" end
+function UnitFactionGroup(unit) return "Horde", "Horde" end
+function UnitClass(unit) return "Warrior", "WARRIOR" end
+function UnitRace(unit) return "Orc", "ORC" end
+function UnitLevel(unit) return 60 end
+function UnitGUID(unit) return "Player-1-00000001" end
+function UnitPVPRank(unit) return 6 end
+function GetGuildInfo(unit) return currentGuild, localRank == 0 and "Guild Master" or "Officer", localRank end
+function GetTime() return now end
+function GetServerTime() return 1796760000 + now end
+function IsInInstance() return false, "none" end
+function GetRealZoneText() return "The Barrens" end
+function GetPlayerMapPosition(unit) return 0.25, 0.75 end
+function GetNumGuildMembers() return 2 end
+function GetGuildRosterInfo(index)
+    if index == 1 then return "Ash Ember", localRank == 0 and "Guild Master" or "Officer", localRank, 60, "Warrior" end
+    if index == 2 then return "Grom Warcry", "Member", 2, 60, "Shaman" end
+end
+function GuildRoster() end
+function RegisterAddonMessagePrefix() return true end
+function SendAddonMessage(prefix, message, channel)
+    sent[#sent + 1] = { prefix = prefix, message = message, channel = channel }
+end
+YOU_HAVE_SLAIN = "You have slain %s!"
+
+local uiNamespace = {}
+assert(loadfile("KeepersWarCommand/Core.lua"))("KeepersWarCommand", uiNamespace)
+local function loadEngine(name)
+    assert(loadfile("KeepersWarCommand/" .. name .. ".lua"))("KeepersWarCommand", uiNamespace)
+end
+loadEngine("Runtime")
+loadEngine("Storage")
+loadEngine("Transport")
+loadEngine("Combat")
+loadEngine("RapidResponse")
+local KWCNext = uiNamespace.Engine
+local presented, notifications = nil, {}
+assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
+local setPresenterSource = uiNamespace.Presenter.SetSource
+uiNamespace.Presenter.SetSource = function(source)
+    presented = source
+    return setPresenterSource(source)
+end
+uiNamespace.Alert = { muted = false, Hide = function() end }
+uiNamespace.UI = { Refresh = function() end, Toggle = function() end,
+    Notify = function(call) notifications[#notifications + 1] = call end }
+assert(loadfile("KeepersWarCommand/UIBridge.lua"))("KeepersWarCommand", uiNamespace)
+
+local function fire(event, ...)
+    local core = frames[1]
+    if core.scripts.OnEvent then core.scripts.OnEvent(core, event, ...) end
+end
+
+fire("PLAYER_LOGIN")
+fire("GUILD_ROSTER_UPDATE")
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 1 and KeepersWarCommandDB == nil)
+check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
+    and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
+    and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
+check("guild partition keyed by realm and guild", KWCNext.Storage.GetGuildScope() == "teldrassil|iron wolves")
+check("only supported native events registered", KWCNext.state.events.PLAYER_LOGIN and KWCNext.state.events.CHAT_MSG_ADDON
+    and not KWCNext.state.events.PLAYER_FACTION_CHANGED)
+check("location sharing defaults off", KWCNext.Native.OwnLocation() == nil)
+check("engine installs Claude's one-way presenter contract", presented ~= nil and presented.Snapshot ~= nil
+    and presented.Act ~= nil and presented.Redact ~= nil)
+check("rank and bounty placeholders stay explicitly unavailable", presented
+    and presented.Snapshot().rank.available == false and #presented.Snapshot().bounties == 0)
+
+local call = KWCNext.Response.CreateCall("Rival spotted|need help")
+check("player emergency creates a guild call without private location", call and call.state == "OPEN"
+    and call.zone == nil and sent[1] and sent[1].prefix == "KWCNEXT" and sent[1].channel == "GUILD")
+for i = 1, 3 do
+    now = now + 1
+    frames[2].scripts.OnUpdate(frames[2], 1)
+end
+local openPacket
+for i = 1, #sent do
+    if sent[i].message:find("|CALL_OPEN|", 1, true) then openPacket = sent[i].message end
+end
+check("queued call delivery stays within the throttle and carries no location by default", openPacket ~= nil
+    and not openPacket:find("zone=", 1, true) and not openPacket:find("x=", 1, true))
+local wire = "N1|CALL_OPEN|" .. "teldrassil%7Ciron%20wolves" .. "|peer-open-1|1796760100|created=1796760100&id=peer-call-1&reason=Member%20down"
+check("guild roster sender can open a validated call", KWCNext.Transport.Receive("KWCNEXT", wire, "GUILD", "Grom Warcry")
+    and KWCNext.Response.GetCall("peer-call-1") ~= nil)
+check("new guild call produces one urgent presentation alert", #notifications == 1
+    and notifications[1].kind == "backup" and notifications[1].urgent == true)
+local uiSnapshot = uiNamespace.Presenter.Snapshot()
+local uiCall
+for _, item in ipairs(uiSnapshot.calls) do if item.id == "peer-call-1" then uiCall = item end end
+check("UI presenter exposes backend call data and honest unavailable rank", uiSnapshot.ready
+    and uiCall ~= nil and uiCall.kind == "backup" and uiSnapshot.rank.available == false)
+check("replayed packet is dropped", not KWCNext.Transport.Receive("KWCNEXT", wire, "GUILD", "Grom Warcry"))
+check("foreign channel and unknown sender are rejected", not KWCNext.Transport.Receive("KWCNEXT", wire, "WHISPER", "Grom Warcry")
+    and not KWCNext.Transport.Receive("KWCNEXT", wire, "GUILD", "Stranger"))
+local syncRequest = "N1|STATE_REQUEST|teldrassil%7Ciron%20wolves|peer-sync-1|1796760100|request=active-calls"
+check("validated guild recovery request returns a bounded active-call snapshot", KWCNext.Transport.Receive("KWCNEXT", syncRequest, "GUILD", "Grom Warcry"))
+for i = 1, 3 do
+    now = now + 1
+    frames[2].scripts.OnUpdate(frames[2], 1)
+end
+local snapshotPacket
+for i = 1, #sent do
+    if sent[i].message:find("|CALL_SNAPSHOT|", 1, true) then snapshotPacket = sent[i].message end
+end
+check("offline recovery snapshot contains an active call", snapshotPacket ~= nil
+    and (snapshotPacket:find("state=OPEN", 1, true) or snapshotPacket:find("state=ACTIVE", 1, true)))
+
+local accepted = KWCNext.Response.AcceptCall("peer-call-1")
+local advanced = KWCNext.Response.SetResponderStatus("peer-call-1", "ON_SCENE")
+check("response lifecycle accepts then advances status", accepted and advanced
+    and KWCNext.Response.GetCall("peer-call-1").responders["ash ember"].status == "ON_SCENE")
+local closed = KWCNext.Response.CloseCall("peer-call-1", "NO_CONTACT", "Target not located")
+check("owner/officer closes only with explicit outcome", closed and KWCNext.Response.GetCall("peer-call-1").state == "CLOSED"
+    and KWCNext.Response.GetCall("peer-call-1").outcome == "NO_CONTACT")
+local afterAction
+for _, item in ipairs(uiNamespace.Presenter.Snapshot().calls) do if item.id == "peer-call-1" then afterAction = item end end
+check("UI history retains the explicit after-action result", afterAction and afterAction.status == "resolved"
+    and afterAction.title:find("NO_CONTACT", 1, true) ~= nil and afterAction.evidence == "confirmed")
+
+local maybeWire = "N1|CALL_OPEN|teldrassil%7Ciron%20wolves|peer-maybe-1|1796760100|created=1796760100&id=peer-maybe-1&kind=backup&reason=Need%20support"
+KWCNext.Transport.Receive("KWCNEXT", maybeWire, "GUILD", "Grom Warcry")
+local maybeOk = uiNamespace.Presenter.Act("maybe", "peer-maybe-1")
+local maybeSnapshot
+for _, item in ipairs(uiNamespace.Presenter.Snapshot().calls) do if item.id == "peer-maybe-1" then maybeSnapshot = item end end
+local busyOk = uiNamespace.Presenter.Act("busy", "peer-maybe-1")
+local busySnapshot
+for _, item in ipairs(uiNamespace.Presenter.Snapshot().calls) do if item.id == "peer-maybe-1" then busySnapshot = item end end
+local reaccepted = uiNamespace.Presenter.Act("accept", "peer-maybe-1")
+check("maybe and busy actions preserve explicit responder states", maybeOk and busyOk
+    and maybeSnapshot and maybeSnapshot.myStatus == "maybe"
+    and busySnapshot and busySnapshot.myStatus == "busy" and reaccepted)
+
+local changed = 0
+KWCNext.On("GUILD_CONTEXT_CHANGED", function() changed = changed + 1 end)
+currentGuild = "New Guild"
+fire("GUILD_ROSTER_UPDATE")
+check("guild switch selects a clean isolated partition", changed == 1 and KWCNext.Response.ListActiveCalls()[1] == nil)
+currentGuild = "Iron Wolves"
+fire("GUILD_ROSTER_UPDATE")
+check("returning to prior guild restores only its own history", KWCNext.Response.GetCall("peer-call-1") ~= nil)
+
+check("streamer redaction is opt-in and preserves canonical values", presented.Redact("Grom Warcry", "name") == "Grom Warcry")
+KWCNext.Storage.SetPreference("streamerMode", true)
+check("streamer mode conceals names and locations only in presentation", presented.Redact("Grom Warcry", "name") == "Hidden player"
+    and presented.Redact("The Barrens", "location") == "Hidden location"
+    and KWCNext.Response.GetCall("peer-call-1").openedBy == "Grom Warcry")
+
+local first = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
+now = now + 1
+local duplicate = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
+check("localized honor evidence records once and deduplicates", first ~= nil and duplicate == nil)
+function IsInInstance() return true, "pvp" end
+now = now + 5
+local bg = KWCNext.Combat.OnHonorMessage("You have slain Battleground Rival!")
+check("battleground totals remain separate", bg and bg.context == "BATTLEGROUND"
+    and KWCNext.Combat.Statistics().battlegroundKills == 1)
+function IsInInstance() return nil end
+GetInstanceInfo = nil
+now = now + 5
+local unknown = KWCNext.Combat.OnHonorMessage("You have slain Unknown Context Rival!")
+check("unverifiable instance context stays unknown", unknown and unknown.context == "UNKNOWN"
+    and KWCNext.Combat.Statistics().unknownContextKills == 1)
+local personalCombat = KWCNext.Combat.GetRecent(10)
+check("personal combat query exposes observed evidence without inventing an opponent", #personalCombat >= 3
+    and personalCombat[1].kind == "kill" and personalCombat[1].opponent == "Unknown Context Rival"
+    and personalCombat[1].context == "UNKNOWN" and personalCombat[1].evidence == "CHAT_MSG_COMBAT_HONOR_GAIN")
+
+local before = #KWCNext.Storage.GetCombatRecords("death")
+fire("PLAYER_DEAD")
+now = now + 1
+fire("PLAYER_DEAD")
+check("death events persist locally and deduplicate", #KWCNext.Storage.GetCombatRecords("death") == before + 1)
+
+KWCNext.Storage.SetPreference("shareDeathAlerts", true)
+now = now + 10
+fire("PLAYER_DEAD")
+for i = 1, 3 do
+    now = now + 1
+    frames[2].scripts.OnUpdate(frames[2], 1)
+end
+local deathAlerts = 0
+for i = 1, #sent do
+    if sent[i].message:find("|DEATH_ALERT|", 1, true) then deathAlerts = deathAlerts + 1 end
+end
+check("opted-in death alert is transmitted once", deathAlerts == 1)
+
+local previousGuild = currentGuild
+currentGuild = nil
+fire("GUILD_ROSTER_UPDATE")
+now = now + 5
+local unguildedKill = KWCNext.Combat.OnHonorMessage("You have slain Solo Rival!")
+local unguildedDeathCount = #KWCNext.Storage.GetCombatRecords("death")
+fire("PLAYER_DEAD")
+check("personal combat history remains available without guild membership", not KWCNext.Storage.GetGuildScope()
+    and unguildedKill ~= nil and #KWCNext.Storage.GetCombatRecords("death") == unguildedDeathCount + 1)
+currentGuild = previousGuild
+fire("GUILD_ROSTER_UPDATE")
+
+local unauthorized = KWCNext.Storage.SetOfficerRankMax(2)
+check("non-leader cannot change the guild's officer mapping", not unauthorized
+    and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 1)
+localRank = 0
+fire("GUILD_ROSTER_UPDATE")
+KWCNext.Native.RefreshIdentity()
+local configured = KWCNext.Storage.SetOfficerRankMax(2)
+check("verified guild leader can configure and sync officer mapping", configured
+    and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2)
+local scope = "teldrassil%7Ciron%20wolves"
+local memberPolicy = "N1|GUILD_POLICY|" .. scope .. "|member-policy-1|1796760000|officerRankMax=0"
+local leaderPolicy = "N1|GUILD_POLICY|" .. scope .. "|leader-policy-1|1796760000|officerRankMax=0"
+KWCNext.Transport.Receive("KWCNEXT", memberPolicy, "GUILD", "Grom Warcry")
+check("guild member cannot override leader policy", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2)
+KWCNext.Transport.Receive("KWCNEXT", leaderPolicy, "GUILD", "Ash Ember")
+check("verified guild leader policy converges by guild", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 0)
+
+local futureData = { schema = 99, keep = "untouched" }
+KWCNextDB = futureData
+check("newer saved schema fails closed without rewriting data", not KWCNext.Storage.Initialize()
+    and KWCNextDB == futureData and futureData.keep == "untouched")
+
+print(string.format("m0_m1: %d checks, %d failures", checks, failures))
+os.exit(failures == 0 and 0 or 1)

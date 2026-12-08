@@ -4,6 +4,12 @@
 ## Version: 0.0.2-dev
 ## SavedVariables: KWCNextDB
 Core.lua
+Runtime.lua
+Storage.lua
+Transport.lua
+Combat.lua
+RapidResponse.lua
+UIBridge.lua
 UI/Kit.lua
 UI/Presenter.lua
 UI/Portrait.lua

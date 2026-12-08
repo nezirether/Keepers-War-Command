@@ -29,6 +29,22 @@ ns.UI.Notify(call)       -- urgent alert; only calls with urgent=true and status
 ```
 Ages are relative seconds so the UI stays honest between pushes. Race/class are the client's own tokens or names; anything unrecognised renders as an initial, never a guess. `rank` must be World PvP only (battlegrounds excluded); the UI states this on screen.
 
+### Engine addendum 1 — personal combat feed
+The source adds `personalCombat` and `combatStats` to `Snapshot()`; they are optional until the UI presenter explicitly validates and forwards them. The source does not read UI state or bypass the Presenter.
+
+```lua
+personalCombat = { { id, kind="kill|death", opponent=nil|string,
+  observedAt=unixSeconds|nil, context="WORLD|BATTLEGROUND|ARENA|INSTANCE|UNKNOWN",
+  evidence="CHAT_MSG_COMBAT_HONOR_GAIN|PLAYER_DEAD", honorObserved=boolean,
+  revenge=boolean, avengedGuildmate=boolean, status="observed" } },
+combatStats = { kills, deaths, worldKills, battlegroundKills, unknownContextKills }
+```
+
+`opponent` is nil when the native event does not identify the attacker. A `PLAYER_DEAD` event alone does not prove who caused the death; it must not be joined to an unrelated kill. Revenge and guild avenge are false unless a verified matching death record exists. The native client must establish any supported attacker evidence before these fields can become true.
+
+### Engine settings schema 1
+Persistent boolean preferences owned by the engine: `shareOwnLocation=false`, `shareDeathAlerts=false`, `streamerMode=false`, and `quietMode=false`. Location and death sharing govern guild transmission; streamer mode only redacts rendered names/locations and leaves canonical records unchanged; quiet mode suppresses urgent presentation alerts. Defaults are privacy-safe. The Presenter currently needs an additive validated `settings` field and named setting actions before a Settings screen can edit these values; slash commands remain available meanwhile.
+
 ## `source.Act(action, id)` → `true` or `false, "reason shown to the player"`
 Actions: `accept`, `maybe`, `busy`, `locate`, `resolve`, `backup` (player-initiated only), `dismiss`, `mute`. The UI sends nothing else. `accept`/`locate` are single clicks; `locate` is only enabled when `canLocate`. Unsupported action → return `false, reason`, never raise.
 
