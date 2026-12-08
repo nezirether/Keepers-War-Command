@@ -289,6 +289,7 @@ local function remember(name,fields,options)
   merged,guildChanged=merge(records[oldId],incoming)
   records[oldId]=merged
   prune(records)
+  if guildChanged and options.broadcast then sendRecord(merged,guildDB) end
   if guildChanged and options.broadcast and E.ShouldShare(merged.name) then sendRecord(merged,guildDB) end
  end
  return personalChanged or guildChanged,merged
@@ -314,6 +315,7 @@ function E.RememberGUID(guid,options)
  local fields={guid=guid,race=raceFile,class=classFile,sex=sex}
  local shouldBroadcast=not options or options.broadcast~=false
  local changed,record=remember(name,fields,{source='native-guid',broadcast=false})
+ if record and shouldBroadcast then
  if record and shouldBroadcast and E.ShouldShare(name) then
   local scoped=guildStore(false);if scoped then sendRecord(record,scoped) end
  end
@@ -390,6 +392,35 @@ function E.Get(name)
  return publicRecord(record)
 end
 
+local function receive(prefix,msg,channel,sender)
+ if prefix~=E.PREFIX or channel~='GUILD' or type(msg)~='string' or type(sender)~='string' then return end
+ if #msg>240 or secret(msg) or secret(sender) or not (K.IsMember and K.IsMember(sender)) then return end
+ local guid,wireName,race,class,sex,level,faction,rank=msg:match('^E2|([^|]*)|([^|]+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$')
+ if guid=='' then guid=nil end
+ if guid and not validGUID(guid) then return end
+ local name=decodeName(wireName)
+ if not name or (not guid and not (race~='' or class~='' or sex~='' or level~='' or faction~='' or rank~='')) then return end
+ sex=tonumber(sex);level=tonumber(level);rank=tonumber(rank)
+ local fields={guid=guid,race=race,class=class,sex=sex,level=level,faction=faction,rank=rank}
+ -- If this client also has native GUID information, merge it as additional
+ -- evidence. A received report is stored only inside the currently active guild.
+ if guid then
+  local ok,_,classFile,_,raceFile,nativeSex,nativeName,nativeRealm=pcall(GetPlayerInfoByGUID or function() end,guid)
+  if ok then
+   fields.class=classFile or fields.class;fields.race=raceFile or fields.race;fields.sex=nativeSex or fields.sex
+   local nativeFull=fullName(nativeName,nativeRealm);if nativeFull then name=nativeFull end
+  end
+ end
+ remember(name,fields,{source='guild-peer',localCache=false,broadcast=false})
+ local scoped=guildStore(false)
+ if scoped then
+  local r=(guid and scoped.records['g:'..guid]) or lookup(scoped.records,name)
+  if r and not r.reporter then r.reporter=sender end
+ end
+end
+E._onMessage=receive
+K.On('CHAT_MSG_ADDON',receive)
+
 local function saveBountyLink(bounty,guid)
  if type(bounty)~='table' or type(bounty.id)~='string' or not validGUID(guid) then return end
  local store=guildStore(true);if not store then return end
@@ -448,6 +479,25 @@ K.On('PLAYER_TARGET_CHANGED',function() E.RememberUnit('target') end)
 K.On('UPDATE_MOUSEOVER_UNIT',function() E.RememberUnit('mouseover') end)
 K.On('NAME_PLATE_UNIT_ADDED',function(unit) E.RememberUnit(unit) end)
 
+-- Backfill durable GUID evidence and the earlier guild-scoped enemy cache.
+-- Name-only bounty rows resolve through E.Get at portrait time; contracts are
+-- not mutated and ambiguous bare names stay unknown.
+function E.Backfill()
+ if not KWCDB then return 0 end
+ local changed=0
+ local fields={'enemyGUID','targetGUID','victimGUID','killerGUID','attackerGUID','guid'}
+ local function inspect(rows)
+  if type(rows)~='table' then return end
+  for _,row in pairs(rows) do
+   if type(row)=='table' then
+    for _,field in ipairs(fields) do
+     local guid=row[field]
+     if validGUID(guid) and E.RememberGUID(guid,{broadcast=true}) then changed=changed+1 end
+    end
+   end
+  end
+ end
+ inspect(KWCDB.worldPvPKills);inspect(KWCDB.worldPvPDeaths)
 -- Backfill only from stored GUIDs or an unambiguous verified name record.
 -- Existing contract/history rows are preserved; optional GUID fields are added
 -- only when the evidence cache can prove the same identity.
@@ -503,6 +553,13 @@ function E.Backfill()
   end
  end
  for _,bounty in ipairs(KWCDB.bounties or {}) do
+  local d=type(bounty)=='table' and bounty.details
+  if type(d)=='table' then
+   for _,field in ipairs({'enemyGUID','targetGUID','guid'}) do
+    local guid=d[field]
+    if validGUID(guid) and E.RememberGUID(guid,{broadcast=true}) then changed=changed+1 end
+   end
+  end
   if type(bounty)=='table' then E.BountyIdentity(bounty) end
  end
  return changed

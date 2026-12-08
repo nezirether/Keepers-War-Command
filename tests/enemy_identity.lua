@@ -17,6 +17,10 @@ H.Check('enemy evidence is also persisted inside the active guild identity parti
 
 -- Live unit metadata uses Forever native unit APIs and tolerates partial values.
 local u=c.env
+u.UnitIsPlayer=function(unit) return unit=='nameplate1' end
+u.UnitIsEnemy=function(_,unit) return unit=='nameplate1' end
+u.UnitName=function(unit) if unit=='nameplate1' then return 'Mira','Silvermoon' end end
+u.UnitGUID=function(unit) if unit=='nameplate1' then return 'Player-9-0000BBBB' end end
 local nativeUnitGUID=u.UnitGUID
 u.UnitIsPlayer=function(unit) return unit=='nameplate1' end
 u.UnitIsEnemy=function(_,unit) return unit=='nameplate1' end
