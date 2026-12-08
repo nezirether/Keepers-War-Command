@@ -9,7 +9,7 @@ local O=function() return K.Operations end
 local page={id='bounties',title='Bounty Board',subtitle='Mark enemies, report sightings, claim the kill.',group='ops'}
 local state={filter='ACTIVE',query='',selected=nil,mode='view'}
 local view,form,sight={},{},{}
-local list,toolbar,board,drawer,back
+local list,slist,toolbar,board,drawer,back
 
 -- Structured gold rewards ('50g', '1g 50s') render with the client's own coin icons; anything else stays text.
 local function money(text)
@@ -21,6 +21,23 @@ local function money(text)
   if ok and type(str)=='string' and str~='' then return str end
  end
  return text
+end
+-- Native gold / silver / copper icons for ledger amounts (text fallback if the client lacks the helper).
+local function coin(copper)
+ copper=math.max(0,math.floor(tonumber(copper) or 0))
+ if GetCoinTextureString then
+  local ok,str=pcall(GetCoinTextureString,copper)
+  if ok and type(str)=='string' and str~='' then return str end
+ end
+ local L=K.V3 and K.V3.Ledger
+ return L and L.Money and L.Money(copper) or (copper..'c')
+end
+local function rewardText(text)
+ if type(text)~='string' or text:match('^%s*$') then return S.Code('faint')..'Unspecified|r' end
+ local L=K.V3 and K.V3.Ledger
+ local copper=L and L.Parse and L.Parse(text)
+ if copper==0 then return S.Code('faint')..'No gold offered|r' end
+ return money(text)
 end
 local BOUNTY_ICON='Interface\\Icons\\INV_Misc_Bone_HumanSkull_01' -- neutral Warcraft bounty icon for an unknown target
 local function find(id) for _,e in ipairs(KWCDB and KWCDB.bounties or {}) do if e.id==id then return e end end end
@@ -51,6 +68,25 @@ local function entries()
   return la>lb
  end)
  return out
+end
+-- Guild-wide contribution standings (Operations.BountyContributionStandings): read-only. Pledges are
+-- self-reported and payouts are manual records; KWC verifies and moves no gold.
+local function standings()
+ local O=K.Operations
+ if not (O and O.BountyContributionStandings) then return {},'Contribution standings are not part of this build yet.' end
+ local ok,res,reason=pcall(O.BountyContributionStandings,state.query,50)
+ if not ok or type(res)~='table' then return {},(ok and reason) or 'Contribution standings are unavailable.' end
+ local out={}
+ for _,r in ipairs(res.members or {}) do out[#out+1]=r end
+ return out,nil,res
+end
+local function fillStanding(row,r)
+ row.tooltipName=r.member
+ row.title:SetText('#'..(r.rank or '-')..'  '..tostring(P.Who(r.member)))
+ row.sub:SetText('Pledged '..coin(r.pledgedCopper)..S.Code('faint')..'  self-reported|r')
+ row.meta:SetText('Paid '..coin(r.payoutReceiptCopper));row.meta2:SetText(S.Code('faint')..'manual record|r')
+ row.metaWidth=170
+ row:Tone((r.pledgedCopper or 0)>0 and 'warn' or 'faint')
 end
 local function act(fn) return function() Kit.Safe(fn);W.Refresh(true) end end
 local function canManage(e)
@@ -89,13 +125,20 @@ local function layoutRow(row)
  local sighting=e.sightings and e.sightings[1]
  local posted=d.location or tostring(e.text or ''):match('@%s*([^|]+)')
  row.sub:SetText((d.reward and d.reward~='') and (S.Code('accentText')..money(d.reward)..'|r') or S.Code('faint')..'-|r')
- row.location:SetText(sighting and sighting.zone or (posted and posted~='' and posted) or 'Unknown')
+ row.location:SetText(P.Where(sighting and sighting.zone or (posted and posted~='' and posted) or 'Unknown'))
  place(row.title,columns.target);place(row.sub,columns.reward);place(row.location,columns.location)
  place(row.meta,columns.seen);place(row.meta2,columns.status)
 end
 
 local function fillRow(row,e)
  local st=e.status or 'ACTIVE'
+ -- The approved faction row plate (as World PvP) replaces the flat grey fill; hover and selection overlays stay on top.
+ if not row.plate then
+  row.plate=P.Slices(row,'BACKGROUND',0);row.bg:SetAlpha(0)
+  row:HookScript('OnSizeChanged',function(r,w) if w>0 then P.FitSlices(r.plate,P.PlatePath('row_normal'),20,20,512,64,w,38) end end)
+ end
+ P.FitSlices(row.plate,P.PlatePath('row_normal'),20,20,512,64,row:GetWidth()>0 and row:GetWidth() or 500,38)
+ P.TintSlices(row.plate,1,0.9,0.84)
  if row.tabled then
   row.item=nil;row:LayoutText();row.sub:Show()
  end
@@ -119,12 +162,12 @@ local function fillRow(row,e)
  end
  row.v3BountyFrame:SetAsset(frameKey);row.v3BountyFrame:SetAspectHeight(34)
  row.v3BountyFrame:SetShown(S.AssetPath(frameKey)~=nil)
- row.title:SetText(target(e));row.tooltipName=target(e)
+ row.title:SetText(P.Who(target(e)));row.tooltipName=target(e)
  local d=e.details or {}
  local s=e.sightings and e.sightings[1]
  local bits={}
- if s then bits[#bits+1]=S.Code('warn')..'Last seen '..s.zone..'|r'
- elseif d.location and d.location~='' then bits[#bits+1]='Last known '..d.location
+ if s then bits[#bits+1]=S.Code('warn')..'Last seen '..tostring(P.Where(s.zone))..'|r'
+ elseif d.location and d.location~='' then bits[#bits+1]='Last known '..tostring(P.Where(d.location))
  else bits[#bits+1]='No sighting reported' end
  if d.reward and d.reward~='' then bits[#bits+1]=S.Code('accentText')..money(d.reward)..'|r' end
  row.sub:SetText(table.concat(bits,'   '))
@@ -133,7 +176,7 @@ local function fillRow(row,e)
  if wide then
   row.location:SetWidth(math.floor(row:GetWidth()*.31))
   local posted=d.location or tostring(e.text or ''):match('@%s*([^|]+)')
-  row.location:SetText(s and s.zone or (posted and posted~='' and posted) or 'Unknown')
+  row.location:SetText(P.Where(s and s.zone or (posted and posted~='' and posted) or 'Unknown'))
   row.title:SetPoint('RIGHT',row.location,'LEFT',-10,0)
   row.sub:SetPoint('RIGHT',row.location,'LEFT',-10,0)
   row.sub:SetText(d.reward and d.reward~='' and money(d.reward) or (st=='ACTIVE' and 'Open contract' or 'Closed contract'))
@@ -187,11 +230,13 @@ local function buildView(pane)
  view.sightings=P.Section(c,'Sightings',w)
  view.combat=P.Section(c,'Combat history',w)
  view.pot=P.Section(c,'Pot & payments',w)
+ view.mine=P.Section(c,'Your bounty ledger',w)
  view.payAmount=S.Field(c,'Amount paid (e.g. 25 or 1g 50s)',w,12,'Gold')
  view.potWho=S.Field(c,'Claimant (payment receipt)',w,48,'Character name')
  view.potPay=S.Button(c,'Record payment','secondary',function() page.Pay() end,150,30);view.potPay.keepWidth=true
  view.potNote=S.Para(c,w,'faint',12)
  view.potNote:SetText('Pledges are self-reported and payments manually recorded. No escrow or gold transfer.')
+ view.manageHead=S.Text(c,'kicker','faint');view.manageHead:SetText('POSTER AND OFFICER ACTIONS')
  view.manage=CreateFrame('Frame',nil,c);view.manage:SetSize(w,40)
  local M=view.manage
  view.btn.edit=S.Button(M,'Edit','secondary',function() state.mode='edit';form.filled=false;page:Update() end,80)
@@ -215,7 +260,7 @@ local function buildView(pane)
  view.btn.report.tipBody='Prepares a /g line in your chat box. Nothing is sent until you press Enter.'
  view.empty=S.Empty(c,'No bounty selected','Post a bounty on an enemy player. Guildmates are alerted when the target shows up on their screen in the open world.',w)
 end
-local ALL_VIEW={'card','actions','contrib','tabs','terms','claims','sightings','combat','pot','payAmount','potWho','potPay','potNote','manage','empty'}
+local ALL_VIEW={'card','actions','contrib','tabs','terms','claims','sightings','combat','pot','mine','payAmount','potWho','potPay','potNote','manageHead','manage','empty'}
 local function renderView(e)
  local st,pin=view.stack,view.pinStack
  st:Reset();pin:Reset()
@@ -240,11 +285,11 @@ local function renderView(e)
  local led=L and L.Available() and L.Get(e.id)
  -- pinned: identity + reward summary
  local lines={}
- local where=s1 and ('Last seen '..tostring(s1.zone or 'Unknown')..S.Code('faint')..'  '..Kit.Age(s1.receivedAt)..' ago|r') or (d0.location and d0.location~='' and ('Last known '..d0.location)) or (S.Code('faint')..'No sighting reported|r')
- lines[#lines+1]='Reward '..((d0.reward and d0.reward~='') and money(d0.reward) or S.Code('faint')..'unspecified|r')..(led and ('   Pot '..L.Money(led.pledgedCopper)) or '')
+ local where=s1 and ('Last seen '..tostring(P.Where(s1.zone or 'Unknown'))..S.Code('faint')..'  '..Kit.Age(s1.receivedAt)..' ago|r') or (d0.location and d0.location~='' and ('Last known '..tostring(P.Where(d0.location)))) or (S.Code('faint')..'No sighting reported|r')
+ lines[#lines+1]=S.Code('faint')..'Reward|r  '..rewardText(d0.reward)..(led and ('   '..S.Code('faint')..'Pot|r '..L.Money(led.pledgedCopper)) or '')
  lines[#lines+1]=where
  view.card:SetWidthFit(pin.width)
- view.card:Set(name,id,id and id.level,lines,{kicker='Bounty  -  '..status,head={S.Code('text')..name..'|r'}})
+ view.card:Set(P.Who(name),id,id and id.level,lines,{kicker='Bounty  -  '..status,name=K.Clean(P.Who(name),32)})
  pin:Place(view.card,view.card:GetHeight(),8)
  -- pinned: primary actions
  local B=view.btn
@@ -263,24 +308,26 @@ local function renderView(e)
  if tab=='details' then
   local t={}
   if d0.reason and d0.reason~='' then t[#t+1]='Reason: '..d0.reason end
-  if d0.location and d0.location~='' then t[#t+1]='Posted location: '..d0.location end
-  if not e.details then t[#t+1]=K.Clean(e.text,165) end
-  t[#t+1]=S.Code('faint')..'Posted by '..P.Short(e.author)..'  '..Kit.Age(e.created)..' ago|r'
+  if d0.location and d0.location~='' then t[#t+1]='Posted location: '..tostring(P.Where(d0.location)) end
+  if not e.details and not P.Concealed() then t[#t+1]=K.Clean(e.text,165) end
+  t[#t+1]=S.Code('faint')..'Posted by '..P.Who(P.Short(e.author))..'  '..Kit.Age(e.created)..' ago|r'
   view.terms:Set(table.concat(t,'\n'));st:Place(view.terms,nil,10)
   local cl={}
-  for who,at in pairs(e.claims or {}) do cl[#cl+1]=P.Short(who)..S.Code('faint')..'  '..tostring(at)..'|r' end
+  for who,at in pairs(e.claims or {}) do cl[#cl+1]=P.Who(P.Short(who))..S.Code('faint')..'  '..tostring(at)..'|r' end
   table.sort(cl)
   view.claims:Set(#cl>0 and (table.concat(cl,'\n')..'\n'..S.Code('faint')..'Claims are reports, not payment receipts.|r') or S.Code('faint')..'No claims yet.|r');st:Place(view.claims,nil,10)
   local MB=view.btn
   MB.edit:SetShown(active and manage);MB.complete:SetShown(active and manage);MB.cancel:SetShown(active and manage)
   MB.record:SetShown(true);MB.report:SetShown(true);MB.delete:SetShown(O().CanDelete(e))
   local mh=P.Flow({MB.edit,MB.complete,MB.cancel,MB.record,MB.report,MB.delete},view.manage,st.width,0,8)
-  view.manage:SetHeight(mh);st:Place(view.manage,mh,10)
+  view.manage:SetHeight(mh)
+  if (active and manage) or MB.delete:IsShown() then st:Place(view.manageHead,14,6) end
+  st:Place(view.manage,mh,10)
  elseif tab=='sights' then
   local s={}
   for i,x in ipairs(e.sightings or {}) do
    if i>8 then s[#s+1]=S.Code('faint')..'+'..(#e.sightings-8)..' older|r';break end
-   s[#s+1]=x.zone..(x.note~='' and (' - '..x.note) or '')..S.Code('faint')..'  '..P.Short(x.who)..', '..Kit.Age(x.receivedAt)..' ago|r'
+   s[#s+1]=tostring(P.Where(x.zone))..(x.note~='' and (' - '..x.note) or '')..S.Code('faint')..'  '..P.Who(P.Short(x.who))..', '..Kit.Age(x.receivedAt)..' ago|r'
   end
   view.sightings:Set(#s>0 and table.concat(s,'\n') or S.Code('faint')..'No sightings yet. Report one with the button above.|r');st:Place(view.sightings,nil,10)
  elseif tab=='combat' then
@@ -300,13 +347,25 @@ local function renderView(e)
   view.manage:SetHeight(mh);st:Place(view.manage,mh,10)
  else -- pot
   if led then
-   local lines2={'Pledged '..L.Money(led.pledgedCopper)..'   Paid '..L.Money(led.paidCopper)..'   Outstanding '..L.Money(led.outstandingCopper)}
-   for i,p in ipairs(led.pledges or {}) do if i<=8 then lines2[#lines2+1]=P.Short(p.member)..': '..L.Money(p.amountCopper) end end
-   for i,p in ipairs(led.payments or {}) do if i<=6 then lines2[#lines2+1]=S.Code('faint')..'Paid '..P.Short(p.claimant)..': '..L.Money(p.amountCopper)..'|r' end end
+   local lines2={'Pledged '..coin(led.pledgedCopper)..S.Code('faint')..' (self-reported)|r',
+    'Recorded paid '..coin(led.paidCopper)..S.Code('faint')..' (manual record)|r',
+    'Outstanding '..coin(led.outstandingCopper)}
+   for i,p in ipairs(led.pledges or {}) do if i<=8 then lines2[#lines2+1]=P.Short(p.member)..' pledged '..coin(p.amountCopper) end end
+   for i,p in ipairs(led.payments or {}) do if i<=6 then lines2[#lines2+1]=S.Code('faint')..'Recorded payout to '..P.Short(p.claimant)..': |r'..coin(p.amountCopper) end end
    view.pot:Set(table.concat(lines2,'\n'));st:Place(view.pot,nil,10)
    local canPay=type(K.Operations.RecordBountyPayment)=='function' and status=='COMPLETED' and manage
    if canPay then st:Place(view.payAmount,52,6);st:Place(view.potWho,52,6);st:Actions({view.potPay},8) end
    st:Place(view.potNote,nil,10)
+   -- Your cross-contract totals (read-only; self-reported pledges and manually recorded receipts, never verified transfers).
+   local sum=K.Operations.MemberBountySummary and K.Operations.MemberBountySummary()
+   if sum then
+    view.mine:Set(table.concat({
+     'Pledged '..coin(sum.pledgedCopper)..S.Code('faint')..'  ('..sum.pledgeCount..' contract'..(sum.pledgeCount==1 and '' or 's')..', self-reported)|r',
+     '   Active '..coin(sum.activePledgedCopper)..'   Completed '..coin(sum.completedPledgedCopper),
+     'Recorded payouts to you '..coin(sum.payoutReceiptCopper)..S.Code('faint')..'  ('..sum.payoutReceiptCount..' receipt'..(sum.payoutReceiptCount==1 and '' or 's')..', manual)|r',
+     S.Code('faint')..'Pledges and receipts are typed in by guildmates. KWC does not verify or move any gold.|r'},'\n'))
+    st:Place(view.mine,nil,10)
+   end
   else view.pot:Set(S.Code('faint')..'The pot ledger is not available on this client.|r');st:Place(view.pot,nil,10) end
  end
 end
@@ -370,7 +429,7 @@ end
 local function renderForm(e)
  local st=form.stack;st:Reset()
  local editing=state.mode=='edit' and e
- form.head:Set(editing and 'Edit bounty' or 'New bounty',editing and P.Short(target(e)) or 'Put a price on their head')
+ form.head:Set(editing and 'Edit bounty' or 'New bounty',editing and P.Who(P.Short(target(e))) or 'Put a price on their head')
  st:Place(form.head,nil,14)
  if not form.filled then
   local d=editing and e.details or {}
@@ -407,7 +466,7 @@ local function buildSight(pane)
 end
 local function renderSight(e)
  local st=sight.stack;st:Reset()
- sight.head:Set('Report sighting',e and P.Short(target(e)) or '')
+ sight.head:Set('Report sighting',e and P.Who(P.Short(target(e))) or '')
  st:Place(sight.head,nil,14)
  if not sight.filled then sight.zone:Set(state.sightZone or P.HereZone());sight.note:Set('');state.sightZone=nil;sight.filled=true end
  st:Place(sight.zone,52,8);st:Place(sight.note,52,16);st:Actions({sight.submit,sight.cancel})
@@ -415,6 +474,13 @@ end
 
 ------------------------------------------------------------------ page
 function page.Build(self,host)
+ -- New enemy evidence (target, mouseover, nameplate, kill or a guildmate's report) refreshes the visible board.
+ if K.EnemyIdentity and hooksecurefunc and not K.EnemyIdentity.kwcUiHooked then
+  K.EnemyIdentity.kwcUiHooked=true
+  for _,fn in ipairs({'RememberUnit','RememberGUID','Remember'}) do
+   if type(K.EnemyIdentity[fn])=='function' then hooksecurefunc(K.EnemyIdentity,fn,function() if W.IsShown() then W.Refresh() end end) end
+  end
+ end
  K.Operations.SelectedBountyID=function()return state.selected end
  self.host=host
  local left=CreateFrame('Frame',nil,host);board=left
@@ -426,19 +492,20 @@ function page.Build(self,host)
  back:SetPoint('TOPLEFT',12,-6)
  host:HookScript('OnSizeChanged',function() if self.ready then self:Update() end end)
  toolbar=P.Toolbar(left,{search=function(t) state.query=t;if list then list:ScrollTo(1) end;self:Update() end,searchHint='Search targets and zones',
-  segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'}},get=function() return state.filter end,
-  set=function(v) state.filter=v;self:Update() end,segWidth=72,
+  segments={{'ACTIVE','Active'},{'CLOSED','Closed'},{'ALL','All'},{'STANDINGS','Pledges'}},get=function() return state.filter end,
+  set=function(v) state.filter=v;if list then list:ScrollTo(1) end;self:Update() end,segWidth=72,
   action='New bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end,actionWidth=130})
  list=Kit.List(left,38,2,function(row) S.RowBuild(row)
   row.location=S.Text(row,'body','muted');row.location:SetPoint('RIGHT',row,'RIGHT',-85,0)
   row:HookScript('OnSizeChanged',layoutRow)
   row:SetScript('OnClick',function(r,btn) if btn=='RightButton' then return end;state.selected=r.item.id;state.detail=true;state.more=false;state.mode='view';self:Update() end)
   P.RightClickName(row,function(r) return r.item and target(r.item) end) end,fillRow)
- local heading=P.ListHeading(left,list,toolbar,'Target')
+ local heading=P.ListHeading(left,list,toolbar,'Target');page.heading=heading
  local zone=S.Text(heading,'kicker','paperText');zone:SetText('LAST LOCATION')
  local reward=S.Text(heading,'kicker','paperText');reward:SetText('REWARD')
  local function align(_,width)
   zone:ClearAllPoints();reward:ClearAllPoints()
+  if page.standingMode then zone:Hide();reward:Hide();return end
   if width>=TABLE_WIDTH then
    local columns=columnsFor(width)
    local function head(text,column)
@@ -451,11 +518,14 @@ function page.Build(self,host)
    zone:SetShown(width>=400)
   end
  end
- heading:HookScript('OnSizeChanged',align);align(heading,heading:GetWidth())
+ heading:HookScript('OnSizeChanged',align);align(heading,heading:GetWidth());page.alignHeading=function() align(heading,heading:GetWidth()) end
  Kit.Paint(list.thumb,OWNER,'line','fill')
  list.empty=P.Hero(list,{art='heroBounty',headline='The board is clear',body='Post a bounty to mark an enemy. Right-click a player frame and choose the bounty option where your client supports it.',
   action='Post a bounty',onAction=function() state.mode='compose';form.filled=false;self:Update();form.target.edit:SetFocus() end})
  list.empty:SetAllPoints(list)
+ slist=Kit.List(left,38,2,function(row) S.RowBuild(row) end,fillStanding)
+ slist:SetAllPoints(list);Kit.Paint(slist.thumb,OWNER,'line','fill');slist:Hide()
+ slist.empty=S.Empty(slist,'No pledges yet','',300);slist.empty:SetAllPoints(slist)
  for _,x in ipairs({view,form,sight}) do x.pane=CreateFrame('Frame',nil,right);x.pane:SetPoint('TOPLEFT',right,'TOPLEFT',0,-36);x.pane:SetPoint('BOTTOMRIGHT',right,'BOTTOMRIGHT') end
  buildView(view.pane);buildForm(form.pane);buildSight(sight.pane);self.ready=true
 end
@@ -471,6 +541,26 @@ end
 function page.Update(self)
  if not self.ready then return end
  local width=self.host:GetWidth()
+ if state.filter=='STANDINGS' then
+  -- Guild-wide standings take the whole board; the contract dossier returns with any other filter.
+  local data,reason=standings()
+  board:ClearAllPoints();board:SetPoint('TOPLEFT');board:SetPoint('BOTTOMRIGHT',self.host,'BOTTOMRIGHT')
+  board:Show();drawer:Hide();back:Hide()
+  list:Hide();slist:Show();list.empty:Hide()
+  page.standingMode=true;page.heading.label:SetText('GUILD PLEDGES AND MANUAL PAYOUT RECORDS');page.heading.range:SetText('')
+  page.alignHeading()
+  slist.empty:Set(reason and 'Standings unavailable' or (state.query~='' and 'No matching members' or 'No pledges yet'),
+   reason or (state.query~='' and 'No guildmate with a recorded pledge or payout matches this search.' or 'Pledges and manual payout records from current guildmates appear here.'))
+  slist:SetData(data)
+  slist.empty:SetShown(#data==0)
+  self.standing={total=#data,reason=reason}
+  return
+ end
+ slist:Hide();list:Show()
+ if page.standingMode then
+  page.standingMode=nil;page.heading.label:SetText('TARGET')
+  page.alignHeading()
+ end
  local rows=entries()
  -- List and dossier side by side whenever the window is wide enough; no extra click to open the dossier.
  local showDetail=state.detail or state.mode~='view' or (width>=860 and #rows>0)

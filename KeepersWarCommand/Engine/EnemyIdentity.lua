@@ -7,6 +7,7 @@ local E={};K.EnemyIdentity=E
 
 E.MAX=250
 E.PREFIX='KWID1'
+E.RECOMMENDED_SYNC_SCOPE='bounty-watch'
 local MAX_NAME,REPORT_INTERVAL,GLOBAL_SEND_INTERVAL=60,60,2
 local TOKEN_SEX={[2]=true,[3]=true}
 
@@ -79,6 +80,7 @@ local function guildStore(create)
  end
  local store=partition.enemyIntelligence
  if type(store.records)~='table' then store.records={} end
+ if create and type(store.bountyLinks)~='table' then store.bountyLinks={} end
  return store
 end
 
@@ -180,6 +182,53 @@ local function sendRecord(record,store)
  return ok==true
 end
 
+-- The owner has not approved narrowing the shipping default, so a missing
+-- setting preserves today's guild-wide behavior. The recommended narrower
+-- policy is available as an explicit setting without reducing local capture.
+function E.SyncScope()
+ local scope=KWCDB and KWCDB.settings and KWCDB.settings.enemyIdentitySyncScope
+ if scope=='bounty-watch' or scope=='off' or scope=='all' then return scope end
+ return 'all'
+end
+function E.SetSyncScope(scope)
+ if scope~='bounty-watch' and scope~='off' and scope~='all' then return false,'Use bounty-watch, off, or all.' end
+ if not KWCDB then return false,'Saved variables are unavailable.' end
+ KWCDB.settings=KWCDB.settings or {}
+ KWCDB.settings.enemyIdentitySyncScope=scope
+ return true
+end
+local function targetMatches(name,target)
+ local a,b=fullKey(name),fullKey(target)
+ if not a or not b then return false end
+ if a==b then return true end
+ -- A short bounty name may resolve to a realm-qualified identity, but only
+ -- share it when both lookups prove the same GUID. Bare-name equality alone
+ -- is unsafe when multiple realms contain the same character name.
+ local observed,targetRecord=E.Get(name),E.Get(target)
+ return observed and targetRecord and observed.guid and observed.guid==targetRecord.guid or false
+end
+function E.ShouldShare(name)
+ local scope=E.SyncScope()
+ if scope=='all' then return true end
+ if scope=='off' or type(name)~='string' then return false end
+ if K.PersonalPvP and K.PersonalPvP.IsWatched then
+  if K.PersonalPvP.IsWatched(name) or K.PersonalPvP.IsWatched(bareKey(name)) then return true end
+ end
+ for _,bounty in ipairs(KWCDB and KWCDB.bounties or {}) do
+  if type(bounty)=='table' and (bounty.status or 'ACTIVE')=='ACTIVE' then
+   local details=type(bounty.details)=='table' and bounty.details or {}
+   local targetGuid=bounty.enemyGUID or bounty.targetGUID or details.enemyGUID or details.targetGUID
+   local links=guildStore(false)
+   local link=links and links.bountyLinks and links.bountyLinks[bounty.id]
+   targetGuid=targetGuid or (type(link)=='table' and link.guid)
+   local observed=E.Get(name)
+   if targetGuid and observed and observed.guid==targetGuid then return true end
+   if targetMatches(name,details.target or bounty.target) then return true end
+  end
+ end
+ return false
+end
+
 -- Merge only missing fields. GUID is preferred as the record key; names are
 -- retained as verified lookup aliases for older bounty and history records.
 local function remember(name,fields,options)
@@ -241,6 +290,7 @@ local function remember(name,fields,options)
   records[oldId]=merged
   prune(records)
   if guildChanged and options.broadcast then sendRecord(merged,guildDB) end
+  if guildChanged and options.broadcast and E.ShouldShare(merged.name) then sendRecord(merged,guildDB) end
  end
  return personalChanged or guildChanged,merged
 end
@@ -266,6 +316,7 @@ function E.RememberGUID(guid,options)
  local shouldBroadcast=not options or options.broadcast~=false
  local changed,record=remember(name,fields,{source='native-guid',broadcast=false})
  if record and shouldBroadcast then
+ if record and shouldBroadcast and E.ShouldShare(name) then
   local scoped=guildStore(false);if scoped then sendRecord(record,scoped) end
  end
  return changed
@@ -370,6 +421,58 @@ end
 E._onMessage=receive
 K.On('CHAT_MSG_ADDON',receive)
 
+local function saveBountyLink(bounty,guid)
+ if type(bounty)~='table' or type(bounty.id)~='string' or not validGUID(guid) then return end
+ local store=guildStore(true);if not store then return end
+ store.bountyLinks=store.bountyLinks or {}
+ store.bountyLinks[bounty.id]={guid=guid,at=time()}
+ prune(store.bountyLinks)
+end
+function E.BountyIdentity(bounty)
+ if type(bounty)~='table' then return nil end
+ local details=type(bounty.details)=='table' and bounty.details or {}
+ local store=guildStore(false)
+ local link=store and store.bountyLinks and store.bountyLinks[bounty.id]
+ local guid=(type(link)=='table' and link.guid) or bounty.enemyGUID or bounty.targetGUID or details.enemyGUID or details.targetGUID
+ if validGUID(guid) then
+  E.RememberGUID(guid,{broadcast=true})
+  local identity=E.GetGUID(guid)
+  if identity then saveBountyLink(bounty,guid);return identity end
+ end
+ local identity=E.Get(details.target or bounty.target)
+ if identity and validGUID(identity.guid) then saveBountyLink(bounty,identity.guid) end
+ return identity
+end
+
+local function receive(prefix,msg,channel,sender)
+ if prefix~=E.PREFIX or channel~='GUILD' or type(msg)~='string' or type(sender)~='string' then return end
+ if #msg>240 or secret(msg) or secret(sender) or not (K.IsMember and K.IsMember(sender)) then return end
+ local guid,wireName,race,class,sex,level,faction,rank=msg:match('^E2|([^|]*)|([^|]+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$')
+ if guid=='' then guid=nil end
+ if guid and not validGUID(guid) then return end
+ local name=decodeName(wireName)
+ if not name or (not guid and not (race~='' or class~='' or sex~='' or level~='' or faction~='' or rank~='')) then return end
+ sex=tonumber(sex);level=tonumber(level);rank=tonumber(rank)
+ local fields={guid=guid,race=race,class=class,sex=sex,level=level,faction=faction,rank=rank}
+ -- If this client also has native GUID information, merge it as additional
+ -- evidence. A received report is stored only inside the currently active guild.
+ if guid then
+  local ok,_,classFile,_,raceFile,nativeSex,nativeName,nativeRealm=pcall(GetPlayerInfoByGUID or function() end,guid)
+  if ok then
+   fields.class=classFile or fields.class;fields.race=raceFile or fields.race;fields.sex=nativeSex or fields.sex
+   local nativeFull=fullName(nativeName,nativeRealm);if nativeFull then name=nativeFull end
+  end
+ end
+ remember(name,fields,{source='guild-peer',localCache=false,broadcast=false})
+ local scoped=guildStore(false)
+ if scoped then
+  local r=(guid and scoped.records['g:'..guid]) or lookup(scoped.records,name)
+  if r and not r.reporter then r.reporter=sender end
+ end
+end
+E._onMessage=receive
+K.On('CHAT_MSG_ADDON',receive)
+
 -- Native observations are passive: target, mouseover and visible nameplates.
 -- No target selection or combat-log registration is performed.
 K.On('PLAYER_TARGET_CHANGED',function() E.RememberUnit('target') end)
@@ -395,6 +498,51 @@ function E.Backfill()
   end
  end
  inspect(KWCDB.worldPvPKills);inspect(KWCDB.worldPvPDeaths)
+-- Backfill only from stored GUIDs or an unambiguous verified name record.
+-- Existing contract/history rows are preserved; optional GUID fields are added
+-- only when the evidence cache can prove the same identity.
+function E.Backfill()
+ if not KWCDB then return 0 end
+ local changed=0
+ local function addGUID(row,field,guid)
+  if not validGUID(guid) then return end
+  if not validGUID(row[field]) then row[field]=guid;changed=changed+1 end
+  E.RememberGUID(guid,{broadcast=true})
+ end
+ local function firstGUID(...)
+  for i=1,select('#',...) do
+   local guid=select(i,...)
+   if validGUID(guid) then return guid end
+  end
+ end
+ local function inspectKills(rows)
+  if type(rows)~='table' then return end
+  for _,row in pairs(rows) do
+   if type(row)=='table' then
+    local guid=firstGUID(row.victimGUID,row.enemyGUID,row.targetGUID)
+    if not guid and type(row.victim)=='string' then
+     local identity=E.Get(row.victim);guid=identity and identity.guid
+    end
+    addGUID(row,'victimGUID',guid)
+   end
+  end
+ end
+ local function inspectDeaths(rows)
+  if type(rows)~='table' then return end
+  for _,row in pairs(rows) do
+   if type(row)=='table' then
+    local evidence=type(row.evidence)=='table' and row.evidence or nil
+    local guid=firstGUID(row.killerGUID,row.enemyGUID,evidence and evidence.guid)
+    if not guid and type(row.killer)=='string' then
+     local confirmed=row.killer:match('^Killed by: (.+)$')
+     local identity=confirmed and E.Get(confirmed)
+     guid=identity and identity.guid
+    end
+    addGUID(row,'killerGUID',guid)
+   end
+  end
+ end
+ inspectKills(KWCDB.worldPvPKills);inspectDeaths(KWCDB.worldPvPDeaths)
  local oldGuild=K.Identity and K.Identity.Book and K.Identity.Book(false)
  for _,entry in pairs(oldGuild and oldGuild.observedEnemies or {}) do
   if type(entry)=='table' and type(entry.profile)=='table' and type(entry.name)=='string' then
@@ -412,6 +560,7 @@ function E.Backfill()
     if validGUID(guid) and E.RememberGUID(guid,{broadcast=true}) then changed=changed+1 end
    end
   end
+  if type(bounty)=='table' then E.BountyIdentity(bounty) end
  end
  return changed
 end

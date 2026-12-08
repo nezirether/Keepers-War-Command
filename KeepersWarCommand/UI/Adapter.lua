@@ -125,7 +125,9 @@ local function scanCTAs()
    if fresh and not mine and (e.status or 'ACTIVE')=='ACTIVE' and KWCDB.settings.alerts~=false
     and K.InstanceAlerts and K.InstanceAlerts.Allowed() and K.Toast then
     local id=e.id
-    K.Toast.Notice('cta',K.Clean(e.text,90),'Posted by '..tostring(e.author)..(sos and ('  -  '..K.Operations.SOSTimeText(e)) or ''),{label='Open',fn=function() W.Show('cta',{select=id}) end},tostring(id)..':'..tostring(revision))
+    local hidden=K.PrivacyDisplay and K.PrivacyDisplay.Concealed()
+    local zone=e.details and e.details.zone
+    K.Toast.Notice('cta',(hidden and not zone) and 'Call to Arms' or K.Clean(e.text,90),'Posted by '..tostring(e.author)..(sos and ('  -  '..K.Operations.SOSTimeText(e)) or ''),{label='Open',fn=function() W.Show('cta',{select=id}) end},tostring(id)..':'..tostring(revision),nil,{names={e.author},zones={zone,e.details and e.details.coords}})
    end
   end
  end

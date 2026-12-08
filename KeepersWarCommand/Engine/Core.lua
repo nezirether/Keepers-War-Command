@@ -1,8 +1,8 @@
 local F=CreateFrame('Frame')
-KWC={version='3.0.0-dev.6',listeners={}};local K=KWC
--- Development build identifier (internal; not a release).
--- Unique internal build ID for the War Room Dispatch milestone, visible in /kt instancestatus and diagnostics.
-K.build='3.0.0-dev.6-dispatch-r1'
+KWC={version='3.0.0-RC1',listeners={}};local K=KWC
+-- Build identifier.
+-- Visible in /kt instancestatus and diagnostics.
+K.build='3.0.0-RC1'
 -- Contract offered to officer companions, independent of the release version. Raise it
 -- only when an interface listed in tests/integration_contract.lua changes incompatibly.
 K.integrationVersion=1
@@ -207,8 +207,21 @@ function K.Send(kind,payload)
  return K.Net.Send('KWC3',msg,'GUILD')
 end
 local guildFields={'ops','bounties','responses','deletions','raidSignups','raidCommand','raidCommandTemplates',
- 'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils','guildRivalries'}
+ 'guildService','guildServices','pvp','pendingCommand','pendingCommandEvents','deferredCommandEvents','boardDeleteClaims','guildLFG','guildRecords','warSpoils','guildRivalries',
+ 'worldPvPKills','worldPvPDeaths'}
 local activeGuild,guildBound
+local function archiveUnscopedWorldPvP(d)
+ local kills,deaths=d.worldPvPKills,d.worldPvPDeaths
+ local hasHistory=(type(kills)=='table' and next(kills)~=nil) or (type(deaths)=='table' and next(deaths)~=nil)
+ if hasHistory then
+  d.unscopedGuildArchive=type(d.unscopedGuildArchive)=='table' and d.unscopedGuildArchive or {}
+  local archive=d.unscopedGuildArchive.worldPvPHistoryBeforeGuildScope
+  if type(archive)~='table' then archive={};d.unscopedGuildArchive.worldPvPHistoryBeforeGuildScope=archive end
+  archive[#archive+1]={guildAttribution='unknown',sourcePartitionBoundAtArchive=d.guildPartitionBound,
+   worldPvPKills=kills,worldPvPDeaths=deaths,archivedAt=time()}
+ end
+ d.worldPvPKills,d.worldPvPDeaths=nil,nil
+end
 function K.GuildScope()
  if not IsInGuild() or not C_Club or not C_Club.GetGuildClubId then return end
  local ok,id=pcall(C_Club.GetGuildClubId)
@@ -221,6 +234,17 @@ local function bindGuild()
  local scope=K.GuildScope()
  local d=KWCDB
  if guildBound and activeGuild==scope then return end
+ -- World PvP reports were historically stored in global arrays with no guild
+ -- identifier. Archive that one-time legacy snapshot instead of assigning it to
+ -- whichever guild happens to be active during this upgrade.
+ if d.guildPvPHistoryPartitionVersion==nil then
+  archiveUnscopedWorldPvP(d)
+  d.guildPvPHistoryPartitionVersion=1
+ elseif guildBound and not activeGuild and scope then
+  -- Events captured while outside a guild have no trustworthy guild owner.
+  -- Keep them in the legacy archive rather than attaching them to the next join.
+  archiveUnscopedWorldPvP(d)
+ end
  d.guildPartitions=d.guildPartitions or {}
  if activeGuild then
   local previous=d.guildPartitions[activeGuild]
@@ -283,11 +307,13 @@ function K.GuildDebug()
   checker and checker.requests or 0,checker and checker.responses or 0))
 end
 function K.Init()
+ -- Schema.Initialize creates an empty KWCDB for a genuinely fresh install,
+ -- so capture first-use state before running the additive migrations.
+ local fresh=KWCDB==nil
  if K.Schema and not K.Schema.Initialize() then
   K.Say('SavedVariables schema is newer or unreadable; KWC is in read-only safe mode. '..tostring(K.Schema.reason))
   return false
  end
- local fresh=KWCDB==nil
  -- A new install has no settings yet. A load-time module may create KWCDB first.
  local newInstall=KWCDB==nil or KWCDB.settings==nil
  KWCDB=KWCDB or {};local d=KWCDB
@@ -318,6 +344,14 @@ pcall(F.RegisterEvent,F,'INITIAL_CLUBS_LOADED')
 F:SetScript('OnEvent',function(_,event,...)
  if event=='ADDON_LOADED' and ...=='KeepersWarCommand' then K.Init() end
  if K.Schema and K.Schema.readOnly then return end
+ -- Protected (secret) chat values cannot be indexed, compared or parsed by addon code. Drop the whole
+ -- chat event before any handler touches them; ordinary chat processing is unchanged.
+ if event:sub(1,9)=='CHAT_MSG_' and issecretvalue then
+  for i=1,select('#',...) do
+   local ok,secret=pcall(issecretvalue,(select(i,...)))
+   if not ok or secret then return end
+  end
+ end
  if event=='PLAYER_GUILD_UPDATE' or event=='GUILD_ROSTER_UPDATE' or event=='INITIAL_CLUBS_LOADED' or event=='PLAYER_ENTERING_WORLD' or event=='CLUB_ADDED' or event=='CLUB_REMOVED' or event=='CLUB_UPDATED' or event=='CHAT_MSG_ADDON' then bindGuild() end
  if event=='CHAT_MSG_ADDON' and KWCDB and not activeGuild then
   local prefix,_,channel=...

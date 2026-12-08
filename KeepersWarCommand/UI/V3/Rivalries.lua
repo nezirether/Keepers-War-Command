@@ -9,7 +9,7 @@ local W=D.Widgets
 local Sh=V.Shell
 local Pg=V.Pages
 
-local R={key='rivalries',view='lifetime',filter='all',query='',offset=0,selected=nil,perPage=8}
+local R={key='rivalries',mode='guilds',view='lifetime',filter='all',query='',offset=0,selected=nil,perPage=8}
 Pg.Rivalries=R
 
 local function api() return K.Rivalries end
@@ -56,6 +56,21 @@ function R.BountyLinks(dossier)
  return out
 end
 
+-- Observed kill reports per verified current guild member (read-only; kills only).
+function R.MemberList(view,query)
+ local a=api()
+ if not a or type(a.MemberStandings)~='function' then return {} end
+ local ok,rows=pcall(a.MemberStandings,view,query or '',200)
+ if not ok or type(rows)~='table' then return {} end
+ local out={}
+ for _,r in ipairs(rows) do
+  if type(r)=='table' and type(r.name)=='string' and r.name~='' then
+   r.key=r.name:lower();out[#out+1]=r
+  end
+ end
+ return out
+end
+
 local function paintTab(t,on) t.bg:SetAlpha(on and 1 or 0.55) end
 
 function R.Build(self,host)
@@ -63,6 +78,11 @@ function R.Build(self,host)
  self.viewTabs={}
  for i,v in ipairs({{'lifetime','Lifetime'},{'week','This week'}}) do
   local t=B(host,v[2],100,nil,function() self.view=v[1];self.offset=0;Sh.Update() end);t:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*106,0);t.id=v[1];self.viewTabs[i]=t
+ end
+ self.modeTabs={}
+ for i,m in ipairs({{'guilds','Rival guilds'},{'members','Our hunters'}}) do
+  local t=B(host,m[2],110,nil,function() self.mode=m[1];self.offset=0;self.selected=nil;Sh.Update() end)
+  t:SetPoint('TOPLEFT',host,'TOPLEFT',(i-1)*116,-44-self.perPage*(D.size.rowHeight+2)-4);t.id=m[1];self.modeTabs[i]=t
  end
  self.filterTabs={}
  for i,f in ipairs({{'all','All'},{'priority','Priority'},{'active','Active 7d'}}) do
@@ -84,7 +104,7 @@ function R.Build(self,host)
  self.pager=Pg.pager(host,function(d)
   local o=self.offset+d*self.perPage;if o<0 or o>=#self.list then return end;self.offset=o;Sh.Update()
  end)
- self.pager:SetPoint('TOPLEFT',host,'TOPLEFT',300,-44-self.perPage*(D.size.rowHeight+2)-4)
+ self.pager:SetPoint('TOPLEFT',host,'TOPLEFT',250,-44-self.perPage*(D.size.rowHeight+2)-4)
  self.empty=W.text(host,D.type.body,'muted','body');self.empty:SetPoint('TOPLEFT',host,'TOPLEFT',12,-60);self.empty:SetWidth(430);self.empty:SetJustifyH('LEFT')
  -- dossier
  local d=CreateFrame('Frame',nil,host);d:SetSize(300,440);d:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-44);self.dossier=d
@@ -124,17 +144,26 @@ local function ago(at) return at and D.Age(math.max(0,time()-at)) or 'never' end
 function R.Update(self)
  if not self.rows then return end
  for _,t in ipairs(self.viewTabs) do paintTab(t,t.id==self.view) end
- for _,t in ipairs(self.filterTabs) do paintTab(t,t.id==self.filter) end
+ for _,t in ipairs(self.filterTabs) do paintTab(t,t.id==self.filter);t:SetShown(self.mode=='guilds') end
+ for _,t in ipairs(self.modeTabs) do paintTab(t,t.id==self.mode) end
  local ok,reason=R.Status()
- self.list=R.List(self.view,self.query,self.filter)
+ local members=self.mode=='members'
+ self.list=members and (ok and R.MemberList(self.view,self.query) or {}) or R.List(self.view,self.query,self.filter)
  for i,r in ipairs(self.rows) do
   local row=self.list[self.offset+i]
   if row then
    r.row=row;r:Show()
    r.mark:SetText('#'..(self.offset+i))
-   r.name:SetText((row.priority and '* ' or '')..row.name)
-   r.sub:SetText((row.members or 0)..' known members · seen '..ago(row.lastSeen))
-   r.value:SetText(R.KD(row.kills,row.deaths,row.kd))
+   if members then
+    local top=row.rivals and row.rivals[1]
+    r.name:SetText(row.name)
+    r.sub:SetText((top and ('Most against '..top.name..' ('..top.kills..')') or 'No rival guild')..' · '..(row.rivalGuilds or 0)..' rival guild'..((row.rivalGuilds or 0)==1 and '' or 's'))
+    r.value:SetText((row.kills or 0)..' kills')
+   else
+    r.name:SetText((row.priority and '* ' or '')..row.name)
+    r.sub:SetText((row.members or 0)..' known members · seen '..ago(row.lastSeen))
+    r.value:SetText(R.KD(row.kills,row.deaths,row.kd))
+   end
    local on=self.selected and self.selected.key==row.key
    r.bg:SetColorTexture(unpack(D.Color(on and 'selected' or 'row')))
    r.sel=on
@@ -144,7 +173,9 @@ function R.Update(self)
  local msg=''
  if not ok then msg=reason
  elseif #self.list==0 then
-  msg=(self.query~='' or self.filter~='all') and 'No rival guilds match this filter.'
+  msg=members and (self.query~='' and 'No guild members or rival guilds match this search.'
+   or 'No kills by current guild members have been reported against enemy guilds yet. Only observed kill reports are listed.')
+  or (self.query~='' or self.filter~='all') and 'No rival guilds match this filter.'
    or 'No enemy guild encounters recorded yet. Rivalries build from World PvP kills and deaths where the enemy\'s guild was visible; battlegrounds are excluded.'
  end
  self.empty:SetText(msg)
@@ -156,6 +187,27 @@ function R.Update(self)
  end
  if not sel and self.list[1] then sel=self.list[1];self.selected=sel end
  local d=self.dossier
+ if members and sel then
+  d:Show();d.name:SetText(sel.name);d.note:SetText('OBSERVED KILL REPORTS ONLY - NOT A FULL SCORE')
+  d.stats[1].label:SetText('KILLS');d.stats[1].value:SetText(D.Number(sel.kills or 0))
+  d.stats[2].label:SetText('RIVAL GUILDS');d.stats[2].value:SetText(D.Number(sel.rivalGuilds or 0))
+  d.stats[3].value:SetText('');d.stats[3].label:SetText('')
+  local lines={'Kills by guild (observed):'}
+  for i,rv in ipairs(sel.rivals or {}) do
+   if i>8 then lines[#lines+1]='+'..(#sel.rivals-8)..' more rival guilds';break end
+   lines[#lines+1]=rv.name..': '..rv.kills..(rv.lastSeen and (' · '..ago(rv.lastSeen)) or '')
+  end
+  lines[#lines+1]=''
+  lines[#lines+1]='Deaths, assists and complete PvP scores are not tracked here. Only current guild members are listed.'
+  d.body:SetText(table.concat(lines,'\n'))
+  for _,m in ipairs(d.members) do m:Hide() end
+  d.priority:Hide()
+  self.current=sel
+  self.state={ok=ok,total=#self.list,selected=sel.key,kills=sel.kills,rivals=sel.rivalGuilds,mode='members',view=self.view}
+  return
+ end
+ for i,l in ipairs({'KILLS','DEATHS','K/D'}) do d.stats[i].label:SetText(l) end
+ d.note:SetText('OBSERVED ENCOUNTERS, NOT A FULL ROSTER')
  local dossier=sel and ok and api().Dossier and select(2,pcall(api().Dossier,sel.key,self.view)) or nil
  if type(dossier)~='table' then dossier=nil end
  self.current=dossier

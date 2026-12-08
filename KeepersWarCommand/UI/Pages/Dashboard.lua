@@ -92,7 +92,8 @@ blackwing lair;zul'gurub;ruins of ahn'qiraj;temple of ahn'qiraj;ahn'qiraj;naxxra
  EXCLUDED[name:match('^%s*(.-)%s*$')]=true
 end
 local KINDS={kill={'HONOR KILL','good'},death={'DEATH','danger'},cta={'CALL TO ARMS','accentText'},
- sighting={'SIGHTING','warn'},bounty={'BOUNTY DONE','info'}}
+ sighting={'SIGHTING','warn'},bounty={'BOUNTY DONE','info'},posted={'BOUNTY POSTED','warn'},rivalry={'RIVALRY','info'},
+ ctaOutcome={'CTA RESOLVED','good'},bountyClaim={'BOUNTY CLAIM','warn'},bountyPayout={'MANUAL PAYOUT','faint'}}
 
 local function known(value)
  if type(value)~='string' then return nil end
@@ -110,6 +111,7 @@ local function callZone(e)
  end
  return known(zone)
 end
+local function scrub(text,...) return P.Scrub(text,...) end
 local function named(value) return type(value)=='string' and value~='' end
 local function target(b)
  local t=b.details and b.details.target
@@ -121,7 +123,7 @@ end
 function page.Records()
  local out,seen,now={},{},time()
  -- window: records sharing a key this close together are one event.
- local function add(kind,at,text,zone,open,key,window,count)
+ local function add(kind,at,text,zone,open,key,window,count,note)
   if type(at)~='number' or at<1500000000 or at>now+300 then return end
   if zone and EXCLUDED[zone:lower()] then return end
   if key then
@@ -129,7 +131,7 @@ function page.Records()
    for _,other in ipairs(seen[key] or {}) do if math.abs(other-at)<=window then return end end
    seen[key]=seen[key] or {};table.insert(seen[key],at)
   end
-  out[#out+1]={kind=kind,at=at,text=text,zone=zone,open=open,order=#out,count=count or 1}
+  out[#out+1]={kind=kind,at=at,text=text,zone=zone,open=open,order=#out,count=count or 1,note=note}
  end
  local function pvp() W.Show('pvp') end
  -- A named enemy opens their dossier; otherwise the activity page.
@@ -139,7 +141,7 @@ function page.Records()
   -- A count of zero is a killing blow that earned no honor.
   if named(r.killer) and count and count>0 then
    local victim=named(r.victim) and r.victim or nil
-   local text=victim and (P.Short(r.killer)..' slew '..victim) or (P.Short(r.killer)..' scored a kill (victim not identified)')
+   local text=victim and (P.Who(P.Short(r.killer))..' slew '..P.Who(victim)) or (P.Who(P.Short(r.killer))..' scored a kill (victim not identified)')
    if count>1 then text=text..'  x'..count end
    local zone=known(r.zone)
    -- Unnamed kills cannot be told apart, so they are never merged.
@@ -152,11 +154,11 @@ function page.Records()
    local confirmed=said:match('^Killed by: (.+)')
    local suspected=said:match('^Suspected: (.+)')
    local reported=tostring(r.method or ''):find('reported',1,true)
-   local text=P.Short(r.victim)..' died'
-   if confirmed then text=text..' to '..confirmed..(reported and ' (reported)' or '')
-   elseif suspected then text=text..' (suspected: '..suspected..')'
+   local text=P.Who(P.Short(r.victim))..' died'
+   if confirmed then text=text..' to '..P.Who(confirmed)..(reported and ' (reported)' or '')
+   elseif suspected then text=text..' (suspected: '..P.Who(suspected)..')'
    elseif said:find('^Un') then text=text..' (attacker unidentified)'
-   elseif named(said) then text=text..' (reported: '..said..')' end
+   elseif named(said) then text=text..' (reported: '..P.Who(said)..')' end
    add('death',r.epoch or Kit.StampEpoch(r.at),text,known(r.zone),dossier(confirmed),r.victim,10)
   end
  end
@@ -166,22 +168,80 @@ function page.Records()
   local at=tonumber(tostring(e.id):match('^(%d+)%-%d+$'))
   if e.status~='CANCELLED' and named(e.author) then
    local id=e.id
-   add('cta',at,P.Short(e.author)..' called to arms',callZone(e),function() W.Show('cta',{select=id}) end,tostring(id),math.huge)
+   add('cta',at,P.Who(P.Short(e.author))..' called to arms',callZone(e),function() W.Show('cta',{select=id}) end,tostring(id),math.huge)
   end
  end
  for _,b in ipairs(KWCDB.bounties or {}) do
   local who,id=target(b),b.id
   local function open() W.Show('bounties',{select=id}) end
   if who then
+   -- Posting time comes from the contract id (creation time), never from when a copy arrived.
+   local postedAt=tonumber(tostring(id):match('^(%d+)%-%d+$'))
+   if postedAt and b.status~='CANCELLED' and named(b.author) then
+    add('posted',postedAt,P.Who(P.Short(b.author))..' posted a bounty on '..P.Who(who),nil,open,'posted|'..tostring(id),math.huge)
+   end
    for _,s in ipairs(b.sightings or {}) do
     if named(s.who) then
-     add('sighting',s.receivedAt,who..' sighted by '..P.Short(s.who),known(s.zone),open,who..'|'..s.who..'|'..tostring(s.zone),60)
+     add('sighting',s.receivedAt,P.Who(who)..' sighted by '..P.Who(P.Short(s.who)),known(s.zone),open,who..'|'..s.who..'|'..tostring(s.zone),60)
     end
    end
    if b.status=='COMPLETED' then
     -- A relayed copy names the relay, not necessarily whoever completed it.
     local by=not b.relayedBy and named(b.updatedBy) and b.updatedBy
-    add('bounty',b.modifiedAt,'Bounty on '..who..' completed'..(by and (' - marked by '..P.Short(by)) or ''),nil,open,tostring(id),math.huge)
+    add('bounty',b.modifiedAt,'Bounty on '..P.Who(who)..' completed'..(by and (' - marked by '..P.Who(P.Short(by))) or ''),nil,open,tostring(id),math.huge)
+   end
+  end
+ end
+ -- Completed calls, bounty claims and manual payout receipts (Engine/GuildActivityEvents): stable event
+ -- ids, source-stamped times and roster-verified guildmates only. A payout row is a manual record that a
+ -- guildmate typed in; KWC never verifies or moves the gold, and the row says so.
+ local E=K.GuildActivityEvents
+ if E and E.Records then
+  local ok,events=pcall(E.Records,40)
+  if ok and type(events)=='table' then
+   for _,ev in ipairs(events) do
+    if type(ev)=='table' and KINDS[ev.kind] and type(ev.id)=='string' and named(ev.text) then
+     local text,note=scrub(K.Clean(ev.text,120),ev.actor,ev.target,ev.claimant),nil
+     local open=pvp
+     if ev.kind=='ctaOutcome' then
+      local cid=ev.id:match(':cta:(%d+%-%d+):')
+      if cid then open=function() W.Show('cta',{select=cid}) end end
+     else
+      local bid=ev.id:match(':claim:(%d+%-%d+):') or ev.id:match(':payout:(%d+%-%d+):')
+      if bid then open=function() W.Show('bounties',{select=bid}) end end
+     end
+     if ev.kind=='bountyPayout' then
+      local copper=tonumber(ev.amountCopper)
+      if not copper or copper<=0 then text=nil
+      else
+       local amount=copper..'c'
+       if GetCoinTextureString then local good,str=pcall(GetCoinTextureString,copper);if good and type(str)=='string' and str~='' then amount=str end end
+       text='Manual record: '..amount..' to '..K.Clean(P.Who(P.Short(tostring(ev.claimant or '?'))),40)..' on '..K.Clean(P.Who(ev.target or 'a bounty'),45)
+       note='Typed in by a guildmate. KWC does not verify or move any gold.'
+      end
+     end
+     if text then
+      add(ev.kind,ev.at,text,nil,open,ev.id,math.huge,1,note)
+     end
+    end
+   end
+  end
+ end
+ -- Guild Rivalries keeps aggregates, not an event log. The only retained dated fact is the last time
+ -- each enemy guild was observed, so that is all this shows: one row per guild, never invented history.
+ local R=K.Rivalries
+ if R and R.List then
+  local ok,list=pcall(R.List,'lifetime','')
+  if ok and type(list)=='table' then
+   local rows={}
+   for _,g in ipairs(list) do
+    if type(g)=='table' and named(g.name) and type(g.lastSeen)=='number' then rows[#rows+1]=g end
+   end
+   table.sort(rows,function(a,b) return a.lastSeen>b.lastSeen end)
+   for i=1,math.min(#rows,10) do
+    local g=rows[i]
+    add('rivalry',g.lastSeen,'Last encounter with '..K.Clean(g.name,40)..' ('..(g.kills or 0)..' kills, '..(g.deaths or 0)..' deaths observed)',nil,
+     function() W.Show('rivalries') end,'rivalry|'..tostring(g.key),math.huge)
    end
   end
  end
@@ -283,7 +343,7 @@ local function hotCard(parent)
   for i,row in ipairs(self.rows) do
    local z=zones[i];row.item=z
    if z then
-    row.zone:SetText(z.zone)
+    row.zone:SetText(P.Where(z.zone))
     for _,col in ipairs(HOT_COLUMNS) do
      local key=col[1]
      row.cells[key]:SetText(key=='latest' and Kit.Age(z.latest) or tostring(z[key]))
@@ -319,14 +379,14 @@ local function buildActivity(row)
  row:SetScript('OnClick',function(self) if self.item then Kit.Safe(self.item.open) end end)
  Kit.Tooltip(row,function(self) return self.item and self.item.text end,function(self)
   local it=self.item
-  if it then return KINDS[it.kind][1]..'\n'..(it.zone or 'Zone not recorded')..'\n'..date('%Y-%m-%d %H:%M',it.at)..
-   '  ('..Kit.Age(it.at)..')\nClick to open.' end
+  if it then return KINDS[it.kind][1]..'\n'..(P.Where(it.zone) or 'Zone not recorded')..'\n'..date('%Y-%m-%d %H:%M',it.at)..
+   '  ('..Kit.Age(it.at)..')'..(it.note and ('\n'..it.note) or '')..'\nClick to open.' end
  end)
 end
 local function fillActivity(row,it)
  local kind=KINDS[it.kind]
  row.label:SetText(kind[1]);Kit.Paint(row.label,OWNER,kind[2],'text')
- row.text:SetText(it.text);row.zone:SetText(it.zone or '')
+ row.text:SetText(it.text);row.zone:SetText(P.Where(it.zone or ''))
  row.age:SetText(Kit.Age(it.at))
  row:FitColumns()
 end
@@ -335,13 +395,31 @@ local function activityCard(parent)
  c.list=Kit.List(c.body,FEED_ROW,FEED_GAP,buildActivity,fillActivity);c.list:SetAllPoints(c.body)
  c.empty=S.Empty(c.body,'Quiet out there','Guild kills, deaths, calls to arms and bounty news appear here.',300)
  c.empty:SetPoint('TOPLEFT',0,-2)
- c:HeaderAction('View encounters',function() W.Show('pvp') end)
+ local view=c:HeaderAction('View encounters',function() W.Show('pvp') end)
+ -- Local unread state (per character and guild, never shared): one compact link, shown only while
+ -- there are unread reports. Reading is always an explicit action; nothing pops up or alerts.
+ c.unread=S.Link(c.titleBar,'',function()
+  local A=K.GuildActivityState
+  if A and A.MarkRead then A.MarkRead() end
+  c:RefreshUnread()
+ end)
+ c.unread:SetPoint('RIGHT',view,'LEFT',-8,0);c.unread:Hide()
+ Kit.Tooltip(c.unread,'Mark read','Marks the retained guild World PvP reports as read on this character. Nothing is sent to the guild.')
+ function c:RefreshUnread()
+  local A=K.GuildActivityState
+  local ok,u=false,nil
+  if A and A.Unread then ok,u=pcall(A.Unread) end
+  local n=ok and type(u)=='table' and u.available and tonumber(u.total) or 0
+  self.unreadCount=n
+  if n>0 then self.unread:SetLabel('Mark read ('..(n>99 and '99+' or n)..')');self.unread:Show() else self.unread:Hide() end
+ end
  function c:Fill(items)
+  self:RefreshUnread()
   local rows=math.max(2,math.min(#items,FEED_VISIBLE))
   if self.rows~=rows then self.rows=rows;page.countsChanged=true end
   self.list:SetData(items);self.list:SetShown(#items>0);self.empty:SetShown(#items==0)
  end
- function c:Height() return 56+(self.rows or 2)*(FEED_ROW+FEED_GAP) end
+ function c:Height() return 56+(self.rows or 2)*(FEED_ROW+FEED_GAP)+10 end
  return c
 end
 local function last24(records,ts)
@@ -363,7 +441,7 @@ function page.Watched()
  for _,e in ipairs(list) do
   local s=e.seen and e.seen.latest and e.seen.latest>0 and e.seen
   local name=K.Clean(e.name,48)
-  out[#out+1]={text=name,who=name,meta=s and (K.Clean(s.zone or '?',30)..' '..Kit.Age(s.latest)) or 'No recent report',tone=s and 'warn' or 'faint',
+  out[#out+1]={text=P.Who(name),who=name,meta=s and (K.Clean(P.Where(s.zone or '?'),30)..' '..Kit.Age(s.latest)) or 'No recent report',tone=s and 'warn' or 'faint',
    open=function() W.Show('pvp',{enemy=name}) end}
  end
  return out
@@ -454,7 +532,7 @@ function page.Layout(self)
  local gap=10
  local top=K.WinterVeil and K.WinterVeil.Dashboard(c,w) or 0
  self.seasonHeight=top
- local cols=w>=660 and 6 or 3
+ local cols=w>=480 and 4 or 2 -- the four stats share one row wherever they fit
  local tileHeight=62
  for i,tile in ipairs(tiles) do
   local slot=i-1
@@ -484,14 +562,16 @@ function page.Layout(self)
  end
  local function pair(left,right)
   local function height(card)
-   return 48+math.max(2,card.lineCount or #card.lines)*28
+   local n=card.lineCount or #card.lines
+   return n==0 and 96 or (52+n*28)
   end
   local h=math.max(height(left),height(right))
   put(left,0,y,half,h,true);put(right,half+gap,y,w-half-gap,h,true)
   y=y+h+gap
  end
  pair(cards.cta,cards.bounty)
- local watchHeight=48+math.max(2,cards.watch.lineCount or #cards.watch.lines)*28
+ local wn=cards.watch.lineCount or #cards.watch.lines
+ local watchHeight=wn==0 and 96 or (52+wn*28)
  put(cards.watch,0,y,w,watchHeight,true)
  y=y+watchHeight+gap
  local hot=cards.hot
@@ -527,7 +607,7 @@ function page.Update(self)
   if (e.status or 'ACTIVE')=='ACTIVE' then
    local pr=e.details and e.details.priority or (tostring(e.text):match('^%[(%u+)%]'))
    local id=e.id
-   items[#items+1]={text=(e.details and e.details.zone and (e.details.zone..'  -  '..(e.details.objective or ''))) or K.Clean(e.text,80),
+   items[#items+1]={text=P.Concealed() and ('Location hidden'..((e.details and e.details.objective and e.details.objective~='') and ('  -  '..e.details.objective) or '')) or (e.details and e.details.zone and (e.details.zone..'  -  '..(e.details.objective or ''))) or K.Clean(e.text,80),
     meta=K.Operations.SOSTimeText(e) or Kit.Age(e.created),tone=pr=='URGENT' and 'danger' or pr=='HIGH' and 'warn' or 'accent',open=function() W.Show('cta',{select=id}) end}
   end
  end
@@ -537,10 +617,10 @@ function page.Update(self)
  for _,b in ipairs(KWCDB.bounties or {}) do
   if (b.status or 'ACTIVE')=='ACTIVE' then
    local s=b.sightings and b.sightings[1];local id=b.id
-   items[#items+1]={who=P.Short(b.details and b.details.target or b.text),text=P.Short(b.details and b.details.target or b.text)..(b.details and b.details.reward and b.details.reward~='' and ('  -  '..b.details.reward) or ''),
-    meta=s and (s.zone..' '..Kit.Age(s.receivedAt)) or Kit.Age(b.created),tone=s and 'warn' or 'faint',open=function() W.Show('bounties',{select=id}) end,
-    preview={name=P.Short(b.details and b.details.target or b.text),reward=b.details and b.details.reward and b.details.reward~='' and b.details.reward or '-',
-     zone=s and s.zone or b.details and b.details.location and b.details.location~='' and b.details.location or 'No sighting',age=Kit.Age(s and s.receivedAt or b.created)}}
+   items[#items+1]={who=P.Short(b.details and b.details.target or b.text),text=P.Who(P.Short(b.details and b.details.target or b.text))..(b.details and b.details.reward and b.details.reward~='' and ('  -  '..b.details.reward) or ''),
+    meta=s and (P.Where(s.zone)..' '..Kit.Age(s.receivedAt)) or Kit.Age(b.created),tone=s and 'warn' or 'faint',open=function() W.Show('bounties',{select=id}) end,
+    preview={name=P.Who(P.Short(b.details and b.details.target or b.text)),reward=b.details and b.details.reward and b.details.reward~='' and b.details.reward or '-',
+     zone=P.Where(s and s.zone or b.details and b.details.location and b.details.location~='' and b.details.location or 'No sighting'),age=Kit.Age(s and s.receivedAt or b.created)}}
   end
  end
  cards.bounty:Fill(items)

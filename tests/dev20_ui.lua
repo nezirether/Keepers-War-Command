@@ -41,6 +41,7 @@ W.Show('pvp');w:Advance(1);click('Enemies')
 local labelled=false
 for _,o in ipairs(c.allWidgets) do local s=o.text and type(o.text)=='string' and o.text;if s and s:find('Rival Orc  [WATCHED]  [BOUNTY]',1,true) and o:IsVisible() then labelled=true end end
 H.Check('watched enemies and their contracts are labelled in words, with where they were last reported',labelled,c.errors[1])
+for _,o in ipairs(c.allWidgets) do if o.kind=='Button' and o.text and o.text.GetText and (o.text:GetText() or ''):find('Rival Orc',1,true) and o:IsVisible() and o.scripts.OnClick then o.scripts.OnClick(o);break end end;w:Advance(1)
 H.Check('the dossier shows the board contract',has('Bounty board')~=nil and has('5 gold')~=nil)
 H.Check('and opens it',click('Open contract') and W.Current().id=='bounties' and has('BOUNTY  -  ACTIVE')~=nil)
 click('More options')

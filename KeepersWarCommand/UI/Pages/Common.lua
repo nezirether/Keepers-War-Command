@@ -145,7 +145,7 @@ end
 
 -- Lay out card bodies before positioning the next row.
 function P.CardGrid(content,width,cards,minimum)
- local gap=14
+ local gap=12
  local cols=width>=minimum*2+gap and 2 or 1
  local col=math.floor((width-(cols-1)*gap)/cols)
  local x,y,rowHeight=0,0,0
@@ -155,7 +155,7 @@ function P.CardGrid(content,width,cards,minimum)
   local cardWidth=span==cols and width or col
   local body=P.Stack(card.body,math.max(1,cardWidth-28),true)
   card:LayoutBody(body)
-  local height=math.max(62,body.y+46)
+  local height=math.max(58,body.y+42)
   card:ClearAllPoints();card:SetPoint('TOPLEFT',x*(col+gap),-y)
   card:SetSize(cardWidth,height);card.layoutTop=y
   rowHeight=math.max(rowHeight,height);x=x+span
@@ -201,9 +201,11 @@ function P.IdentityCard(parent,width,opts)
  local f=CreateFrame('Frame',nil,parent);f:SetSize(width,76)
  S.Art(f,'panel','BACKGROUND')
  f.portrait=PT.Build(f,56,opts);f.portrait:SetPoint('TOPLEFT',f,'TOPLEFT',10,-10)
+ f.name=S.Text(f,'body','text');Kit.SetFont(f.name,'body',18);f.name:SetJustifyH('LEFT');if f.name.SetWordWrap then f.name:SetWordWrap(false) end
+ f.name:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,0);f.name:Hide()
  f.kick=S.Text(f,'kicker','accentText');f.kick:SetPoint('TOPLEFT',f.portrait,'TOPRIGHT',12,0)
  f.text=S.Para(f,width-84,'text',12);f.text:SetPoint('TOPLEFT',f.kick,'BOTTOMLEFT',0,-3);f.text:SetWidth(width-84)
- function f:SetWidthFit(w) self:SetWidth(w);self.text:SetWidth(math.max(1,w-84)) end
+ function f:SetWidthFit(w) self:SetWidth(w);self.text:SetWidth(math.max(1,w-84));self.name:SetWidth(math.max(1,w-84)) end
  function f:Set(name,id,level,lines,extra)
   self.portrait:Set(id,name)
   local identity=PT.Lines(id,level)
@@ -212,9 +214,17 @@ function P.IdentityCard(parent,width,opts)
   t[#t+1]=S.Code('accentText')..table.concat(identity,'  -  ')..'|r'
   for _,l in ipairs(lines or {}) do t[#t+1]=l end
   local kicker=extra and extra.kicker
+  -- A prominent name line beside the portrait (the enemy dossier); other cards keep their original layout.
+  local named=extra and extra.name
+  self.kick:ClearAllPoints();self.text:ClearAllPoints()
+  if named then
+   self.name:SetWidth(math.max(1,self:GetWidth()-84));self.name:SetText(named);self.name:Show()
+   self.kick:SetPoint('TOPLEFT',self.name,'BOTTOMLEFT',0,-2)
+  else self.name:Hide();self.kick:SetPoint('TOPLEFT',self.portrait,'TOPRIGHT',12,0) end
+  self.text:SetPoint('TOPLEFT',self.kick,'BOTTOMLEFT',0,-3)
   if kicker then S.Kick(self.kick,kicker);self.kick:Show() else self.kick:SetText('');self.kick:Hide() end
   self.text:SetText(table.concat(t,'\n'))
-  self:SetHeight(math.max(76,(self.text:GetStringHeight() or 0)+(kicker and 34 or 20)))
+  self:SetHeight(math.max(76,(self.text:GetStringHeight() or 0)+(kicker and 34 or 20)+(named and 22 or 0)))
  end
  return f
 end
@@ -235,7 +245,7 @@ function P.NameMenu(owner,name)
  if K.PersonalPvP and K.PersonalPvP.Watchlist then for _,w in ipairs(K.PersonalPvP.Watchlist()) do if P.Lower(w.name)==P.Lower(short) then watched=true end end end
  local W=K.WarRoom2
  MenuUtil.CreateContextMenu(owner,function(_,root)
-  root:CreateTitle(short)
+  root:CreateTitle(P.Who(short))
   if guildmate then
    root:CreateButton('Whisper',function() if ChatFrame_SendTell then ChatFrame_SendTell(name) end end)
    root:CreateButton('Invite to group',function() if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end end)
@@ -252,7 +262,7 @@ function P.NameMenu(owner,name)
     else root:CreateButton('Watch enemy',function() K.PersonalPvP.SetWatched(short,true);W.Refresh(true) end) end
    end
   end
-  root:CreateButton('Copy name',function() Kit.CopyBox(OWNER,'Character name',short) end)
+  if not P.Concealed() then root:CreateButton('Copy name',function() Kit.CopyBox(OWNER,'Character name',short) end) end
  end)
  return true
 end
@@ -325,6 +335,8 @@ function P.CardNavigation(host,scroll,entries)
  end
  if buttons[1] then buttons[1]:SetSelected(true) end
  local width
+ nav.buttons=buttons
+ function nav:Reflow() if width then self:SetHeight(P.Flow(buttons,self,width,0,8)) end end
  local function layout(_,w)
   if w<=0 or w==width then return end
   width=w;nav:SetHeight(P.Flow(buttons,nav,w,0,8))
@@ -349,6 +361,16 @@ function P.Short(name)
  local r=K.RosterRecord and K.RosterRecord(name)
  if r and type(r.name)=='string' then name=r.name end
  return name:match('^[^-]+') or name
+end
+-- Streamer Mode display boundary (see UI/PrivacyDisplay.lua): canonical values stay untouched.
+local PD=K.PrivacyDisplay
+function P.Who(name) return PD.Who(name) end
+function P.Where(value) return PD.Where(value) end
+function P.Concealed() return PD.Concealed() end
+function P.Scrub(text,...)
+ local names={}
+ for i=1,select('#',...) do local n=select(i,...);if n~=nil then names[#names+1]=n end end
+ return PD.Scrub(text,names)
 end
 function P.Me() return UnitName and UnitName('player') or '' end
 function P.Lower(s) return tostring(s or ''):lower() end

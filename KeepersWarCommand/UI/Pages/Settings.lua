@@ -54,6 +54,20 @@ function page.Build(self,host)
  sh.records:SetPoint('TOPLEFT')
  sh.note=S.Para(sh.body,380,'faint',12);sh.note:SetPoint('TOPLEFT',0,-64)
  sh.note:SetText('Shared data travels only on the guild addon channel and is scoped to this guild. Turning sharing off withdraws your values from guildmates\' boards.')
+ -- Streamer Mode: local display concealment only (default off). Records, search, permissions and sync are untouched.
+ local pv=S.Card(c,'Streamer Mode')
+ pv.toggle=S.Switch(pv.body,'Streamer Mode: hide player names and locations',function() return K.Privacy and K.Privacy.Enabled() end,function(x)
+  local ok,why=K.Privacy.SetEnabled(x)
+  if not ok then K.Say('Streamer Mode could not be changed: '..tostring(why)) end
+  -- Anything already on screen was rendered under the old setting: clear it, then redraw once.
+  if K.Toast then for _,ch in ipairs(K.Toast.order) do if ch.frame and ch.frame:IsShown() then ch.frame:Hide() end end end
+  if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
+  if K.UI and K.UI.Refresh then K.UI.Refresh() end
+  page:Update()
+ end,360,'Off by default. Shows "Player 1", "Player 2" and "Location hidden" in this window, alerts and tooltips on this computer only.')
+ pv.toggle:SetPoint('TOPLEFT')
+ pv.note=S.Para(pv.body,380,'faint',12);pv.note:SetPoint('TOPLEFT',0,-64)
+ pv.note:SetText('Display only. Saved records, search, guild permissions and what you share with the guild do not change. Your guild identity and Tactical Map sharing are separate settings. Typed entry fields and officer announcements are not rewritten.')
  -- Tactical Map: what you share, what you see and how markers look.
  local T=K.TacticalMap
  local m=S.Card(c,'Tactical Map');m.switches={}
@@ -113,11 +127,11 @@ function page.Build(self,host)
  -- Addon checker
  local ac=S.Card(c,'Addon checker')
  ac.req=S.Button(ac.body,'Check online guildmates','primary',function() K.AddonChecker.Request();self:Update() end,200,28);ac.req:SetPoint('TOPLEFT')
- ac.text=S.Para(ac.body,780,'text',12);ac.text:SetPoint('TOPLEFT',0,-38)
+ ac.table=P.CheckerTable(ac.body)
  -- Integrations & credits
  local cr=S.Card(c,'Integrations and credits')
  cr.text=S.Para(cr.body,780,'muted',12);cr.text:SetPoint('TOPLEFT')
- self.cards={help,a,s,sh,m,cr,d,id,ac};self.a,self.s,self.sh,self.d,self.idc,self.ac,self.cr,self.map=a,s,sh,d,id,ac,cr,m
+ self.cards={help,a,s,sh,pv,m,cr,d,id,ac};self.a,self.s,self.sh,self.pv,self.d,self.idc,self.ac,self.cr,self.map=a,s,sh,pv,d,id,ac,cr,m
  d.fullWidth,id.fullWidth,ac.fullWidth=true,true,true
  function a:LayoutBody(st)
   st:Place(self.scaleLabel,nil,6)
@@ -133,26 +147,58 @@ function page.Build(self,host)
  function sh:LayoutBody(st)
   st:Place(self.records,nil,4);st:Place(self.note,nil,0)
  end
+ function pv:LayoutBody(st)
+  st:Place(self.toggle,nil,4);st:Place(self.note,nil,0)
+ end
  local function layoutText(card,st) st:Place(card.text,nil,0) end
  d.LayoutBody,id.LayoutBody,cr.LayoutBody=layoutText,layoutText,layoutText
  function ac:LayoutBody(st)
-  self.req.keepWidth=true;st:Place(self.req,28,10);layoutText(self,st)
+  self.req.keepWidth=true;st:Place(self.req,28,10)
+  st:Place(self.table,nil,0)
  end
- P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
+ local nav=P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Streamer',pv},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
+ -- Search: type to show only the matching sections (title or what it controls); the jump buttons follow.
+ self.keywords={[help]='help tutorial walkthrough guide launch',[a]='window minimap scale size seasonal decorations snow winter appearance',
+  [s]='guild sync automatic auto scout honor refresh catch up',[sh]='sharing share records death counts privacy withdraw',[pv]='streamer mode privacy hide names locations stream broadcast conceal',
+  [m]='tactical map markers share position opacity size consent',[cr]='integrations credits overlord war effort companion',
+  [d]='diagnostics version protocol network sync recovery debug',[id]='character identity rename guid alias',[ac]='addon checker version guildmates online'}
+ self.nav=nav
+ local bar=P.Toolbar(host,{search=function(t) self.query=(t or ''):lower();self:Layout() end,searchHint='Search settings',searchWidth=280})
+ bar:Layout(host:GetWidth()>0 and host:GetWidth() or 660)
+ nav:ClearAllPoints();nav:SetPoint('TOPLEFT',host,'TOPLEFT',0,-38);nav:SetPoint('TOPRIGHT',host,'TOPRIGHT',0,-38)
+ self.noMatch=S.Text(host,'body','muted');self.noMatch:SetPoint('TOPLEFT',nav,'BOTTOMLEFT',4,-14);self.noMatch:Hide()
+ self.bar=bar
  host:SetScript('OnSizeChanged',function() self:Layout() end)
  self:Layout()
 end
 function page.Layout(self)
  local c=self.content;if not c then return end
  local w=c:GetWidth()
- P.CardGrid(c,w>0 and w or 664,self.cards,340)
+ local q=self.query or ''
+ local visible={}
+ for _,card in ipairs(self.cards) do
+  local hay=((card.title and card.title:GetText() or '')..' '..(self.keywords and self.keywords[card] or '')):lower()
+  local show=q=='' or hay:find(q,1,true)~=nil
+  card:SetShown(show)
+  if show then visible[#visible+1]=card end
+ end
+ P.CardGrid(c,w>0 and w or 664,visible,300)
+ if self.nav then
+  for _,btn in ipairs(self.nav.buttons or {}) do
+   local dest=btn.destination
+   local keep=false;for _,card in ipairs(visible) do if card==dest then keep=true end end
+   btn:SetShown(keep)
+  end
+  self.nav:Reflow()
+ end
+ if self.noMatch then self.noMatch:SetShown(#visible==0);if #visible==0 then self.noMatch:SetText('No settings match "'..q..'". Clear the search to see every section.') end end
 end
 function page.OnShow(self,arg) end
 function page.Update(self)
  if not self.content then return end
  self.a.minimap:Update();self.a.winter:Update();self.map:Update()
  self.a.scale:SetText(math.floor(K.UI.GetScale()*100+0.5)..'%')
- self.s.auto:Update();self.s.scout:Update();self.sh.records:Update()
+ self.s.auto:Update();self.s.scout:Update();self.sh.records:Update();self.pv.toggle:Update()
  local h=K.Sync.Health()
  local q,sent,failed,dropped,lock=K.Net.Status()
  self.s.info:SetText(('Board sync: %d requests, %d received, %d applied, %d rejected. Network: %d queued, %d sent, %d errors, %d dropped, %d lockdown pauses.'):format(h.requests or 0,h.received or 0,h.applied or 0,h.rejected or 0,q or 0,sent or 0,failed or 0,dropped or 0,lock or 0))
@@ -178,11 +224,7 @@ function page.Update(self)
  end
  if #log==0 then il[#il+1]=S.Code('faint')..'No renames recorded. When a guildmate changes their name, their history follows them automatically once their GUID is verified on the guild roster.|r' end
  self.idc.text:SetText(table.concat(il,'\n'))
- local entries=K.AddonChecker.Entries()
- local al={K.AddonChecker.Status()}
- for i,e in ipairs(entries) do if i>12 then al[#al+1]='...';break end;al[#al+1]=P.Short(e.name)..'  '..S.Code(tostring(e.version)==tostring(K.version) and 'good' or 'warn')..tostring(e.version)..'|r  '..S.Code('faint')..Kit.Age(e.lastSeen)..' ago|r' end
- if #entries==0 then al[#al+1]=S.Code('faint')..'No replies yet.|r' end
- self.ac.text:SetText(table.concat(al,'\n'))
+ self.ac.table:Update()
  local ov=K.Companions.Overlord() and 'Overlord Forever: loaded (read-only objective snapshot)' or 'Overlord Forever: not installed'
  self.cr.text:SetText(ov..'\nWar Effort: '..K.Companions.WarEffortStatus())
  self:Layout()

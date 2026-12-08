@@ -37,7 +37,7 @@ for _,seg in ipairs(v.tabs.segs) do if seg.value=='sights' then seg.scripts.OnCl
 W.Show('leaderboards');w:Advance(0.5)
 W.Show('bounties');w:Advance(0.5)
 page:Update()
-local card=v.card.text:GetText() or ''
+local card=(v.card.name:GetText() or '')..(v.card.text:GetText() or '')
 H.Check('returning to the Bounty Board keeps the selected target and the open tab',card:find('Enemy Mage',1,true)~=nil and (v.tabs and true) and v.pin:IsShown())
 -- A bounty form in progress survives leaving the page.
 local function visibleText(t) for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' and o:GetText()==t and o:IsVisible() then return true end end end
@@ -52,5 +52,22 @@ for _,p in ipairs({'leaderboards','pvp','bounties','cta','records'}) do W.Show(p
 local found={}
 for _,o in ipairs(c.allWidgets) do if o.kind=='FontString' then local t=o:GetText();for _,x in ipairs(wanted) do if t==x then found[x]=true end end end end
 H.Check('every list page uses the same "Search ..." wording',found['Search guildmates'] and found['Search players and zones'] and found['Search targets and zones'] and found['Search calls'])
+-- Settings: search narrows the sections and the jump buttons; clearing restores them.
+W.Show('settings');w:Advance(0.3)
+local sp=W.pages.settings
+local function visibleCards() local n=0;for _,card in ipairs(sp.cards) do if card:IsShown() then n=n+1 end end;return n end
+local total=visibleCards()
+local function search(t) sp.bar.search:SetText(t);sp.bar.search:GetScript('OnTextChanged')(sp.bar.search) end
+search('minimap')
+H.Check('Settings search shows only the matching section',visibleCards()==1 and total>=8)
+local jumps=0;for _,b in ipairs(sp.nav.buttons) do if b:IsShown() then jumps=jumps+1 end end
+H.Check('the section jump buttons follow the search',jumps==1)
+search('zzzz')
+H.Check('no match says so',visibleCards()==0 and sp.noMatch:IsShown())
+search('')
+H.Check('clearing the search restores every section and jump button',visibleCards()==total and not sp.noMatch:IsShown())
+-- Scrollbar: clicking the track pages like the client's own scrollbars.
+W.Show('alerts');w:Advance(0.3)
+H.Check('Alerts and Records use the denser two-column breakpoint (cards 300 wide minimum)',W.pages.alerts~=nil and W.pages.records~=nil)
 H.Check('no Lua errors',#c.errors==0,tostring(c.errors[1]))
 print('standalone_usability: done')

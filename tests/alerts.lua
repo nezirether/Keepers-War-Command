@@ -75,6 +75,7 @@ c.dead=true;w:Fire(c,'PLAYER_DEAD');w:Advance(3)
 local rec=c.env.KWCDB.worldPvPDeaths[1]
 H.Check('own open-world death is recorded with coordinates',rec and rec.victim=='Ash Ember' and rec.map==1424 and math.abs((rec.x or 0)-0.54)<1e-6,rec and tostring(rec.victim))
 H.Check('own death attributed from the public death recap',rec and tostring(rec.killer):find('Real Killer')~=nil,rec and rec.killer)
+H.Check('future death records retain the confirmed attacker GUID from death recap',rec and rec.killerGUID=='Player-2-00001234')
 T.worldPvPDeath:Hide();w:Advance(1)
 local pin,copy=false,false
 K.Geo.DropPin=function(map,x,y) pin=map==1424 and x==rec.x and y==rec.y;return pin end

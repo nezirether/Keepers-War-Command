@@ -49,16 +49,17 @@ local function updateHallTabs()
  end
  hallTabs:Update()
 end
-local NAV_ORDER={dashboard=1,leaderboards=2,pvp=3,bounties=4,cta=5,records=6,
- services=7,['officer-command']=8,alerts=9,settings=10}
+local NAV_ORDER={dashboard=1,leaderboards=2,pvp=3,bounties=4,rivalries=5,cta=6,records=7,
+ services=8,['officer-command']=9,alerts=10,settings=11}
 local CLASSIC_ICON={dashboard='iconShield',bounties='iconScroll',cta='iconSword',leaderboards='iconTrophy',
- pvp='iconSkull',['officer-command']='iconCrown',records='iconFlag',
+ pvp='iconSkull',rivalries='iconSword',['officer-command']='iconCrown',records='iconFlag',
  services='iconAnvil',alerts='iconFlag',settings='iconGear'}
 local V3_NAV_ICON={dashboard='navDashboard',bounties='navBounty',cta='navCta',leaderboards='navLeaderboards',
  ['officer-command']='navWarCouncil',services='navServices',alerts='navAlerts',settings='navSettings',
  pvp='navPvP',records='navRecords'}
 local V3_PAGE_HEADER={dashboard='headerDashboard',bounties='headerBounty',cta='headerCta',
- leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil'}
+ leaderboards='headerLeaderboards',settings='headerSettings',['officer-command']='headerWarCouncil',
+ pvp='headerCta',rivalries='headerLeaderboards',records='headerDashboard',alerts='headerSettings'} -- every page wears an ornate page header, like Settings
 
 local function settings() return KWCDB and KWCDB.settings or {} end
 -- Illustrations beside the title on pages without their own header artwork.

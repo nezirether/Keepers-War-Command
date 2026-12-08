@@ -170,6 +170,14 @@ local function merge(dst,src)
  dst=dst or {};dst.weekly=dst.weekly or {};dst.weeklyWorld=dst.weeklyWorld or {}
  for w,n in pairs(src.weekly or {}) do if type(n)=='number' then dst.weekly[w]=math.max(dst.weekly[w] or 0,n) end end
  for w,n in pairs(src.weeklyWorld or {}) do if type(n)=='number' then dst.weeklyWorld[w]=math.max(dst.weeklyWorld[w] or 0,n) end end
+ dst.weeklyWorldAtByWeek=dst.weeklyWorldAtByWeek or {}
+ for w,at in pairs(src.weeklyWorldAtByWeek or {}) do
+  if type(w)=='string' and w:match('^%d%d%d%d%-W%d%d$') and type(at)=='number' and at==at and at>=0 and at<math.huge then
+   local previous=dst.weeklyWorldAtByWeek[w]
+   if type(previous)~='number' or previous~=previous or previous<0 or previous==math.huge then previous=0 end
+   dst.weeklyWorldAtByWeek[w]=math.max(previous,at)
+  end
+ end
  local srcWeeklyAt=type(src.weeklyWorldAt)=='number' and src.weeklyWorldAt or 0
  local dstWeeklyAt=type(dst.weeklyWorldAt)=='number' and dst.weeklyWorldAt or 0
  if srcWeeklyAt>dstWeeklyAt then
@@ -230,16 +238,30 @@ local function week()
  local now=time()
  return date('!%Y-W%W',now-((now-WEEK_ANCHOR)%604800))
 end
+local function validWeekKey(value)
+ if type(value)~='string' then return false end
+ local year,number=value:match('^(%d%d%d%d)%-W(%d%d)$')
+ number=tonumber(number)
+ return year~=nil and tonumber(year)>=2000 and number~=nil and number<=53 and value<=week()
+end
 local function day() return date('%Y-%m-%d') end
 local function trimWeeklyWorld(record)
  local weeks=record.weeklyWorld
  if type(weeks)~='table' then return end
  local keys={};for key,value in pairs(weeks) do
-  if type(key)~='string' or not key:match('^%d%d%d%d%-W%d%d$') or not validKills(value) then weeks[key]=nil
+  if not validWeekKey(key) or not validKills(value) then weeks[key]=nil
   else keys[#keys+1]=key end
  end
  table.sort(keys)
+ local retained={}
  for i=1,math.max(0,#keys-52) do weeks[keys[i]]=nil end
+ for _,key in ipairs(keys) do if weeks[key]~=nil then retained[key]=true end end
+ local times=record.weeklyWorldAtByWeek
+ if type(times)=='table' then
+  for key,at in pairs(times) do
+   if not retained[key] or type(at)~='number' or at~=at or at<0 or at==math.huge then times[key]=nil end
+  end
+ end
 end
 local function entry()
  local id=key();if not id then return nil end;local p=KWCDB.pvp[id] or {kills=0,deaths=0,weekly={},targets={},seen={}}
@@ -345,6 +367,8 @@ local function refreshArea(record)
     end
     record.weeklyWorldObservedWeek=weeklyKey
     record.weeklyWorldAt=now
+    record.weeklyWorldAtByWeek=record.weeklyWorldAtByWeek or {}
+    record.weeklyWorldAtByWeek[weeklyKey]=now
    end
    record.honorByArea=record.honorByArea or {}
    record.honorByArea[area]={value=value,at=now}
@@ -380,10 +404,50 @@ local function refreshArea(record)
  return changed
 end
 -- Resolve both cached records and live members through the shared verified identity.
-function K.PvP.Rankings(metric)
+function K.PvP.Rankings(metric,requestedWeek)
  local players,byName={},{}
- local weeklyKey=metric=='weekly' and week() or nil
+ local weeklyKey=metric=='weekly' and (requestedWeek or week()) or nil
+ if metric=='weekly' and not validWeekKey(weeklyKey) then return players end
+ -- The native guild roster is the authoritative source for current members.
+ -- Index it once so resolving N saved rows does not call Core's linear roster
+ -- lookup N times (which otherwise becomes quadratic for large guilds).
+ local rosterNames,rosterByName={},{}
+ if K.CurrentGuildMember and type(GetNumGuildMembers)=='function' and type(GetGuildRosterInfo)=='function' then
+  local ok,total=pcall(GetNumGuildMembers)
+  if ok and type(total)=='number' and total>0 then
+   for i=1,math.floor(total) do
+    local info={pcall(GetGuildRosterInfo,i)}
+    local name=info[1] and info[2]
+    if type(name)=='string' and not (issecretvalue and issecretvalue(name)) and name~='' then
+     local key=name:lower()
+     if rosterByName[key]==nil then rosterByName[key]=name else rosterByName[key]=false end
+    end
+   end
+  end
+  for key,name in pairs(rosterByName) do
+   if type(name)=='string' then rosterNames[#rosterNames+1]={id=key,name=name} end
+  end
+ end
+ local identityCache={}
  local function identity(name)
+  if type(name)=='string' then
+   local key=name:lower()
+   local direct=rosterByName[key]
+   if direct then return key,direct end
+   local cached=identityCache[key]
+   if cached then return cached.id,cached.display end
+   local current=K.Identity and K.Identity.Current(name) or name
+   local id,display
+   if K.CurrentGuildMember then
+    id=K.CurrentGuildMember(current)
+    if id then display=peerCanonical(current) or current end
+   else
+    display=K.PvP.CanonicalDisplayName(current) or current
+    if type(display)=='string' then id=display:lower() end
+   end
+   identityCache[key]={id=id or false,display=display}
+   return id,display
+  end
   local current=K.Identity and K.Identity.Current(name) or name
   if K.CurrentGuildMember then
    local id=K.CurrentGuildMember(current)
@@ -405,9 +469,11 @@ function K.PvP.Rankings(metric)
    elseif metric=='weekly' then
     local count=record.weeklyWorld and record.weeklyWorld[weeklyKey]
     if validKills(count) then
-     snapshot={value=count,at=record.weeklyWorldAt or 0,
-      baselineAt=record.weeklyWorldBaselineAt,
-      baselineKnown=record.weeklyWorldBaselineKnown==true}
+     local archived=weeklyKey~=week()
+     snapshot={value=count,at=(record.weeklyWorldAtByWeek and record.weeklyWorldAtByWeek[weeklyKey]) or
+       (not archived and record.weeklyWorldAt) or 0,archived=archived,
+      baselineAt=not archived and record.weeklyWorldBaselineAt or nil,
+      baselineKnown=not archived and record.weeklyWorldBaselineKnown==true or false}
     end
    else snapshot=areaSnapshot(record,metric) end
   end
@@ -416,19 +482,18 @@ function K.PvP.Rankings(metric)
    local previous=byName[id]
    if not previous or newer(snapshot,previous.snapshot) then
     local stale=time()-snapshot.at>86400
-    local status=metric=='weekly' and (snapshot.baselineKnown and 'Partial' or 'Baseline unknown')
+    local status=metric=='weekly' and (snapshot.archived and 'Partial' or snapshot.baselineKnown and 'Partial' or 'Baseline unknown')
      or stale and 'Stale' or 'Available'
     byName[id]={name=display,value=snapshot.value,snapshot=snapshot,status=status,
-     week=weeklyKey,baselineAt=snapshot.baselineAt,baselineKnown=snapshot.baselineKnown,stale=stale}
+     week=weeklyKey,archived=snapshot.archived==true,baselineAt=snapshot.baselineAt,baselineKnown=snapshot.baselineKnown,stale=stale}
    end
   end
  end
  -- Never seed scores from a missing cache. Only a live, verified roster member
  -- may receive an unranked Awaiting Stats row.
- if K.CurrentGuildMember and GetNumGuildMembers and GetGuildRosterInfo then
-  for i=1,GetNumGuildMembers() or 0 do
-   local name=GetGuildRosterInfo(i)
-   local id,display=identity(name)
+ if #rosterNames>0 then
+  for _,member in ipairs(rosterNames) do
+   local id,display=member.id,member.name
    if id and not byName[id] then byName[id]={name=display,status='Awaiting Stats'} end
   end
  end
@@ -440,13 +505,34 @@ function K.PvP.Rankings(metric)
  end)
  return players
 end
-function K.PvP.WeeklyInfo()
- return {week=week(),scope='guild',metric='World PvP honorable kills',excludesBattlegrounds=true,
-  boundary='UTC Monday 00:00',baseline='first native World PvP counter sample observed in the current UTC week',
-  delta='Count only native World PvP counter increases observed between samples in the same UTC week; intervals crossing a week boundary are excluded.',
-  backfill=false,complete=false}
+function K.PvP.AvailableWeeklyPeriods()
+ local found={}
+ for name,record in pairs((KWCDB and KWCDB.pvp) or {}) do
+  local current=K.Identity and K.Identity.Current(name) or name
+  local member=K.CurrentGuildMember and K.CurrentGuildMember(current)
+  if member and type(record)=='table' and type(record.weeklyWorld)=='table' then
+   for key,count in pairs(record.weeklyWorld) do
+    if validWeekKey(key) and validKills(count) then found[key]=true end
+   end
+  end
+ end
+ local out={}
+ for key in pairs(found) do out[#out+1]={week=key,current=key==week(),archived=key~=week()} end
+ table.sort(out,function(a,b) return a.week>b.week end)
+ while #out>52 do table.remove(out) end
+ return out
 end
-function K.PvP.WeeklyRankings() return K.PvP.Rankings('weekly') end
+function K.PvP.WeeklyInfo(requestedWeek)
+ local selected=requestedWeek or week()
+ if not validWeekKey(selected) then return nil end
+ local archived=selected~=week()
+ return {week=selected,scope='guild',metric='World PvP honorable kills',excludesBattlegrounds=true,
+  boundary='UTC Monday 00:00',baseline=archived and 'Retained observed deltas for this week; no historical backfill' or 'first native World PvP counter sample observed in the current UTC week',
+  delta='Count only native World PvP counter increases observed between samples in the same UTC week; intervals crossing a week boundary are excluded.',
+  backfill=false,complete=false,archived=archived,
+  historicalNote=archived and 'Retained observations only; no lifetime backfill and no claim of a complete guild census.' or nil}
+end
+function K.PvP.WeeklyRankings(requestedWeek) return K.PvP.Rankings('weekly',requestedWeek) end
 -- Explicit local diagnostic only. No broadcast and no unrelated member dump.
 function K.PvP.MemberDiagnostic(name,metric)
  if type(name)~='string' or #name>100 or name:find('[%c|]') then return 'PvP member diagnostic: invalid name' end
@@ -673,6 +759,8 @@ local function acceptHonor(sender,msg,fromQueue)
  if total then
   if worldWeekly then
    p.weeklyWorld[wk]=math.max(tonumber(p.weeklyWorld[wk]) or 0,tonumber(wval))
+   p.weeklyWorldAtByWeek=p.weeklyWorldAtByWeek or {}
+   p.weeklyWorldAtByWeek[wk]=time()
    trimWeeklyWorld(p)
   else
    p.weekly[wk]=math.max(tonumber(p.weekly[wk]) or 0,tonumber(wval))

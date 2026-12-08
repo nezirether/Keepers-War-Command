@@ -34,6 +34,19 @@ local present
 local function busy()
  for _,ch in ipairs(T.order) do if ch.automatic and ch.frame:IsShown() then return true end end
 end
+-- A celebration can originate from a PvP event but use the shared celebration
+-- toast channel. Keep its source explicit so Smart Mode suppresses it just like
+-- the originating kill/death alert, including when it was queued behind a toast.
+local function smartSuppressed(ch,content)
+ local source=content and content.smartSource
+ if source~='pvpKill' and source~='worldPvPDeath' then
+  source=ch and (ch.key=='pvpKill' and 'pvpKill' or ch.key=='worldPvPDeath' and 'worldPvPDeath')
+ end
+ local detector=source=='pvpKill' and K.WorldPvPKills or source=='worldPvPDeath' and K.WorldPvPDeaths
+ if not detector or not detector.GetBattleStatus then return false end
+ local ok,status=pcall(detector.GetBattleStatus)
+ return ok and status and status.active==true or false
+end
 local function draw(ch,content)
  local level=content.level or 'Standard'
  local p=C.Preferences()
@@ -56,6 +69,9 @@ function C.Route(ch,content)
  for key,value in pairs(content) do copy[key]=value end
  copy.eventID=nil
  if content.significant then record(content) end
+ -- Consume the event and retain its Chronicle record, but do not bypass an
+ -- active source-specific Smart Mode window through the shared toast channel.
+ if smartSuppressed(ch,content) then return false end
  if busy() then
   if #C.queue>=12 then
    local lowest=1
@@ -117,9 +133,7 @@ ticker:SetScript('OnUpdate',function(_,elapsed)
  end
  for i=#C.queue,1,-1 do
   local item=C.queue[i]
-  local detector=item.channel.key=='worldPvPDeath' and K.WorldPvPDeaths or item.channel.key=='pvpKill' and K.WorldPvPKills
-  local quiet=detector and detector.GetBattleStatus and detector.GetBattleStatus().active
-  if quiet or time()-C.queue[i].at>10 or C.queue[i].guild~=K.GuildScope() then table.remove(C.queue,i) end end
+  if smartSuppressed(item.channel,item.content) or time()-C.queue[i].at>10 or C.queue[i].guild~=K.GuildScope() then table.remove(C.queue,i) end end
  if #C.queue==0 or busy() then return end
  table.sort(C.queue,function(a,b)
   local x,y=a.content.priority or 0,b.content.priority or 0
@@ -145,7 +159,7 @@ function C.KillingBlow(target,eventID)
    kicker=title and 'Verified local streak' or 'KWC commendation',title=title or 'Confirmed killing blows',
    detail=actor..' â€¢ '..(title and C.streak..' this session' or b.kills..' observed killing blows'),
    level=C.streak>=20 and 'Legendary' or 'Heroic',priority=2,significant=true,
-   evidence='Local PARTY_KILL attacker GUID',meta=GetRealZoneText and GetRealZoneText()})
+   evidence='Local PARTY_KILL attacker GUID',smartSource='pvpKill',meta=GetRealZoneText and GetRealZoneText()})
  end
 end
 K.On('PLAYER_DEAD',function() C.streak=0 end)
@@ -191,7 +205,9 @@ local function operation(id)
  for _,entry in ipairs(KWCDB.ops or {}) do if entry.id==id then return entry end end
 end
 function C.AcceptOutcome(id,result,revision,stamp,sender)
- if not outcomes[result] or not K.CurrentGuildMember(sender) then return false end
+ if not outcomes[result] or type(revision)~='number' or revision%1~=0 or revision<0
+  or type(stamp)~='number' or stamp%1~=0 or stamp<time()-30 or stamp<1500000000 or stamp>time()+30
+  or not K.CurrentGuildMember(sender) then return false end
  local entry=operation(id)
  if not entry or not (K.SameGuildMember(entry.author,sender) or K.IsSenderOfficer(sender)) then return false end
  if entry.status~='RESOLVED' or (entry.revision or 0)~=revision then return false end
@@ -216,7 +232,7 @@ function C.CompleteCTA(id,result)
  if not entry or (entry.status or 'ACTIVE')~='ACTIVE' or not K.Operations.CanDelete(entry) then return false end
  K.Operations.ChangeStatus('CTA',id,'RESOLVED')
  if entry.status~='RESOLVED' then return false end
- local revision,stamp=entry.revision or 0,time()
+ local revision,stamp=entry.revision or 0,math.floor(time())
  local sender=K.CharacterDisplayName(UnitName('player'),true)
  if not C.AcceptOutcome(id,result,revision,stamp,sender) then return false end
  K.Send('CTARESULT',table.concat({id,result,revision,stamp},';'))

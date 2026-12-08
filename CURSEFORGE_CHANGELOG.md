@@ -1,3 +1,62 @@
+# Keepers War Command 3.0.0-RC1: The War Room for every guild
+
+For WoW Forever 1.60.1 (Interface 16001). Release candidate for 3.0. Changes since 2.0.8.
+
+## Any guild, Horde or Alliance
+
+- The War Room carries your own guild's name and works for any guild on either faction. Guild data, messages and records stay separate per guild, and switching guilds keeps your personal history.
+- Officer-only actions follow your guild's real permissions and stay locked when they cannot be confirmed.
+
+## World PvP leaderboard
+
+- Lifetime and weekly guild rankings for open-world honorable kills. Battleground kills are counted separately and never mixed into World PvP totals.
+- Past weeks can be browsed. Rows show each member's verified rank and faction banner.
+- Rankings stay quick for very large guilds.
+
+## Bounty Board
+
+- Post, edit and complete bounties, report sightings and claims, and open a wanted target's dossier.
+- Pledges and payouts are recorded and ranked, with native coin icons. Payments are recorded by players: War Command does not move gold or prove a payment.
+
+## Enemy intelligence
+
+- Enemy dossiers combine what your guild has seen: race and class when verified, encounter history, bounties and your own private notes.
+- Confirmed, suspected and victim-reported attackers are labelled separately.
+- The watchlist follows a verified enemy across a name change.
+
+## Guild Rivalries and activity
+
+- Guild Rivalries tracks the enemy guilds you fight in the open world, with each member's standing against them.
+- The Dashboard activity feed shows kills, deaths, completed calls, bounty claims and recorded payouts, with unread markers.
+- Your record shows kill/death and best kill streak from kills War Command recorded.
+
+## Streamer Mode
+
+- New in Settings, off by default. Hides player names and locations on screen, in alerts, tooltips and the Tactical Map, and turns off copying locations. Your records, searches and guild sync are unchanged.
+
+## Calls to Arms, alerts and Tactical Map
+
+- Calls to Arms, alerts, sounds and the Tactical Map carry over from 2.0.8, including the location-sharing choices you already made.
+- Count fields and alert previews follow your faction.
+
+## Removed from 3.0
+
+- Raid Tools, raid scheduling and command, WarSpoils and general-purpose LFG are no longer part of the add-on. Their saved data is kept, not deleted.
+
+## Known limitations
+
+- Bounty payments are self-reported; there is no automatic payment or proof.
+- Kill assists are not tracked. Totals count what War Command recorded, not complete game history.
+- Cross-guild faction-wide sharing is not enabled.
+
+## Updating
+
+Exit the game, back up the `KeepersWarCommand` folder and your SavedVariables, then replace the folder (delete the old one first, do not copy over it). Keep your SavedVariables. Restart the game rather than using `/reload`.
+
+To roll back, restore your 2.0.8 folder together with the SavedVariables backup you made before updating.
+
+---
+
 # Keepers War Command 2.0.8: Seen on every map
 
 For WoW Forever 1.60.1 (Interface 16001). Changes since 2.0.6.

@@ -7,6 +7,7 @@ local function alertsAllowed(token) local P=K.InstanceAlerts;return P~=nil and P
 local seen={}
 -- 2.0: presentation moved to the War Room toast system (UI/Toast.lua).
 local function alertSettings() return KWCDB and KWCDB.settings end
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 local toast=K.Toast.Channel({key='bountyAlert',label='Bounty target',icon='bounty',tone='warn',defaultSlot=2,
  durationKey='bountyAlertDuration',enabledKey='bountyAlerts',defaultDuration=7})
 local banner=toast.frame
@@ -27,7 +28,7 @@ local function showSighting(name,reward,zone,friendly,bountyId,observedZone,auto
   end}}
  end
  toast:Present({kicker=friendly and 'Friendly bounty test' or 'Bounty target spotted',title=name,
-  detail=reward~='' and ('Reward: '..reward) or 'Reward unspecified',meta=zone or '',tone='warn',actions=actions},automatic==true)
+  detail=reward~='' and ('Reward: '..reward) or 'Reward unspecified',meta=zone or '',tone='warn',actions=actions,names={name},metaLocation=true},automatic==true)
  if PlaySound and not K.Celebrations and (not K.QOL or (K.QOL.Enabled('bountySound') and K.QOL.Enabled('alertSound'))) then
   pcall(PlaySound,8959,'Master')
  end
@@ -179,7 +180,7 @@ local function watchSighting(name,realm)
   end
   if n>=SEEN_LIMIT then return end
  end
- if toast:Present({kicker='Watched enemy spotted',title=full,detail='Personal watchlist',meta=text(safe(GetRealZoneText)) or 'Current zone unknown',tone='warn'},true) then
+ if toast:Present({kicker='Watched enemy spotted',title=full,detail='Personal watchlist',meta=text(safe(GetRealZoneText)) or 'Current zone unknown',tone='warn',names={full},metaLocation=true},true) then
   watchSeen[key]={alerted=now,lastSeen=now}
  end
 end
@@ -219,7 +220,7 @@ local function check(unit,manual)
    local where=' (current zone unknown)'
    if live then where=' in '..observedZone
    elseif savedZone then where=' (current zone unknown; '..shown:sub(1,1):lower()..shown:sub(2)..')' end
-   K.Say((enemy and 'BOUNTY SPOTTED: ' or 'TEST FRIENDLY BOUNTY: ')..name..where..'.')
+   sayHidden((enemy and 'BOUNTY SPOTTED: ' or 'TEST FRIENDLY BOUNTY: ')..name..where..'.',{name,fullName},{observedZone,shown,savedZone})
    return
   end
  end

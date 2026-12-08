@@ -1,17 +1,19 @@
 ## Interface: 16001
-## Title: Keepers War Command |cffe0733a3.0.0-dev.6|r
+## Title: Keepers War Command |cffe0733a3.0.0-RC1|r
 ## Notes: The War Room: Calls to Arms, bounties, World PvP and guild sync for any WoW Forever guild, Horde or Alliance.
 ## Author: Keepers of Trogdor
-## Version: 3.0.0-dev.6
+## Version: 3.0.0-RC1
 ## SavedVariables: KWCDB, KeepersRaidToolsDB, KeepersRaidToolsAttendanceDB, KeepersRaidToolsRosterDB, KRTForeverNotesDB
 ## OptionalDeps: Overlord, WarEffortScout
-## X-Build: development 3.0.0-dev.6 (internal, not a release)
+## X-Build: release candidate 3.0.0-RC1
 ## X-Curse-Project-ID: 1801567
 Engine/Core.lua
 Engine/Schema.lua
+Engine/Privacy.lua
 Engine/FactionBoard/Protocol.lua
 Engine/FactionBoard/Store.lua
 UI/Kit.lua
+UI/PrivacyDisplay.lua
 UI/TextureLibrary.lua
 UI/PublicThemes.lua
 UI/ThemeCatalog.lua
@@ -59,20 +61,28 @@ Engine/TacticalMap.lua
 Engine/TacticalCompat.lua
 Engine/TacticalBroadcast.lua
 Engine/EnemyIdentity.lua
+Engine/PersonalEnemyNotes.lua
+Engine/EnemyDossier.lua
 Engine/WorldPvPDeaths.lua
 Engine/WorldPvPKills.lua
+Engine/WorldPvPRecovery.lua
+Engine/GuildActivityState.lua
+Engine/GuildActivityEvents.lua
 Engine/BountyContextMenu.lua
 UI/WarRoom.lua
 UI/WinterVeil.lua
 UI/Pages/Common.lua
+UI/Pages/Plates.lua
 UI/Components.lua
 UI/Pages/Dashboard.lua
 UI/Pages/CallsToArms.lua
 UI/Pages/Bounties.lua
+UI/Pages/Rivalries.lua
 UI/Pages/WorldPvP.lua
 UI/Pages/Leaderboards.lua
 UI/Pages/Records.lua
 UI/Pages/Alerts.lua
+UI/Pages/CheckerTable.lua
 UI/Pages/Settings.lua
 UI/Adapter.lua
 UI/Tutorial.lua

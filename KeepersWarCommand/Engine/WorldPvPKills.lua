@@ -105,6 +105,7 @@ local function zoneName()
 end
 
 -- ------------------------------------------------------------ toast (2.0)
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 local toast=K.Toast.Channel({key=SETTINGS_KEY,label='Enemy slain',icon='kill',tone='good',defaultSlot=1,
  durationKey='pvpKillDuration',enabledKey='pvpKillAlerts'})
 local banner=toast.frame
@@ -113,34 +114,40 @@ local function applyLock() end
 local function kills(count) return count>1 and (count..' honorable kills') or 'Honorable kill' end
 local function showDetails(killer,victim,count,zone,automatic)
  toast:Present({kicker='Enemy slain  |  World PvP',title=victim and (killer..' slew '..victim) or (killer..' scored a kill'),
-  detail=victim and kills(count) or (kills(count)..' - victim not identified'),meta=zone,tone='good'},automatic)
+  detail=victim and kills(count) or (kills(count)..' - victim not identified'),meta=zone,tone='good',names={killer,victim},metaLocation=true},automatic)
 end
 local function playSound(v)
  if PlaySound and not K.Celebrations and v and v.pvpKillSound~=false and (not K.QOL or K.QOL.Enabled('alertSound')) then
   pcall(PlaySound,(SOUNDKIT and SOUNDKIT.UI_PVP_HONOR_PRESTIGE_RANK_UP) or 888,'Master')
  end
 end
-local function remember(killer,victim,count,zone,method)
+local function remember(killer,victim,count,zone,method,victimGUID,eventID)
  if not KWCDB then return end
  KWCDB.worldPvPKills=KWCDB.worldPvPKills or {}
  local records=KWCDB.worldPvPKills
- table.insert(records,1,{killer=killer,victim=victim,count=count,zone=zone,at=K.Now and K.Now() or time(),method=method})
+ if not (K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(victimGUID)) and victim and K.EnemyIdentity and K.EnemyIdentity.Get then
+  local identity=K.EnemyIdentity.Get(victim);victimGUID=identity and identity.guid
+ end
+ local record={killer=killer,victim=victim,count=count,zone=zone,at=K.Now and K.Now() or time(),epoch=time(),method=method}
+ if type(eventID)=='string' and #eventID<=96 and eventID:match('^Player%-%w+%-%w+:[%w%-]+:%d+$') then record.syncID=eventID end
+ if K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(victimGUID) then record.victimGUID=victimGUID end
+ table.insert(records,1,record)
  while #records>75 do table.remove(records) end
 end
 local function chatEnabled() local v=settings();return v and v.pvpKillChat~=false end
-local function display(killer,victim,count,zone,method,identity,automatic,token)
+local function display(killer,victim,count,zone,method,identity,automatic,token,victimGUID,eventID)
  local v=settings()
  if not v then return end
  local now=time()
  local config=A.GetBattleSettings()
- remember(killer,victim,count,zone,method)
+ remember(killer,victim,count,zone,method,victimGUID,eventID)
  local gate=nil
  if automatic then gate=token end
  if automatic and not alertsAllowed(token) then decision('Instance alert suppression: chat, popup and sound withheld',gate);return end
  local suppressed,recent=battleState(identity or (killer:lower()..':'..now),now,v.pvpKillSmart~=false,config)
  if chatEnabled() then
-  if victim then K.Say('WORLD PVP: '..killer..' slew '..victim..' in '..zone..'.'..(count>1 and (' ('..count..' kills)') or ''))
-  else K.Say('WORLD PVP: '..killer..' earned '..(count>1 and (count..' honorable kills') or 'an honorable kill')..' in '..zone..'.') end
+  if victim then sayHidden('WORLD PVP: '..killer..' slew '..victim..' in '..zone..'.'..(count>1 and (' ('..count..' kills)') or ''),{killer,victim},{zone})
+  else sayHidden('WORLD PVP: '..killer..' earned '..(count>1 and (count..' honorable kills') or 'an honorable kill')..' in '..zone..'.',{killer},{zone}) end
  end
  if v.pvpKillAlerts==false then decision('Popup disabled in settings',gate);return end
  if suppressed then decision('Smart Mode: '..recent..' guild kills within '..config.window..'s; popup suppressed',gate);return end
@@ -167,22 +174,23 @@ end
 A.lastSource='none'
 -- Victim names seen on recent honor chat lines or kill events, oldest first.
 local hints={}
-local function addHint(name)
+local function addHint(name,guid)
  name=cleanName(name)
  if not name then return end
+ if not (K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(guid)) then guid=nil end
  local now=time()
  for i=#hints,1,-1 do
   if now-hints[i].t>3 then break end
-  if hints[i].name==name then return end
+  if hints[i].name==name then if not hints[i].guid then hints[i].guid=guid end;return end
  end
- hints[#hints+1]={t=now,name=name}
+ hints[#hints+1]={t=now,name=name,guid=guid}
  while #hints>12 do table.remove(hints,1) end
 end
 local function takeHints(n)
  local now,out=time(),{}
  while #hints>0 and #out<n do
   local h=table.remove(hints,1)
-  if now-h.t<=15 then out[#out+1]=h.name end
+  if now-h.t<=15 then out[#out+1]={name=h.name,guid=h.guid} end
  end
  return out
 end
@@ -217,7 +225,9 @@ local function unitVictim(unit)
   if UnitIsEnemy and accessible(UnitIsEnemy('player',unit))~=true then return end
   name=accessible(UnitName(unit))
  end)
- return name
+ local guid
+ if name and UnitGUID then local ok,value=pcall(UnitGUID,unit);if ok then guid=accessible(value) end end
+ return name,guid
 end
 
 local pending=false
@@ -249,7 +259,8 @@ local function check()
  if delta>10 then decision('Honorable kill count jumped by '..delta..'; treated as catch-up, not reported',token);return end
  if not wasOutdoors then decision('Kill outside the open world; not reported',token);return end
  local names=takeHints(delta)
- local victim=names[1]
+ local victim=names[1] and names[1].name
+ local victimGUID=delta==1 and names[1] and names[1].guid or nil
  local zone=zoneName()
  recordPersonal('honor',delta,victim)
  local v=settings()
@@ -260,11 +271,11 @@ local function check()
  if not killer then return end
  local now=time()
  lastSendAt=now
- K.EventEvidence.Send('WORLDKILL',(victim or '-')..';'..delta..';'..zone)
+ local _,eventID=K.EventEvidence.Send('WORLDKILL',(victim or '-')..';'..delta..';'..zone)
  if K.Rivalries and K.Rivalries.Record then
   K.Rivalries.Record('K',delta==1 and victim or nil,zone,delta)
  end
- display(killer,victim,delta,zone,'Honorable kill: '..A.lastSource,nil,true,token)
+ display(killer,victim,delta,zone,'Honorable kill: '..A.lastSource,nil,true,token,victimGUID,eventID)
 end
 local function signal()
  lastSignalAt=time()
@@ -280,7 +291,7 @@ local function signal()
  run()
 end
 K.On('PLAYER_PVP_KILLS_CHANGED',function(unit)
- addHint(unitVictim(unit))
+ local name,guid=unitVictim(unit);addHint(name,guid)
  signal()
 end)
 K.On('CHAT_MSG_COMBAT_HONOR_GAIN',function(text)
@@ -318,7 +329,7 @@ K.EventEvidence.On('WORLDKILL',function(prefix,msg,channel,sender,eventID)
  if not eventID and seen[dedupe] and now-seen[dedupe]<4 then return end
  for id,at in pairs(seen) do if now-at>=4 then seen[id]=nil end end
  seen[dedupe]=now
- display(killer,victim,count,zone,'Reported by killer',key..':'..(victim or now),true)
+ display(killer,victim,count,zone,'Reported by killer',key..':'..(victim or now),true,nil,nil,eventID)
 end)
 
 -- ------------------------------------------------------------ killing blows (2.0)
@@ -345,17 +356,17 @@ local function victimNameFromGUID(guid)
  if not ok then return nil end
  return cleanName(accessible(name))
 end
-local function showKB(killer,victim,zone,automatic,token)
+local function showKB(killer,victim,zone,automatic,token,victimGUID,eventID)
  local v=settings();if not v then return end
- remember(killer,victim,0,zone,'Killing blow (no honor)')
+ remember(killer,victim,0,zone,'Killing blow (no honor)',victimGUID,eventID)
  if killMode()~='all' then decision('Killing blow recorded; popup only in All killing blows mode',automatic and token or nil);return end
  if automatic and not alertsAllowed(token) then return end
  local suppressed=battleState((killer:lower()..':kb:'..(victim or time())),time(),v.pvpKillSmart~=false,A.GetBattleSettings())
- if chatEnabled() then K.Say('WORLD PVP: '..killer..' landed a killing blow on '..(victim or 'an enemy player')..' in '..zone..' (no honor).') end
+ if chatEnabled() then sayHidden('WORLD PVP: '..killer..' landed a killing blow on '..(victim or 'an enemy player')..' in '..zone..' (no honor).',{killer,victim},{zone}) end
  if v.pvpKillAlerts==false or suppressed then return end
  if v.pvpKillSuppressInCombat and UnitAffectingCombat and UnitAffectingCombat('player') then return end
  toast:Present({level='Heroic',evidence='Reported own killing blow',kicker='Killing blow  |  World PvP',title=victim and (killer..' killed '..victim) or (killer..' landed a killing blow'),
-  detail='No honor awarded (enemy too low or recently killed)',meta=zone,tone='good'},automatic)
+  detail='No honor awarded (enemy too low or recently killed)',meta=zone,tone='good',names={killer,victim},metaLocation=true},automatic)
  playSound(v)
 end
 K.On('PARTY_KILL',function(attacker,target)
@@ -374,7 +385,7 @@ K.On('PARTY_KILL',function(attacker,target)
  kbStats.seen=kbStats.seen+1
  if K.Celebrations then K.Celebrations.KillingBlow(target,attacker..':'..target..':'..observedAt) end
  local victim=victimNameFromGUID(target)
- if victim then addHint(victim) end
+ if victim then addHint(victim,target) end
  if K.EnemyIdentity then K.EnemyIdentity.RememberGUID(target) end -- race/class of the player we killed
  -- Open-world decision, guild scope and alert token are captured at the kill.
  local wasOutdoors=outdoors()
@@ -393,9 +404,9 @@ K.On('PARTY_KILL',function(attacker,target)
   local killer=cleanName(K.CharacterDisplayName(accessible(UnitName and UnitName('player')),true))
   if not killer then return end
   kbStats.reported=kbStats.reported+1
-  K.EventEvidence.Send('WORLDKB',(victim or '-')..';'..zone)
+ local _,eventID=K.EventEvidence.Send('WORLDKB',(victim or '-')..';'..zone)
   if K.Rivalries and K.Rivalries.Record then K.Rivalries.Record('K',victim,zone,1) end
-  showKB(killer,victim,zone,true,token)
+ showKB(killer,victim,zone,true,token,target,eventID)
  end
  if C_Timer and C_Timer.After and pcall(C_Timer.After,A.KB_HONOR_WINDOW,function() pcall(settle) end) then return end
  pcall(settle)
@@ -413,7 +424,7 @@ K.EventEvidence.On('WORLDKB',function(prefix,msg,channel,sender,eventID)
  if not eventID and seenKB[key] and now-seenKB[key]<8 then return end
  for id,at in pairs(seenKB) do if now-at>=8 then seenKB[id]=nil end end
  seenKB[key]=now
- showKB(killer,victim,zone,true)
+ showKB(killer,victim,zone,true,nil,nil,eventID)
 end)
 
 -- ------------------------------------------------------------ settings API (same shape as WorldPvPDeaths)
@@ -422,7 +433,7 @@ function A.SetEnabled(enabled)
  K.Say('World PvP kill popups '..(enabled and 'ON' or 'OFF'))
 end
 local function preview()
- showDetails('Guildmate','Alliance Rogue (preview)',1,'Hillsbrad Foothills',false)
+ showDetails('Guildmate',K.WorldPvPDeaths.EnemyFactionName()..' Rogue (preview)',1,'Hillsbrad Foothills',false)
 end
 toast.demo=preview
 function A.Demo()

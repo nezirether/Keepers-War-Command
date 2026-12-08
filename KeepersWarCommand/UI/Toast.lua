@@ -266,16 +266,32 @@ function Channel:Present(content,automatic)
  Kit.Paint(f.timer,OWNER,tone,'fill')
  Kit.Paint(f.kicker,OWNER,tone=='accent' and 'accentText' or tone,'text')
  if f.icon then f.icon:SetTexture(content.icon or ICONS[self.icon] or ICONS.cta) end
- f.kicker:SetText((content.kicker or ''):upper())
- f.title:SetText(content.title or '')
- f.detail:SetText(content.detail or '')
- f.meta:SetText(content.meta or '')
+ -- Streamer Mode: the final render boundary. Callers supply typed hints (content.names = player names,
+ -- content.zones = location strings, content.metaLocation = meta is a location); records stay canonical.
+ local shown=content
+ local PD=K.PrivacyDisplay
+ if PD and PD.Concealed() then
+  shown={}
+  for k,v in pairs(content) do shown[k]=v end
+  local names={}
+  for _,n in ipairs(content.names or {}) do names[#names+1]=n end
+  for _,n in ipairs(PD.OwnNames()) do names[#names+1]=n end
+  local zones=content.zones
+  shown.kicker=PD.Scrub(content.kicker,names,zones)
+  shown.title=PD.Scrub(content.title,names,zones)
+  shown.detail=PD.Scrub(content.detail,names,zones)
+  shown.meta=content.metaLocation and (content.meta and content.meta~='' and PD.Where(content.meta) or content.meta) or PD.Scrub(content.meta,names,zones)
+ end
+ f.kicker:SetText((shown.kicker or ''):upper())
+ f.title:SetText(shown.title or '')
+ f.detail:SetText(shown.detail or '')
+ f.meta:SetText(shown.meta or '')
  for i,b in ipairs(f.actions) do
   local a=content.actions and content.actions[i]
   if a then b:SetLabel(a.label);b.fn=a.fn;b:Show() else b.fn=nil;b:Hide() end
  end
  f:LayoutContent()
- if T.Decorate then Kit.Safe(T.Decorate,self,content) end
+ if T.Decorate then Kit.Safe(T.Decorate,self,shown) end
  self.automatic=automatic==true
  f.elapsed=0;f:SetAlpha(self:Opacity())
  self:Initialize()
@@ -305,14 +321,15 @@ end
 
 -- Simple notice channel for new CTAs (engine-side policy is checked by caller).
 local recent={}
-function T.Notice(kind,title,detail,action,eventID,kicker)
+function T.Notice(kind,title,detail,action,eventID,kicker,hints)
  local ch=T.channels[kind];if not ch or not ch:Enabled() then return false end
  local now=time and time() or 0
  local key=kind..'\001'..tostring(eventID or title)
  if recent[key] and now-recent[key]<20 then return false end
  for id,at in pairs(recent) do if now-at>=20 then recent[id]=nil end end
  recent[key]=now
- ch:Present({eventID=eventID,kicker=kicker or ch.label,title=title,detail=detail,actions=action and {action} or nil},true)
+ ch:Present({eventID=eventID,kicker=kicker or ch.label,title=title,detail=detail,actions=action and {action} or nil,
+  names=hints and hints.names,zones=hints and hints.zones},true)
  if PlaySound and not K.Celebrations and K.QOL and K.QOL.Enabled('alertSound') and K.QOL.Enabled(kind..'Sound') then pcall(PlaySound,8960,'Master') end
  return true
 end

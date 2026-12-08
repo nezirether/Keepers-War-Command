@@ -1,6 +1,18 @@
 -- World PvP death broadcasts. Victim's addon reports their own death only.
 local K=KWC
 local A={};K.WorldPvPDeaths=A
+-- The unidentified-attacker report is a wire sentinel ('Unidentified Alliance attacker' in every
+-- release so far, sent by Horde and Alliance guilds alike). It is never shown verbatim; receivers
+-- accept either faction's wording so an Alliance-worded or future sentinel is not shown as a name.
+function A.IsUnidentifiedAttacker(k)
+ if type(k)~='string' then return false end
+ return k=='' or k:match('^Unknown %a+ attacker$')~=nil or k:match('^Unidentified %a+ attacker$')~=nil
+end
+-- The opposing faction's name for preview text (Alliance for Horde players, Horde for Alliance).
+function A.EnemyFactionName()
+ local ok,f=pcall(function() return UnitFactionGroup and UnitFactionGroup('player') end)
+ return (ok and f=='Alliance') and 'Horde' or 'Alliance'
+end
 -- Personal intelligence is optional; its failures must never block guild reporting.
 local personalFailures=0
 local function recordPersonal(kind,count,victim)
@@ -111,12 +123,13 @@ local function cleanName(name)
 end
 -- 2.0: presentation moved to the War Room toast system (UI/Toast.lua).
 local function settings() return KWCDB and KWCDB.settings end
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 local toast=K.Toast.Channel({key='worldPvPDeath',label='Guildmate slain',icon='death',tone='danger',defaultSlot=0,
  durationKey='worldPvPDeathDuration',enabledKey='worldPvPDeathAlerts'})
 local banner=toast.frame
 local placement=toast.placement
 local function applyLock() end
-local function remember(victim,killer,zone,method,evidence)
+local function remember(victim,killer,zone,method,evidence,eventID)
  if not KWCDB then return end
  KWCDB.worldPvPDeaths=KWCDB.worldPvPDeaths or {}
  local records=KWCDB.worldPvPDeaths
@@ -125,7 +138,18 @@ local function remember(victim,killer,zone,method,evidence)
  local map,x,y
  local me=K.CharacterDisplayName(UnitName and UnitName('player'),true)
  if type(me)=='string' and type(victim)=='string' and victim:lower()==me:lower() and K.Geo then map,x,y=K.Geo.PlayerPosition() end
- table.insert(records,1,{victim=victim,killer=killer,zone=zone,at=K.Now(),epoch=time(),method=method or 'Recent player damage',evidence=evidence,map=map,x=x,y=y})
+ local killerGUID=evidence and evidence.guid
+ if not (K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(killerGUID)) then
+  killerGUID=nil
+  local confirmed=type(killer)=='string' and killer:match('^Killed by: (.+)$')
+  if confirmed and K.EnemyIdentity and K.EnemyIdentity.Get then
+   local identity=K.EnemyIdentity.Get(confirmed);killerGUID=identity and identity.guid
+  end
+ end
+ local record={victim=victim,killer=killer,zone=zone,at=K.Now(),epoch=time(),method=method or 'Recent player damage',evidence=evidence,map=map,x=x,y=y}
+ if type(eventID)=='string' and #eventID<=96 and eventID:match('^Player%-%w+%-%w+:[%w%-]+:%d+$') then record.syncID=eventID end
+ if K.EnemyIdentity and K.EnemyIdentity.ValidGUID and K.EnemyIdentity.ValidGUID(killerGUID) then record.killerGUID=killerGUID end
+ table.insert(records,1,record)
  while #records>75 do table.remove(records) end
 end
 local function playSound(v)
@@ -141,18 +165,18 @@ local function showDetails(victim,enemy,zone,killer,automatic,record)
   local coordinates=K.Geo.Format(record.x,record.y)
   zone=zone..'  '..coordinates
   actions[#actions+1]={label='Drop Pin',fn=function() K.Geo.DropPin(record.map,record.x,record.y) end}
-  actions[#actions+1]={label='Copy Coordinates',fn=function() K.Kit.CopyBox(K.WarRoomSkin.OWNER,'Death location',record.zone..' '..coordinates) end}
+  actions[#actions+1]={label='Copy Coordinates',fn=function() if K.Privacy and K.Privacy.Enabled() then return end K.Kit.CopyBox(K.WarRoomSkin.OWNER,'Death location',record.zone..' '..coordinates) end}
  end
- toast:Present({kicker='Guildmate slain  |  World PvP',title=victim..' was slain',detail=enemy,meta=zone,tone='danger',actions=actions},automatic)
+ toast:Present({kicker='Guildmate slain  |  World PvP',title=victim..' was slain',detail=enemy,meta=zone,tone='danger',actions=actions,names={victim,killer,enemy and enemy:match(': (.+)$')},metaLocation=true},automatic)
 end
-local function display(victim,killer,zone,method,identity,evidence,automatic,token)
+local function display(victim,killer,zone,method,identity,evidence,automatic,token,eventID)
  local v=settings()
  if not v then return end
  local confirmed=killer:match('^Killed by: (.+)')
  local now=time()
  local config=A.GetBattleSettings()
  -- Record once regardless of popup or chat preference.
- remember(victim,killer,zone,method,evidence)
+ remember(victim,killer,zone,method,evidence,eventID)
  -- Diagnostics for automatic alerts are bound to the same token as the alert.
  -- Keep the exact token: false (ineligible at the trigger) must stay false.
  local gate=nil
@@ -162,15 +186,15 @@ local function display(victim,killer,zone,method,identity,evidence,automatic,tok
  -- instance cannot start a quiet period that hides the next outdoor alert.
  local suppressed,count=battleState(identity or victim:lower(),now,v.worldPvPDeathSmart~=false,config)
  if deathChatEnabled() then
-  if confirmed then K.Say('WORLD PVP: '..victim..' was killed by '..confirmed..' in '..zone..'.')
-  else K.Say('WORLD PVP: '..victim..' died in '..zone..'. '..killer) end
+  if confirmed then sayHidden('WORLD PVP: '..victim..' was killed by '..confirmed..' in '..zone..'.',{victim,confirmed},{zone})
+  else sayHidden('WORLD PVP: '..victim..' died in '..zone..'. '..killer,{victim,killer},{zone}) end
  end
  -- Popups and sounds are independent from chat and guild broadcasts.
  if v.worldPvPDeathAlerts==false then decision('Popup disabled in settings',gate);return end
  if suppressed then decision('Smart Mode: '..count..' unique guild deaths within '..config.window..'s; popup suppressed',gate);return end
  if v.worldPvPDeathSuppressInCombat and UnitAffectingCombat and UnitAffectingCombat('player') then decision('Personal combat suppression active',gate);return end
  local suspected=killer:match('^Suspected: (.+)')
- local unknown=killer=='Unknown Alliance attacker' or killer=='Unidentified Alliance attacker'
+ local unknown=A.IsUnidentifiedAttacker(killer)
  local enemy,action
  if suspected then
   enemy='Suspected attacker: '..suspected
@@ -366,11 +390,11 @@ K.On('PLAYER_DEAD',function()
    recordPersonal('deaths',1,evidence.confidence=='confirmed' and evidence.name or nil)
    if canBroadcast then
     lastReportAt=time()
-    K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
+    local _,eventID=K.EventEvidence.Send('WORLDDEATH',report..';'..zone)
     if K.Rivalries and K.Rivalries.Record then
      K.Rivalries.Record('D',evidence.confidence=='confirmed' and evidence.name or nil,zone,1)
     end
-    display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken)
+    display(victim,report,zone,'Death recap: '..evidence.confidence,nil,evidence,true,alertToken,eventID)
    end
   elseif ok and evidence==false then
    pendingDeath=false
@@ -405,7 +429,7 @@ end)
 function A.Report(killer)
  if not outdoors() then K.Say('Death reports are for open-world PvP only.');return end
  killer=cleanName(killer)
- if not killer then K.Say('Usage: /kt deathreport AlliancePlayerName');return end
+ if not killer then K.Say('Usage: /kt deathreport EnemyPlayerName');return end
  if not UnitIsDeadOrGhost('player') then K.Say('Death report available only while dead or a ghost.');return end
  if not KWCDB or not KWCDB.settings or KWCDB.settings.worldPvPDeathBroadcast==false then return end
  local now=time()
@@ -417,8 +441,8 @@ function A.Report(killer)
  reportedCurrentDeath=true
  local zone=K.Clean((GetRealZoneText and GetRealZoneText()) or 'Unknown zone',65):gsub(';',' ')
  lastReportAt=now
- K.EventEvidence.Send('WORLDDEATH',killer..';'..zone)
- display(name,killer,zone,'Manually reported by victim')
+ local _,eventID=K.EventEvidence.Send('WORLDDEATH',killer..';'..zone)
+ display(name,killer,zone,'Manually reported by victim',nil,nil,false,nil,eventID)
 end
 K.EventEvidence.On('WORLDDEATH',function(prefix,msg,channel,sender,eventID)
  if prefix~='KWC3' or channel~='GUILD' or not K.IsMember(sender) or type(msg)~='string' then return end
@@ -439,14 +463,14 @@ K.EventEvidence.On('WORLDDEATH',function(prefix,msg,channel,sender,eventID)
  if not eventID and seen[key] and now-seen[key]<12 then return end
  for id,at in pairs(seen) do if now-at>=12 then seen[id]=nil end end
  seen[key]=now
- display(victim,killer,zone,'Reported by victim',key,nil,true)
+ display(victim,killer,zone,'Reported by victim',key,nil,true,nil,eventID)
 end)
 function A.SetEnabled(enabled)
  if KWCDB then KWCDB.settings.worldPvPDeathAlerts=not not enabled end
  K.Say('World PvP death popups '..(enabled and 'ON' or 'OFF'))
 end
 local function preview()
- showDetails('Guildmate','Suspected attacker: Alliance Rogue (preview)','Hillsbrad Foothills','Example Rogue',false)
+ showDetails('Guildmate','Suspected attacker: '..A.EnemyFactionName()..' Rogue (preview)','Hillsbrad Foothills','Example Rogue',false)
 end
 toast.demo=preview
 function A.Demo()

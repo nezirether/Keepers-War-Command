@@ -33,7 +33,8 @@ local function priorityOf(e)
 end
 local function headline(e)
  local d=e.details
- if d and d.zone and d.objective then return d.zone..'  -  '..d.objective end
+ if d and d.zone and d.objective then return tostring(P.Where(d.zone))..'  -  '..d.objective end
+ if P.Concealed() then return 'Call to Arms' end
  return (tostring(e.text or ''):gsub('^%[%a+%]%s*',''))
 end
 local function counts(e)
@@ -64,7 +65,7 @@ local function fillRow(row,e)
  row.title:SetText(headline(e))
  local c=counts(e)
  local f=faction(e)
- row.sub:SetText((f and (f..'   ') or '')..S.Code('muted')..'Cmdr '..P.Short(O().Commander(e))..'  -  '..c..' coming|r')
+ row.sub:SetText((f and (f..'   ') or '')..S.Code('muted')..'Cmdr '..P.Who(P.Short(O().Commander(e)))..'  -  '..c..' coming|r')
  row.meta:SetText(Kit.Age(e.created))
  local sosTime=O().SOSTimeText(e)
  row.meta2:SetText(active and (sosTime or pr) or O().SOSExpired(e) and 'EXPIRED' or (e.status or ''))
@@ -169,29 +170,29 @@ local function renderView(e)
  local d=e.details or {}
  local lines={}
  local outcome=K.Celebrations.Outcome(e.id)
- if outcome then lines[#lines+1]='Confirmed outcome: '..outcome.outcome..' • '..outcome.actor end
+ if outcome then lines[#lines+1]='Confirmed outcome: '..outcome.outcome..' • '..P.Who(outcome.actor) end
  if O().IsSOS(e) then
   if active then lines[#lines+1]='Backup request: '..O().SOSTimeText(e) end
   local status=O().SOSStatusText(e);if status then lines[#lines+1]=status end
  end
  local f=faction(e);if f then lines[#lines+1]=f end
- if d.coords and d.coords~='' then lines[#lines+1]='Coordinates: '..d.coords end
+ if d.coords and d.coords~='' then lines[#lines+1]='Coordinates: '..tostring(P.Where(d.coords)) end
  if d.notes and d.notes~='' then lines[#lines+1]='Notes: '..d.notes end
- if not d.zone then lines[#lines+1]=K.Clean(e.text,165) end
- lines[#lines+1]=S.Code('faint')..'Posted by '..P.Short(e.author)..'  '..Kit.Age(e.created)..' ago'..(e.updatedBy and ('  -  edited by '..P.Short(e.updatedBy)) or '')..'|r'
+ if not d.zone and not P.Concealed() then lines[#lines+1]=K.Clean(e.text,165) end
+ lines[#lines+1]=S.Code('faint')..'Posted by '..P.Who(P.Short(e.author))..'  '..Kit.Age(e.created)..' ago'..(e.updatedBy and ('  -  edited by '..P.Who(P.Short(e.updatedBy))) or '')..'|r'
  view.situation:Set(table.concat(lines,'\n'));st:Place(view.situation,nil,14)
  local L=O().CTALeadership(e)
- local cmdrs={};for _,n in ipairs(O().Commanders(e)) do cmdrs[#cmdrs+1]=P.Short(n) end
- local lt={};for cmd,l in pairs(e.lieutenants or {}) do lt[#lt+1]=P.Short(l)..' (for '..P.Short(cmd)..')' end
+ local cmdrs={};for _,n in ipairs(O().Commanders(e)) do cmdrs[#cmdrs+1]=P.Who(P.Short(n)) end
+ local lt={};for cmd,l in pairs(e.lieutenants or {}) do lt[#lt+1]=P.Who(P.Short(l))..' (for '..P.Who(P.Short(cmd))..')' end
  local warlord=O().Warlord()
  local lead={'Commander: '..table.concat(cmdrs,', ')}
- if #L.officers>0 then lead[#lead+1]='Co-commanders: '..table.concat(L.officers,', ') end
- if L.warchief then lead[#lead+1]='Warchief responding: '..L.warchief end
- if warlord then lead[#lead+1]='Warlord (in your group): '..P.Short(warlord) end
+ if #L.officers>0 then lead[#lead+1]='Co-commanders: '..table.concat((function() local o={} for i,n in ipairs(L.officers) do o[i]=P.Who(n) end return o end)(),', ') end
+ if L.warchief then lead[#lead+1]='Warchief responding: '..P.Who(L.warchief) end
+ if warlord then lead[#lead+1]='Warlord (in your group): '..P.Who(P.Short(warlord)) end
  if #lt>0 then lead[#lead+1]='Lieutenants: '..table.concat(lt,', ') end
  view.leaders:Set(table.concat(lead,'\n'));st:Place(view.leaders,nil,14)
  local groups={Coming={},Maybe={},Busy={}}
- for name,r in pairs((KWCDB.responses or {})[e.id] or {}) do if groups[r] then table.insert(groups[r],P.Short(name)) end end
+ for name,r in pairs((KWCDB.responses or {})[e.id] or {}) do if groups[r] then table.insert(groups[r],P.Who(P.Short(name))) end end
  for _,g in pairs(groups) do table.sort(g) end
  local function line(k,tone) return S.Code(tone)..k..' ('..#groups[k]..')|r  '..(#groups[k]>0 and table.concat(groups[k],', ') or S.Code('faint')..'none|r') end
  view.responses:Set(line('Coming','good')..'\n'..line('Maybe','warn')..'\n'..line('Busy','faint'));st:Place(view.responses,nil,16)
@@ -247,8 +248,10 @@ local function buildForm(pane)
  form.coords=S.Field(c,'Coordinates (optional)',w,18,'e.g. 54.2, 61.8')
  form.objective=S.Field(c,'Objective',w,55,'Defend Tarren Mill')
  form.counts=CreateFrame('Frame',nil,c);form.counts:SetSize(w,52)
- form.horde=S.Field(form.counts,'Horde present',158,3,'0');form.horde:SetPoint('TOPLEFT')
- form.alliance=S.Field(form.counts,'Alliance seen',158,3,'0');form.alliance:SetPoint('TOPRIGHT')
+ -- Our faction's count comes first and reads "present"; the other side reads "seen" (Horde and Alliance guilds).
+ local ally=UnitFactionGroup and UnitFactionGroup('player')=='Alliance'
+ form.horde=S.Field(form.counts,ally and 'Horde seen' or 'Horde present',158,3,'0');form.horde:SetPoint(ally and 'TOPRIGHT' or 'TOPLEFT')
+ form.alliance=S.Field(form.counts,ally and 'Alliance present' or 'Alliance seen',158,3,'0');form.alliance:SetPoint(ally and 'TOPLEFT' or 'TOPRIGHT')
  form.prLabel=S.Text(c,'kicker','muted');form.prLabel:SetText('PRIORITY')
  form.priority='NORMAL'
  form.pr=S.Segmented(c,{{'LOW','Low'},{'NORMAL','Normal'},{'HIGH','High'},{'URGENT','Urgent'}},function() return form.priority end,function(v) form.priority=v end,80)

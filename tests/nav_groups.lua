@@ -34,7 +34,7 @@ local function listing()
  local out={};for _,r in ipairs(rows) do out[#out+1]=r.text end
  return table.concat(out,' | ')
 end
-local expected='WAR ROOM | Dashboard | Leaderboards | World PvP | Bounty Board | Calls to Arms | Guild Records | '..
+local expected='WAR ROOM | Dashboard | Leaderboards | World PvP | Bounty Board | Guild Rivalries | Calls to Arms | Guild Records | '..
  'GUILD SUPPORT | War Council | ADVANCED | Alerts | Settings'
 H.Check('officer sees the three groups in order',listing()==expected,listing())
 
