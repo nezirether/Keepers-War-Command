@@ -54,6 +54,20 @@ function page.Build(self,host)
  sh.records:SetPoint('TOPLEFT')
  sh.note=S.Para(sh.body,380,'faint',12);sh.note:SetPoint('TOPLEFT',0,-64)
  sh.note:SetText('Shared data travels only on the guild addon channel and is scoped to this guild. Turning sharing off withdraws your values from guildmates\' boards.')
+ -- Streamer Mode: local display concealment only (default off). Records, search, permissions and sync are untouched.
+ local pv=S.Card(c,'Streamer Mode')
+ pv.toggle=S.Switch(pv.body,'Streamer Mode: hide player names and locations',function() return K.Privacy and K.Privacy.Enabled() end,function(x)
+  local ok,why=K.Privacy.SetEnabled(x)
+  if not ok then K.Say('Streamer Mode could not be changed: '..tostring(why)) end
+  -- Anything already on screen was rendered under the old setting: clear it, then redraw once.
+  if K.Toast then for _,ch in ipairs(K.Toast.order) do if ch.frame and ch.frame:IsShown() then ch.frame:Hide() end end end
+  if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
+  if K.UI and K.UI.Refresh then K.UI.Refresh() end
+  page:Update()
+ end,360,'Off by default. Shows "Player 1", "Player 2" and "Location hidden" in this window, alerts and tooltips on this computer only.')
+ pv.toggle:SetPoint('TOPLEFT')
+ pv.note=S.Para(pv.body,380,'faint',12);pv.note:SetPoint('TOPLEFT',0,-64)
+ pv.note:SetText('Display only. Saved records, search, guild permissions and what you share with the guild do not change. Your guild identity and Tactical Map sharing are separate settings. Typed entry fields and officer announcements are not rewritten.')
  -- Tactical Map: what you share, what you see and how markers look.
  local T=K.TacticalMap
  local m=S.Card(c,'Tactical Map');m.switches={}
@@ -117,7 +131,7 @@ function page.Build(self,host)
  -- Integrations & credits
  local cr=S.Card(c,'Integrations and credits')
  cr.text=S.Para(cr.body,780,'muted',12);cr.text:SetPoint('TOPLEFT')
- self.cards={help,a,s,sh,m,cr,d,id,ac};self.a,self.s,self.sh,self.d,self.idc,self.ac,self.cr,self.map=a,s,sh,d,id,ac,cr,m
+ self.cards={help,a,s,sh,pv,m,cr,d,id,ac};self.a,self.s,self.sh,self.pv,self.d,self.idc,self.ac,self.cr,self.map=a,s,sh,pv,d,id,ac,cr,m
  d.fullWidth,id.fullWidth,ac.fullWidth=true,true,true
  function a:LayoutBody(st)
   st:Place(self.scaleLabel,nil,6)
@@ -133,16 +147,19 @@ function page.Build(self,host)
  function sh:LayoutBody(st)
   st:Place(self.records,nil,4);st:Place(self.note,nil,0)
  end
+ function pv:LayoutBody(st)
+  st:Place(self.toggle,nil,4);st:Place(self.note,nil,0)
+ end
  local function layoutText(card,st) st:Place(card.text,nil,0) end
  d.LayoutBody,id.LayoutBody,cr.LayoutBody=layoutText,layoutText,layoutText
  function ac:LayoutBody(st)
   self.req.keepWidth=true;st:Place(self.req,28,10)
   st:Place(self.table,nil,0)
  end
- local nav=P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
+ local nav=P.CardNavigation(host,scroll,{{'Tutorial',help},{'Window',a},{'Guild sync',s},{'Sharing',sh},{'Streamer',pv},{'Tactical Map',m,110},{'Diagnostics',d},{'Identity',id},{'Addon checker',ac,118}})
  -- Search: type to show only the matching sections (title or what it controls); the jump buttons follow.
  self.keywords={[help]='help tutorial walkthrough guide launch',[a]='window minimap scale size seasonal decorations snow winter appearance',
-  [s]='guild sync automatic auto scout honor refresh catch up',[sh]='sharing share records death counts privacy withdraw',
+  [s]='guild sync automatic auto scout honor refresh catch up',[sh]='sharing share records death counts privacy withdraw',[pv]='streamer mode privacy hide names locations stream broadcast conceal',
   [m]='tactical map markers share position opacity size consent',[cr]='integrations credits overlord war effort companion',
   [d]='diagnostics version protocol network sync recovery debug',[id]='character identity rename guid alias',[ac]='addon checker version guildmates online'}
  self.nav=nav
@@ -181,7 +198,7 @@ function page.Update(self)
  if not self.content then return end
  self.a.minimap:Update();self.a.winter:Update();self.map:Update()
  self.a.scale:SetText(math.floor(K.UI.GetScale()*100+0.5)..'%')
- self.s.auto:Update();self.s.scout:Update();self.sh.records:Update()
+ self.s.auto:Update();self.s.scout:Update();self.sh.records:Update();self.pv.toggle:Update()
  local h=K.Sync.Health()
  local q,sent,failed,dropped,lock=K.Net.Status()
  self.s.info:SetText(('Board sync: %d requests, %d received, %d applied, %d rejected. Network: %d queued, %d sent, %d errors, %d dropped, %d lockdown pauses.'):format(h.requests or 0,h.received or 0,h.applied or 0,h.rejected or 0,q or 0,sent or 0,failed or 0,dropped or 0,lock or 0))

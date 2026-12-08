@@ -82,7 +82,7 @@ local function standings()
 end
 local function fillStanding(row,r)
  row.tooltipName=r.member
- row.title:SetText('#'..(r.rank or '-')..'  '..tostring(r.member))
+ row.title:SetText('#'..(r.rank or '-')..'  '..tostring(P.Who(r.member)))
  row.sub:SetText('Pledged '..coin(r.pledgedCopper)..S.Code('faint')..'  self-reported|r')
  row.meta:SetText('Paid '..coin(r.payoutReceiptCopper));row.meta2:SetText(S.Code('faint')..'manual record|r')
  row.metaWidth=170
@@ -125,7 +125,7 @@ local function layoutRow(row)
  local sighting=e.sightings and e.sightings[1]
  local posted=d.location or tostring(e.text or ''):match('@%s*([^|]+)')
  row.sub:SetText((d.reward and d.reward~='') and (S.Code('accentText')..money(d.reward)..'|r') or S.Code('faint')..'-|r')
- row.location:SetText(sighting and sighting.zone or (posted and posted~='' and posted) or 'Unknown')
+ row.location:SetText(P.Where(sighting and sighting.zone or (posted and posted~='' and posted) or 'Unknown'))
  place(row.title,columns.target);place(row.sub,columns.reward);place(row.location,columns.location)
  place(row.meta,columns.seen);place(row.meta2,columns.status)
 end
@@ -162,12 +162,12 @@ local function fillRow(row,e)
  end
  row.v3BountyFrame:SetAsset(frameKey);row.v3BountyFrame:SetAspectHeight(34)
  row.v3BountyFrame:SetShown(S.AssetPath(frameKey)~=nil)
- row.title:SetText(target(e));row.tooltipName=target(e)
+ row.title:SetText(P.Who(target(e)));row.tooltipName=target(e)
  local d=e.details or {}
  local s=e.sightings and e.sightings[1]
  local bits={}
- if s then bits[#bits+1]=S.Code('warn')..'Last seen '..s.zone..'|r'
- elseif d.location and d.location~='' then bits[#bits+1]='Last known '..d.location
+ if s then bits[#bits+1]=S.Code('warn')..'Last seen '..tostring(P.Where(s.zone))..'|r'
+ elseif d.location and d.location~='' then bits[#bits+1]='Last known '..tostring(P.Where(d.location))
  else bits[#bits+1]='No sighting reported' end
  if d.reward and d.reward~='' then bits[#bits+1]=S.Code('accentText')..money(d.reward)..'|r' end
  row.sub:SetText(table.concat(bits,'   '))
@@ -176,7 +176,7 @@ local function fillRow(row,e)
  if wide then
   row.location:SetWidth(math.floor(row:GetWidth()*.31))
   local posted=d.location or tostring(e.text or ''):match('@%s*([^|]+)')
-  row.location:SetText(s and s.zone or (posted and posted~='' and posted) or 'Unknown')
+  row.location:SetText(P.Where(s and s.zone or (posted and posted~='' and posted) or 'Unknown'))
   row.title:SetPoint('RIGHT',row.location,'LEFT',-10,0)
   row.sub:SetPoint('RIGHT',row.location,'LEFT',-10,0)
   row.sub:SetText(d.reward and d.reward~='' and money(d.reward) or (st=='ACTIVE' and 'Open contract' or 'Closed contract'))
@@ -285,11 +285,11 @@ local function renderView(e)
  local led=L and L.Available() and L.Get(e.id)
  -- pinned: identity + reward summary
  local lines={}
- local where=s1 and ('Last seen '..tostring(s1.zone or 'Unknown')..S.Code('faint')..'  '..Kit.Age(s1.receivedAt)..' ago|r') or (d0.location and d0.location~='' and ('Last known '..d0.location)) or (S.Code('faint')..'No sighting reported|r')
+ local where=s1 and ('Last seen '..tostring(P.Where(s1.zone or 'Unknown'))..S.Code('faint')..'  '..Kit.Age(s1.receivedAt)..' ago|r') or (d0.location and d0.location~='' and ('Last known '..tostring(P.Where(d0.location)))) or (S.Code('faint')..'No sighting reported|r')
  lines[#lines+1]=S.Code('faint')..'Reward|r  '..rewardText(d0.reward)..(led and ('   '..S.Code('faint')..'Pot|r '..L.Money(led.pledgedCopper)) or '')
  lines[#lines+1]=where
  view.card:SetWidthFit(pin.width)
- view.card:Set(name,id,id and id.level,lines,{kicker='Bounty  -  '..status,name=K.Clean(name,32)})
+ view.card:Set(P.Who(name),id,id and id.level,lines,{kicker='Bounty  -  '..status,name=K.Clean(P.Who(name),32)})
  pin:Place(view.card,view.card:GetHeight(),8)
  -- pinned: primary actions
  local B=view.btn
@@ -308,12 +308,12 @@ local function renderView(e)
  if tab=='details' then
   local t={}
   if d0.reason and d0.reason~='' then t[#t+1]='Reason: '..d0.reason end
-  if d0.location and d0.location~='' then t[#t+1]='Posted location: '..d0.location end
-  if not e.details then t[#t+1]=K.Clean(e.text,165) end
-  t[#t+1]=S.Code('faint')..'Posted by '..P.Short(e.author)..'  '..Kit.Age(e.created)..' ago|r'
+  if d0.location and d0.location~='' then t[#t+1]='Posted location: '..tostring(P.Where(d0.location)) end
+  if not e.details and not P.Concealed() then t[#t+1]=K.Clean(e.text,165) end
+  t[#t+1]=S.Code('faint')..'Posted by '..P.Who(P.Short(e.author))..'  '..Kit.Age(e.created)..' ago|r'
   view.terms:Set(table.concat(t,'\n'));st:Place(view.terms,nil,10)
   local cl={}
-  for who,at in pairs(e.claims or {}) do cl[#cl+1]=P.Short(who)..S.Code('faint')..'  '..tostring(at)..'|r' end
+  for who,at in pairs(e.claims or {}) do cl[#cl+1]=P.Who(P.Short(who))..S.Code('faint')..'  '..tostring(at)..'|r' end
   table.sort(cl)
   view.claims:Set(#cl>0 and (table.concat(cl,'\n')..'\n'..S.Code('faint')..'Claims are reports, not payment receipts.|r') or S.Code('faint')..'No claims yet.|r');st:Place(view.claims,nil,10)
   local MB=view.btn
@@ -327,7 +327,7 @@ local function renderView(e)
   local s={}
   for i,x in ipairs(e.sightings or {}) do
    if i>8 then s[#s+1]=S.Code('faint')..'+'..(#e.sightings-8)..' older|r';break end
-   s[#s+1]=x.zone..(x.note~='' and (' - '..x.note) or '')..S.Code('faint')..'  '..P.Short(x.who)..', '..Kit.Age(x.receivedAt)..' ago|r'
+   s[#s+1]=tostring(P.Where(x.zone))..(x.note~='' and (' - '..x.note) or '')..S.Code('faint')..'  '..P.Who(P.Short(x.who))..', '..Kit.Age(x.receivedAt)..' ago|r'
   end
   view.sightings:Set(#s>0 and table.concat(s,'\n') or S.Code('faint')..'No sightings yet. Report one with the button above.|r');st:Place(view.sightings,nil,10)
  elseif tab=='combat' then
@@ -429,7 +429,7 @@ end
 local function renderForm(e)
  local st=form.stack;st:Reset()
  local editing=state.mode=='edit' and e
- form.head:Set(editing and 'Edit bounty' or 'New bounty',editing and P.Short(target(e)) or 'Put a price on their head')
+ form.head:Set(editing and 'Edit bounty' or 'New bounty',editing and P.Who(P.Short(target(e))) or 'Put a price on their head')
  st:Place(form.head,nil,14)
  if not form.filled then
   local d=editing and e.details or {}
@@ -466,7 +466,7 @@ local function buildSight(pane)
 end
 local function renderSight(e)
  local st=sight.stack;st:Reset()
- sight.head:Set('Report sighting',e and P.Short(target(e)) or '')
+ sight.head:Set('Report sighting',e and P.Who(P.Short(target(e))) or '')
  st:Place(sight.head,nil,14)
  if not sight.filled then sight.zone:Set(state.sightZone or P.HereZone());sight.note:Set('');state.sightZone=nil;sight.filled=true end
  st:Place(sight.zone,52,8);st:Place(sight.note,52,16);st:Actions({sight.submit,sight.cancel})

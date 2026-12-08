@@ -59,7 +59,7 @@ local function fill(row,r)
  row.rank:SetText('#'..r.rank);Kit.Paint(row.rank,OWNER,r.rank<=3 and 'accentText' or 'faint','text')
  if state.mode=='members' then
   local top=r.rivals and r.rivals[1]
-  row.name:SetText(P.Short(r.name))
+  row.name:SetText(P.Who(P.Short(r.name)))
   row.sub:SetText((top and ('Most against '..top.name..' ('..top.kills..')') or 'No rival guild')..' · '..(r.rivalGuilds or 0)..' rival guild'..((r.rivalGuilds or 0)==1 and '' or 's'))
   row.val:SetText((r.kills or 0)..' kills')
  else

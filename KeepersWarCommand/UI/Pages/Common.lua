@@ -245,7 +245,7 @@ function P.NameMenu(owner,name)
  if K.PersonalPvP and K.PersonalPvP.Watchlist then for _,w in ipairs(K.PersonalPvP.Watchlist()) do if P.Lower(w.name)==P.Lower(short) then watched=true end end end
  local W=K.WarRoom2
  MenuUtil.CreateContextMenu(owner,function(_,root)
-  root:CreateTitle(short)
+  root:CreateTitle(P.Who(short))
   if guildmate then
    root:CreateButton('Whisper',function() if ChatFrame_SendTell then ChatFrame_SendTell(name) end end)
    root:CreateButton('Invite to group',function() if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end end)
@@ -262,7 +262,7 @@ function P.NameMenu(owner,name)
     else root:CreateButton('Watch enemy',function() K.PersonalPvP.SetWatched(short,true);W.Refresh(true) end) end
    end
   end
-  root:CreateButton('Copy name',function() Kit.CopyBox(OWNER,'Character name',short) end)
+  if not P.Concealed() then root:CreateButton('Copy name',function() Kit.CopyBox(OWNER,'Character name',short) end) end
  end)
  return true
 end
@@ -361,6 +361,16 @@ function P.Short(name)
  local r=K.RosterRecord and K.RosterRecord(name)
  if r and type(r.name)=='string' then name=r.name end
  return name:match('^[^-]+') or name
+end
+-- Streamer Mode display boundary (see UI/PrivacyDisplay.lua): canonical values stay untouched.
+local PD=K.PrivacyDisplay
+function P.Who(name) return PD.Who(name) end
+function P.Where(value) return PD.Where(value) end
+function P.Concealed() return PD.Concealed() end
+function P.Scrub(text,...)
+ local names={}
+ for i=1,select('#',...) do local n=select(i,...);if n~=nil then names[#names+1]=n end end
+ return PD.Scrub(text,names)
 end
 function P.Me() return UnitName and UnitName('player') or '' end
 function P.Lower(s) return tostring(s or ''):lower() end

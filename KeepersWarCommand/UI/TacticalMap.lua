@@ -44,25 +44,26 @@ local function groupSet()
 end
 local function tooltip(self)
  local v=self.record;if not v or not GameTooltip then return end
- GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText(v.name)
- if v.detail then GameTooltip:AddLine(v.detail,1,.75,.6) end
+ local PD=K.PrivacyDisplay;local hide=PD and PD.Concealed()
+ GameTooltip:SetOwner(self,'ANCHOR_RIGHT');GameTooltip:SetText(v.death and v.name or (hide and PD.Who(v.name) or v.name))
+ if v.detail then GameTooltip:AddLine(hide and 'Killer hidden' or v.detail,1,.75,.6) end
  local info=self.info
  if info then
   if readable(info.level) and readable(info.class) and type(info.level)=='number' and type(info.class)=='string' then GameTooltip:AddLine('Level '..info.level..' '..info.class,1,1,1) end
   if readable(info.rank) and type(info.rank)=='string' then GameTooltip:AddLine(info.rank,1,.8,.4) end
  end
  local map=C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(v.map)
- if map and readable(map.name) and type(map.name)=='string' then GameTooltip:AddLine(map.name,1,1,1) end
+ if map and readable(map.name) and type(map.name)=='string' then GameTooltip:AddLine(hide and PD.Where(map.name) or map.name,1,1,1) end
  if v.death then
-  GameTooltip:AddLine(K.Geo.Format(v.x,v.y)..'  /  '..K.Kit.Age(v.at)..' ago',.8,.8,.8)
+  GameTooltip:AddLine((hide and 'Location hidden' or K.Geo.Format(v.x,v.y))..'  /  '..K.Kit.Age(v.at)..' ago',.8,.8,.8)
   GameTooltip:AddLine('A past event, not an enemy position.',1,.6,.5)
  else
-  GameTooltip:AddLine(K.Geo.Format(v.x,v.y)..'  /  updated '..v.age..'s ago',.8,.8,.8)
+  GameTooltip:AddLine((hide and 'Location hidden' or K.Geo.Format(v.x,v.y))..'  /  updated '..v.age..'s ago',.8,.8,.8)
   local other=v.source and v.source~='kwc' and K.TacticalCompat and K.TacticalCompat.Label(v.source)
   if other then GameTooltip:AddLine('Position shared by '..other,.7,.85,1) end
  end
  if self.near and #self.near>0 then
-  GameTooltip:AddLine('Also here: '..table.concat(self.near,', ',1,math.min(#self.near,8))..(#self.near>8 and (' and '..(#self.near-8)..' more') or ''),1,.82,0)
+  GameTooltip:AddLine('Also here: '..(hide and (#self.near..' guildmates') or table.concat(self.near,', ',1,math.min(#self.near,8)))..(#self.near>8 and (' and '..(#self.near-8)..' more') or ''),1,.82,0)
  end
  GameTooltip:AddLine('Click: waypoint to this recorded position',.8,.8,.8);GameTooltip:Show()
 end
@@ -121,7 +122,7 @@ local function style(f,r,info,s,size,withName,zoom)
  color=r.death and {r=0.9,g=0.22,b=0.16} or color or NEUTRAL
  f.dot:SetVertexColor(color.r,color.g,color.b)
  f.ring:SetShown(not r.death)
- if withName and s.names and not r.death then f.label:SetText(r.name);f.label:Show() else f.label:Hide() end
+ if withName and s.names and not r.death then f.label:SetText(K.PrivacyDisplay and K.PrivacyDisplay.Who(r.name) or r.name);f.label:Show() else f.label:Hide() end
  -- Older positions fade before they expire.
  f:SetAlpha(s.opacity*(r.death and 0.85 or r.age>(r.ttl or 35)*0.6 and .55 or 1))
 end

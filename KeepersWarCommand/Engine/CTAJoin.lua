@@ -1,6 +1,7 @@
 -- DEV23: opt-in CTA group requests. No protected action is bypassed.
 local K=KWC
 local J={pending={},lastRequest=0};K.CTAJoin=J
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 -- Automatic alerts follow the central instance policy (InstanceAlerts.lua).
 -- A missing policy suppresses rather than allows.
 local function alertsAllowed(token) local P=K.InstanceAlerts;return P~=nil and P.Allowed(token) end
@@ -49,8 +50,8 @@ function J.Invite(id,name,automatic)
  if not e or not isLeader(e) or not J.pending[id] or not J.pending[id][name] then return end
  local ok,reason=tryInvite(name)
  local quiet=automatic and not alertsAllowed()
- if ok then J.pending[id][name]=nil;if not quiet then K.Say('Invite attempted for '..name..'.') end
- elseif not quiet then K.Say('Cannot invite automatically ('..reason..'). Invite '..name..' manually when safe.') end
+ if ok then J.pending[id][name]=nil;if not quiet then sayHidden('Invite attempted for '..name..'.',{name}) end
+ elseif not quiet then sayHidden('Cannot invite automatically ('..reason..'). Invite '..name..' manually when safe.',{name}) end
  if K.UI then K.UI.Refresh() end
 end
 function J.Pending(id)
@@ -68,7 +69,7 @@ K.On('CHAT_MSG_ADDON',function(prefix,msg,channel,sender)
  J.pending[id]=J.pending[id] or {}
  if J.pending[id][name] then return end
  J.pending[id][name]=time()
- if alertsAllowed() then K.Say(name..' requested to join CTA. Open CTA Details to invite.') end
+ if alertsAllowed() then sayHidden(name..' requested to join CTA. Open CTA Details to invite.',{name}) end
  -- Attempt only when the game permits; retain a clickable fallback otherwise.
  J.Invite(id,name,true)
 end)

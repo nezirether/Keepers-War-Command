@@ -105,6 +105,7 @@ local function zoneName()
 end
 
 -- ------------------------------------------------------------ toast (2.0)
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 local toast=K.Toast.Channel({key=SETTINGS_KEY,label='Enemy slain',icon='kill',tone='good',defaultSlot=1,
  durationKey='pvpKillDuration',enabledKey='pvpKillAlerts'})
 local banner=toast.frame
@@ -113,7 +114,7 @@ local function applyLock() end
 local function kills(count) return count>1 and (count..' honorable kills') or 'Honorable kill' end
 local function showDetails(killer,victim,count,zone,automatic)
  toast:Present({kicker='Enemy slain  |  World PvP',title=victim and (killer..' slew '..victim) or (killer..' scored a kill'),
-  detail=victim and kills(count) or (kills(count)..' - victim not identified'),meta=zone,tone='good'},automatic)
+  detail=victim and kills(count) or (kills(count)..' - victim not identified'),meta=zone,tone='good',names={killer,victim},metaLocation=true},automatic)
 end
 local function playSound(v)
  if PlaySound and not K.Celebrations and v and v.pvpKillSound~=false and (not K.QOL or K.QOL.Enabled('alertSound')) then
@@ -145,8 +146,8 @@ local function display(killer,victim,count,zone,method,identity,automatic,token,
  if automatic and not alertsAllowed(token) then decision('Instance alert suppression: chat, popup and sound withheld',gate);return end
  local suppressed,recent=battleState(identity or (killer:lower()..':'..now),now,v.pvpKillSmart~=false,config)
  if chatEnabled() then
-  if victim then K.Say('WORLD PVP: '..killer..' slew '..victim..' in '..zone..'.'..(count>1 and (' ('..count..' kills)') or ''))
-  else K.Say('WORLD PVP: '..killer..' earned '..(count>1 and (count..' honorable kills') or 'an honorable kill')..' in '..zone..'.') end
+  if victim then sayHidden('WORLD PVP: '..killer..' slew '..victim..' in '..zone..'.'..(count>1 and (' ('..count..' kills)') or ''),{killer,victim},{zone})
+  else sayHidden('WORLD PVP: '..killer..' earned '..(count>1 and (count..' honorable kills') or 'an honorable kill')..' in '..zone..'.',{killer},{zone}) end
  end
  if v.pvpKillAlerts==false then decision('Popup disabled in settings',gate);return end
  if suppressed then decision('Smart Mode: '..recent..' guild kills within '..config.window..'s; popup suppressed',gate);return end
@@ -361,11 +362,11 @@ local function showKB(killer,victim,zone,automatic,token,victimGUID,eventID)
  if killMode()~='all' then decision('Killing blow recorded; popup only in All killing blows mode',automatic and token or nil);return end
  if automatic and not alertsAllowed(token) then return end
  local suppressed=battleState((killer:lower()..':kb:'..(victim or time())),time(),v.pvpKillSmart~=false,A.GetBattleSettings())
- if chatEnabled() then K.Say('WORLD PVP: '..killer..' landed a killing blow on '..(victim or 'an enemy player')..' in '..zone..' (no honor).') end
+ if chatEnabled() then sayHidden('WORLD PVP: '..killer..' landed a killing blow on '..(victim or 'an enemy player')..' in '..zone..' (no honor).',{killer,victim},{zone}) end
  if v.pvpKillAlerts==false or suppressed then return end
  if v.pvpKillSuppressInCombat and UnitAffectingCombat and UnitAffectingCombat('player') then return end
  toast:Present({level='Heroic',evidence='Reported own killing blow',kicker='Killing blow  |  World PvP',title=victim and (killer..' killed '..victim) or (killer..' landed a killing blow'),
-  detail='No honor awarded (enemy too low or recently killed)',meta=zone,tone='good'},automatic)
+  detail='No honor awarded (enemy too low or recently killed)',meta=zone,tone='good',names={killer,victim},metaLocation=true},automatic)
  playSound(v)
 end
 K.On('PARTY_KILL',function(attacker,target)

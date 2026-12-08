@@ -92,14 +92,14 @@ local function allRows()
   local who=P.Short(r.killer)
   out[#out+1]={at=t,kind=kind,title=who..(r.victim and (' killed '..r.victim) or ' reported a PvP kill'),
    zone=tostring(r.zone or '?'),detail=detail..(r.method and count>0 and (' / '..r.method) or '')..(r.victim and '' or ' - victim not identified'),
-   enemy=(count==0 or count==1) and r.victim or nil,portrait=r.victim}
+   enemy=(count==0 or count==1) and r.victim or nil,portrait=r.victim,names={r.killer,r.victim}}
  end
  for _,r in ipairs(KWCDB.worldPvPDeaths or {}) do
   local t=r.epoch or Kit.StampEpoch(r.at) or 0
   local ev,tone,named=evidence(r)
   -- The portrait is the guildmate who fell (their verified race and class), with the red X across it.
   out[#out+1]={at=t,kind='death',title=P.Short(r.victim)..' was slain',zone=tostring(r.zone or '?'),detail=ev,detailTone=tone,
-   record=r,enemy=ev:match('^Confirmed killer: ') and named or nil,portrait=r.victim}
+   record=r,enemy=ev:match('^Confirmed killer: ') and named or nil,portrait=r.victim,names={r.victim,named,r.killer}}
  end
  -- Sightings: guild-reported sightings on active bounties, and this player's own scout reports.
  for _,b in ipairs(KWCDB.bounties or {}) do
@@ -108,7 +108,7 @@ local function allRows()
    for _,s in ipairs(b.sightings or {}) do
     if s.receivedAt and s.zone then
      out[#out+1]={at=s.receivedAt,kind='sighting',title=P.Short(target or '?')..' sighted',zone=tostring(s.zone),
-      detail='Reported by '..P.Short(s.who or '?')..' - bounty target',enemy=target,portrait=target}
+      detail='Reported by '..P.Short(s.who or '?')..' - bounty target',enemy=target,portrait=target,names={target,s.who}}
     end
    end
   end
@@ -116,7 +116,7 @@ local function allRows()
  for _,x in ipairs(KWCDB.scoutReports or {}) do
   if x.created and x.zone then
    out[#out+1]={at=x.created,kind='sighting',title=tostring(x.count or '?')..' x '..tostring(x.enemy or 'enemy'),zone=tostring(x.zone),
-    detail='Your scout report (local)'..((x.notes and x.notes~='') and (' - '..tostring(x.notes)) or '')}
+    detail='Your scout report (local)'..((x.notes and x.notes~='') and (' - '..tostring(x.notes)) or ''),names={x.enemy}}
   end
  end
  table.sort(out,function(a,b) return a.at>b.at end)
@@ -195,8 +195,9 @@ local function fill(row,it)
  elseif it.kind=='honor' then row.mark:SetTexture(MARKS..'Mark_Kill');row.mark:SetVertexColor(1,1,1,1);row.mark:Show()
  elseif it.kind=='blow' then row.mark:SetTexture(MARKS..'Mark_Kill');row.mark:SetVertexColor(0.78,0.86,0.66,0.85);row.mark:Show() -- no honor: the same check, subdued
  else row.mark:Hide() end
- row.title:SetText(it.title)
- row.sub:SetText(it.zone..'   '..S.Code(it.detailTone or 'faint')..tostring(it.detail or '')..'|r')
+ local names=it.names or {}
+ row.title:SetText(P.Scrub(it.title,unpack(names,1,4)))
+ row.sub:SetText(tostring(P.Where(it.zone))..'   '..S.Code(it.detailTone or 'faint')..P.Scrub(tostring(it.detail or ''),unpack(names,1,4))..'|r')
  row.chip:SetTextColor(k.tone[1],k.tone[2],k.tone[3],1)
  row.age:SetText('')
  row:Fit()
@@ -225,8 +226,8 @@ end
 local function fillZoneCard(f,e,kills,maxTotal,width)
  P.FitSlices(f.plate,P.PlatePath('row_normal'),20,20,512,64,width,46)
  P.TintSlices(f.plate,1,0.8,0.76)
- f.zone=e.zone
- f.name:SetText(e.zone)
+ f.zone=P.Where(e.zone)
+ f.name:SetText(P.Where(e.zone))
  f.counts:SetText(S.Code('danger')..e.count..' death'..(e.count==1 and '' or 's')..'|r   '..S.Code('good')..kills..' kill'..(kills==1 and '' or 's')..'|r'..
   (e.confirmed>0 and ('   '..S.Code('faint')..e.confirmed..' confirmed killer'..(e.confirmed==1 and '' or 's')..'|r') or ''))
  f.age:SetText(e.last and e.last>0 and (Kit.Age(e.last)..' ago') or '')
@@ -257,7 +258,8 @@ function page.HistoryLines(name,guid,query)
   local what,link=historyLabel(h)
   local line=(h.at and h.at>0 and (Kit.Age(h.at)..' ago') or 'Unknown time')..'  -  '..what..'  -  '..K.Clean(h.zone or 'Unknown zone',40)
   if P.Matches(line..' '..link..' '..tostring(h.method or ''),query or '') then
-   out[#out+1]=S.Code(h.kind=='kill' and 'good' or 'danger')..line..'|r  '..S.Code('faint')..'('..link..')|r'
+   local shown=P.Concealed() and ((h.at and h.at>0 and (Kit.Age(h.at)..' ago') or 'Unknown time')..'  -  '..what..'  -  '..tostring(P.Where(h.zone or 'Unknown zone'))) or line
+   out[#out+1]=S.Code(h.kind=='kill' and 'good' or 'danger')..shown..'|r  '..S.Code('faint')..'('..link..')|r'
   end
  end
  return out,total,#d.history
@@ -400,12 +402,12 @@ function page.Build(self,host)
  side.mapNote=S.Para(c,330,'faint',12)
  side.mapPin=S.Button(c,'Pin last death','secondary',function()
   local r=recentDeathPosition()
-  if r and K.Geo.DropPin(r.map,r.x,r.y) then K.Say('Map pin placed at '..K.Geo.Format(r.x,r.y)..' in '..tostring(r.zone)..'.')
+  if r and K.Geo.DropPin(r.map,r.x,r.y) then K.Say(P.Concealed() and 'Map pin placed.' or ('Map pin placed at '..K.Geo.Format(r.x,r.y)..' in '..tostring(r.zone)..'.'))
   else K.Say('Could not place a map pin here.') end
  end,150,30,true)
  side.mapCopy=S.Button(c,'Copy location','secondary',function()
   local r=recentDeathPosition()
-  if r then Kit.CopyBox(OWNER,'Death location',tostring(r.zone)..' '..K.Geo.Format(r.x,r.y)) end
+  if r and not P.Concealed() then Kit.CopyBox(OWNER,'Death location',tostring(r.zone)..' '..K.Geo.Format(r.x,r.y)) end
  end,150,30,true)
  side.scoutHead=S.Text(c,'kicker','faint');side.scoutHead:SetText('FILE A SCOUT REPORT')
  side.zone=S.Field(c,'Zone',330,55,'Where are they?')
@@ -449,7 +451,7 @@ local function selectIndex(results,key,index)
 end
 local function lastReport(e)
  if not e or not e.latest or e.latest<=0 then return end
- return K.Clean(e.zone or '?',24)..', '..Kit.Age(e.latest)
+ return K.Clean(P.Where(e.zone or '?'),24)..', '..Kit.Age(e.latest)
 end
 local function browser(st,buttons,results,index,watched,known)
  local first=math.floor((index-1)/#buttons)*#buttons+1
@@ -462,7 +464,7 @@ local function browser(st,buttons,results,index,watched,known)
    local seen=lastReport(known and known[e.key] or e)
    local active=watched and bountyFor(e.name)
    b.portrait:Set(PT.AnyIdentity(e.name),e.name);b.portrait:Show()
-   b:SetLabel(K.Clean(e.name,28)..(watched and K.PersonalPvP.IsWatched(e.name) and '  [WATCHED]' or '')..
+   b:SetLabel(K.Clean(P.Who(e.name),28)..(watched and K.PersonalPvP.IsWatched(e.name) and '  [WATCHED]' or '')..
     (active and (active.status or 'ACTIVE')=='ACTIVE' and '  [BOUNTY]' or '')..(K.PersonalEnemyNotes and K.PersonalEnemyNotes.Get(e.name) and '  [NOTE]' or '')..(seen and ('  '..S.Code('faint')..seen..'|r') or ''))
    b:SetSelected(n==index);st:Place(b,34,3)
   else b:Hide();b.portrait:Hide() end
@@ -506,11 +508,11 @@ function page.Update(self)
  local detail='No matching enemies in recent guild reports or personal records.'
  local groups={}
  if e then
-  detail=K.Clean(e.name,48)..(K.PersonalPvP.IsWatched(e.name) and '  [Watched]' or '')
+  detail=K.Clean(P.Who(e.name),48)..(K.PersonalPvP.IsWatched(e.name) and '  [Watched]' or '')
   -- Guild and personal counts stay in separate groups: they can overlap and are never added.
   if e.hasGuild then
    groups[#groups+1]={title='Guild reports',rows={{'Honorable kills',e.kills},{'No honor',e.noHonorBlows},{'Confirmed deaths',e.deaths},
-    {'Last report',e.latest>0 and Kit.Age(e.latest) or 'Unknown age'},{'Last known zone',K.Clean(e.zone or '?',48)}}}
+    {'Last report',e.latest>0 and Kit.Age(e.latest) or 'Unknown age'},{'Last known zone',K.Clean(P.Where(e.zone or '?'),48)}}}
   else detail=detail..'\n'..S.Code('faint')..'No matching recent guild reports.|r' end
   local personal=e.personal
   if personal then
@@ -521,7 +523,7 @@ function page.Update(self)
   if b then
    local d,latest=b.details or {},b.sightings and b.sightings[1]
    local rows={{'Contract',b.status or 'ACTIVE'},{'Reward',d.reward and d.reward~='' and K.Clean(d.reward,40) or 'Unspecified'}}
-   if latest then rows[#rows+1]={'Last sighting',K.Clean(latest.zone,40)..' / '..Kit.Age(latest.receivedAt)} end
+   if latest then rows[#rows+1]={'Last sighting',K.Clean(P.Where(latest.zone),40)..' / '..Kit.Age(latest.receivedAt)} end
    groups[#groups+1]={title='Bounty board',rows=rows}
   end
   side.bountyID=b and b.id
@@ -552,9 +554,9 @@ function page.Update(self)
  if e then
   local PT=K.Design.Portrait
   local id=PT.AnyIdentity(e.name)
-  local zone=e.zone and K.Clean(e.zone,40) or nil
+  local zone=e.zone and K.Clean(P.Where(e.zone),40) or nil
   side.dossierCard:SetWidthFit(st.width)
-  side.dossierCard:Set(e.name,id,id and id.level,{zone and ('Last known '..zone) or S.Code('faint')..'No zone on record|r',e.latest and e.latest>0 and (S.Code('faint')..'Last report '..Kit.Age(e.latest)..' ago|r') or nil},{name=K.Clean(e.name,32)..(K.PersonalPvP.IsWatched(e.name) and S.Code('warn')..'  [Watched]|r' or '')})
+  side.dossierCard:Set(P.Who(e.name),id,id and id.level,{zone and ('Last known '..zone) or S.Code('faint')..'No zone on record|r',e.latest and e.latest>0 and (S.Code('faint')..'Last report '..Kit.Age(e.latest)..' ago|r') or nil},{name=K.Clean(P.Who(e.name),32)..(K.PersonalPvP.IsWatched(e.name) and S.Code('warn')..'  [Watched]|r' or '')})
   st:Place(side.dossierCard,side.dossierCard:GetHeight(),6)
  else side.dossierCard:Hide() end
  side.watchDossier:SetEnabledState(e~=nil,'Select a recorded enemy first')
@@ -592,7 +594,7 @@ function page.Update(self)
   side.noteTarget=e
   if e and N then
    st:Place(side.noteHead,14,6)
-   side.noteText:SetText(rec and K.Clean(rec.note,240) or S.Code('faint')..'No private note yet.|r')
+   side.noteText:SetText(rec and (P.Concealed() and (S.Code('faint')..'Private note hidden while Streamer Mode is on.|r') or K.Clean(rec.note,240)) or S.Code('faint')..'No private note yet.|r')
    st:Place(side.noteText,nil,6)
    side.noteEdit:SetLabel(rec and 'Edit note' or 'Add note')
    if state.noteOpen then
@@ -614,7 +616,7 @@ function page.Update(self)
  state.watchIndex=selectIndex(watches,state.watchKey,state.watchIndex)
  local selected=watches[state.watchIndex]
  state.watchKey=selected and selected.key or nil
- side.watchList:Set(selected and (K.Clean(selected.name,48)..'  ('..state.watchIndex..' / '..#watches..')\nLocal alerts use Bounty alert settings; active bounties take priority.') or 'Add an exact enemy name or watch a dossier. Alerts use Bounty alert settings.', 'Personal watchlist ('..#watches..'/200)')
+ side.watchList:Set(selected and (K.Clean(P.Who(selected.name),48)..'  ('..state.watchIndex..' / '..#watches..')\nLocal alerts use Bounty alert settings; active bounties take priority.') or 'Add an exact enemy name or watch a dossier. Alerts use Bounty alert settings.', 'Personal watchlist ('..#watches..'/200)')
  side.watchPrev:SetEnabledState(state.watchIndex>6,'Beginning of watchlist')
  side.watchNext:SetEnabledState(math.floor((state.watchIndex-1)/6)*6+6<#watches,'End of watchlist')
  side.watchRemove:SetEnabledState(selected~=nil,'No enemy selected')
@@ -678,13 +680,13 @@ function page.Update(self)
  end
  if #z==0 then side.zoneEmpty:SetText(S.Code('faint')..'No guildmate deaths in the last day.|r');st:Place(side.zoneEmpty,nil,8) else side.zoneEmpty:Hide() end
  local pos=recentDeathPosition()
- side.mapNote:SetText(pos and ('Last recorded local death location: '..K.Clean(tostring(pos.zone or '?'),55)..'  '..K.Geo.Format(pos.x,pos.y)..' / '..Kit.Age(Kit.StampEpoch(pos.at) or 0)..'. Historical location, not a live enemy position.') or 'No local death coordinates recorded. Guild reports contain zone names only.')
+ side.mapNote:SetText(pos and P.Concealed() and ('Last recorded local death location hidden while Streamer Mode is on  / '..Kit.Age(Kit.StampEpoch(pos.at) or 0)..'. Historical location, not a live enemy position.') or pos and ('Last recorded local death location: '..K.Clean(tostring(pos.zone or '?'),55)..'  '..K.Geo.Format(pos.x,pos.y)..' / '..Kit.Age(Kit.StampEpoch(pos.at) or 0)..'. Historical location, not a live enemy position.') or 'No local death coordinates recorded. Guild reports contain zone names only.')
  st:Place(side.mapNote,nil,8)
  side.mapPin:SetEnabledState(pos~=nil and K.Geo.CanDropPin(),'No valid coordinates or waypoint API unavailable.')
- side.mapCopy:SetEnabledState(pos~=nil,'No valid coordinates recorded.')
+ side.mapCopy:SetEnabledState(pos~=nil and not P.Concealed(),P.Concealed() and 'Hidden while Streamer Mode is on.' or 'No valid coordinates recorded.')
  if pos then st:Actions({side.mapPin,side.mapCopy},14) else side.mapPin:Hide();side.mapCopy:Hide() end
  local r={}
- for i,x in ipairs(KWCDB.scoutReports or {}) do if i>4 then break end;r[#r+1]=x.zone..': '..x.enemy..' x'..x.count..S.Code('faint')..'  '..Kit.Age(x.created)..'|r' end
+ for i,x in ipairs(KWCDB.scoutReports or {}) do if i>4 then break end;r[#r+1]=tostring(P.Where(x.zone))..': '..tostring(P.Who(x.enemy))..' x'..x.count..S.Code('faint')..'  '..Kit.Age(x.created)..'|r' end
  side.reports:Set(#r>0 and table.concat(r,'\n') or S.Code('faint')..'None yet.|r');st:Place(side.reports,nil,10)
 end
 W.Register(page)

@@ -164,7 +164,7 @@ local function fitSlices(t,file,capL,capR,srcW,srcH,width,height,v)
 end
 
 local function rowTooltip(row)
- Kit.Tooltip(row,function(self) return self.item and self.item.name end,function(self)
+ Kit.Tooltip(row,function(self) return self.item and P.Who(self.item.name) end,function(self)
   local r=self.item
   if not r then return end
   local lines={}
@@ -244,7 +244,7 @@ local function fillWorld(row,r)
  if tier.crown then for _,t in ipairs({row.crownTop,row.crownBottom}) do t:SetColorTexture(tier.accent[1],tier.accent[2],tier.accent[3],0.9) end end
  row.rank:SetText(r.rank and ('#'..r.rank) or '-')
  fillFace(row,r.name,ident)
- row.name:SetText(r.name..(isMe(r.name) and '  (you)' or ''))
+ row.name:SetText(P.Who(r.name)..(isMe(r.name) and '  (you)' or ''))
  local rankText=row.rankTitle or (rank==0 and 'Unranked' or '')
  row.title:SetText(rankText)
  local rw0=row:GetWidth();local compactTitle=rw0>0 and rw0<560
@@ -290,7 +290,7 @@ local function fillPlain(row,r)
  local mine=isMe(r.name)
  row.rank:SetText(r.rank and ('#'..r.rank) or '-')
  fillFace(row,r.name)
- row.name:SetText(r.name..(mine and '  (you)' or ''))
+ row.name:SetText(P.Who(r.name)..(mine and '  (you)' or ''))
  row.val:SetText(r.value~=nil and commas(r.value) or 'Awaiting Stats')
  if r.weekly then row.stale:SetText(r.status=='Baseline unknown' and 'no baseline' or 'partial');row.stale:SetShown(true)
  else row.stale:SetText('stale');row.stale:SetShown(r.status=='Stale') end

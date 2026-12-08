@@ -346,11 +346,12 @@ function O.RememberSighting(entry,who,zone,note,stamp)
 end
 -- automatic: true for sightings received from the guild (instance policy applies).
 -- token: policy token from receipt time, for sightings replayed later.
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 function O.AnnounceSighting(entry,who,zone,note,automatic,token)
  if automatic and not alertsAllowed(token) then return end
  local target=entry.details and entry.details.target or entry.text
- K.Say('Bounty sighting: '..K.Clean(target,70)..' in '..K.Clean(zone,38)..' (reported by '..K.Clean(who,90)..').'
-  ..(note~='' and ' '..K.Clean(note,50) or ''))
+ sayHidden('Bounty sighting: '..K.Clean(target,70)..' in '..K.Clean(zone,38)..' (reported by '..K.Clean(who,90)..').'
+  ..(note~='' and ' '..K.Clean(note,50) or ''),{target,who},{zone})
 end
 function O.AddSighting(id,zone,note)
  if K.GuildScope and not K.GuildScope() then return end

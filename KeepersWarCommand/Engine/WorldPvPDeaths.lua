@@ -111,6 +111,7 @@ local function cleanName(name)
 end
 -- 2.0: presentation moved to the War Room toast system (UI/Toast.lua).
 local function settings() return KWCDB and KWCDB.settings end
+local function sayHidden(message,names,zones) local D=K.PrivacyDisplay;if D then return D.Say(message,names,zones) end return K.Say(message) end
 local toast=K.Toast.Channel({key='worldPvPDeath',label='Guildmate slain',icon='death',tone='danger',defaultSlot=0,
  durationKey='worldPvPDeathDuration',enabledKey='worldPvPDeathAlerts'})
 local banner=toast.frame
@@ -152,9 +153,9 @@ local function showDetails(victim,enemy,zone,killer,automatic,record)
   local coordinates=K.Geo.Format(record.x,record.y)
   zone=zone..'  '..coordinates
   actions[#actions+1]={label='Drop Pin',fn=function() K.Geo.DropPin(record.map,record.x,record.y) end}
-  actions[#actions+1]={label='Copy Coordinates',fn=function() K.Kit.CopyBox(K.WarRoomSkin.OWNER,'Death location',record.zone..' '..coordinates) end}
+  actions[#actions+1]={label='Copy Coordinates',fn=function() if K.Privacy and K.Privacy.Enabled() then return end K.Kit.CopyBox(K.WarRoomSkin.OWNER,'Death location',record.zone..' '..coordinates) end}
  end
- toast:Present({kicker='Guildmate slain  |  World PvP',title=victim..' was slain',detail=enemy,meta=zone,tone='danger',actions=actions},automatic)
+ toast:Present({kicker='Guildmate slain  |  World PvP',title=victim..' was slain',detail=enemy,meta=zone,tone='danger',actions=actions,names={victim,killer,enemy and enemy:match(': (.+)$')},metaLocation=true},automatic)
 end
 local function display(victim,killer,zone,method,identity,evidence,automatic,token,eventID)
  local v=settings()
@@ -173,8 +174,8 @@ local function display(victim,killer,zone,method,identity,evidence,automatic,tok
  -- instance cannot start a quiet period that hides the next outdoor alert.
  local suppressed,count=battleState(identity or victim:lower(),now,v.worldPvPDeathSmart~=false,config)
  if deathChatEnabled() then
-  if confirmed then K.Say('WORLD PVP: '..victim..' was killed by '..confirmed..' in '..zone..'.')
-  else K.Say('WORLD PVP: '..victim..' died in '..zone..'. '..killer) end
+  if confirmed then sayHidden('WORLD PVP: '..victim..' was killed by '..confirmed..' in '..zone..'.',{victim,confirmed},{zone})
+  else sayHidden('WORLD PVP: '..victim..' died in '..zone..'. '..killer,{victim,killer},{zone}) end
  end
  -- Popups and sounds are independent from chat and guild broadcasts.
  if v.worldPvPDeathAlerts==false then decision('Popup disabled in settings',gate);return end

@@ -102,13 +102,13 @@ local function fill(row,r)
  if r.board then
   row.rank:SetText('')
   row.name:SetText(r.name)
-  row.sub:SetText(r.sub..(r.leaderName and (' · '..r.leaderName) or ''))
+  row.sub:SetText(r.sub..(r.leaderName and (' · '..P.Who(r.leaderName)) or ''))
   row.val:SetText(r.value and tostring(r.value) or 'No data')
   row:SetScoreLayout(true)
   return
  end
  row.rank:SetText(r.rank and ('#'..r.rank) or '-');Kit.Paint(row.rank,OWNER,r.rank and r.rank<=3 and 'accentText' or 'faint','text')
- row.name:SetText(P.Short(r.name)..(r.self and S.Code('accentText')..'  (you)|r' or ''))
+ row.name:SetText(P.Who(P.Short(r.name))..(r.self and S.Code('accentText')..'  (you)|r' or ''))
  local why=r.missing and MISSING[r.missing]
  row.val:SetText(r.missing=='own' and 'Unavailable' or why and '-' or tostring(r.value))
  row:SetScoreLayout(false,r.value and r.top>0 and r.value/r.top or 0,why and r.missing~='own' and why[1] or nil)
@@ -129,7 +129,7 @@ local function renderSide()
  for _,k in ipairs({'head','score','meaning','historical','summary','entries','pin','copy','pinNote','empty'}) do side[k]:Hide() end
  if not state.member then st:Place(side.empty,50);return end
  local d=deathsFor(state.member)
- side.head:Set('Death log',P.Short(state.member));st:Place(side.head,nil,12)
+ side.head:Set('Death log',P.Who(P.Short(state.member)));st:Place(side.head,nil,12)
  -- Headline figures come from the visible ranking only; unavailable is not zero.
  if state.tab~='halls' then
   local wanted,found=P.Lower(P.Short(state.member))
@@ -165,15 +165,15 @@ local function renderSide()
  for i,r in ipairs(d) do
   if i>8 then break end
   local ev=tostring(r.killer or '')
-  local who=ev:match('^Killed by: (.+)') and ('killed by '..ev:match('^Killed by: (.+)')) or ev:match('^Suspected: (.+)') and ('suspected: '..ev:match('^Suspected: (.+)')) or 'attacker unidentified'
-  local c=r.x and r.y and K.Geo.Format(r.x,r.y)
+  local who=ev:match('^Killed by: (.+)') and ('killed by '..P.Who(ev:match('^Killed by: (.+)'))) or ev:match('^Suspected: (.+)') and ('suspected: '..P.Who(ev:match('^Suspected: (.+)'))) or 'attacker unidentified'
+  local c=r.x and r.y and not P.Concealed() and K.Geo.Format(r.x,r.y)
   if c and not side.coord then side.coord=r end
-  lines[#lines+1]=tostring(r.zone)..(c and (' ('..c..')') or '')..'\n'..S.Code('faint')..who..'  -  '..tostring(r.at)..'|r'
+  lines[#lines+1]=tostring(P.Where(r.zone))..(c and (' ('..c..')') or '')..'\n'..S.Code('faint')..who..'  -  '..tostring(r.at)..'|r'
  end
  side.entries:Set(#lines>0 and table.concat(lines,'\n') or S.Code('faint')..'No world PvP deaths recorded for this member on this client.|r');st:Place(side.entries,nil,14)
  local has=side.coord~=nil
  side.pin:SetEnabledState(has and K.Geo.CanDropPin(),has and 'Map pins are unavailable on this client.' or 'No coordinates recorded for these deaths.')
- side.copy:SetEnabledState(has,'No coordinates recorded for these deaths.')
+ side.copy:SetEnabledState(has and not P.Concealed(),P.Concealed() and 'Hidden while Streamer Mode is on.' or 'No coordinates recorded for these deaths.')
  st:Place(side.pin,30,6);st:Place(side.copy,30,8)
  side.pinNote:SetText(has and 'Uses the most recent death with coordinates.' or 'Coordinates are recorded only for your own deaths, on your own client. Guildmates\' death reports carry zone only (1.8.2-compatible protocol).')
  st:Place(side.pinNote,nil,6)

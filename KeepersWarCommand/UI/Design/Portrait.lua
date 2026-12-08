@@ -223,7 +223,7 @@ function P.Build(parent,size,opts)
     self.face:SetTexture(opts.unknownIcon);self.face:SetTexCoord(0.08,0.92,0.08,0.92);self.face:Show()
    else
     self.face:SetTexCoord(0,1,0,1);self.face:SetColorTexture(0.09,0.08,0.07,1)
-    self.initial:SetText(name and tostring(name):sub(1,1):upper() or '')
+    self.initial:SetText(name and ((K.Privacy and K.Privacy.Enabled and K.Privacy.Enabled()) and 'P' or tostring(name):sub(1,1):upper()) or '')
    end
   end
   self.kind=kind

@@ -507,7 +507,11 @@ end
 -- List text independently truncates in each column. Hover restores the full record.
 local function listTooltip(row,heading,description)
  Kit.Tooltip(row,function(self)
-  if self.item then return self.tooltipName or heading:GetText() end
+  if self.item then
+   -- Streamer Mode: the row's displayed (already concealed) heading replaces the canonical tooltip name.
+   if K.Privacy and K.Privacy.Enabled and K.Privacy.Enabled() then return heading:GetText() end
+   return self.tooltipName or heading:GetText()
+  end
  end,function(self)
   if not self.item then return end
   local parts={}

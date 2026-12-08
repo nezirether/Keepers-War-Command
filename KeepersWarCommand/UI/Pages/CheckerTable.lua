@@ -142,7 +142,7 @@ function P.CheckerTable(parent)
    for i=1,4 do self.cols[i]:ClearAllPoints();self.cols[i]:SetPoint('LEFT',self,'LEFT',xs[i],0);self.cols[i]:SetWidth(ws[i]) end
   end
   row:HookScript('OnSizeChanged',row.FitColumns)
-  Kit.Tooltip(row,function(self) return self.item and self.item.name end,function(self)
+  Kit.Tooltip(row,function(self) return self.item and P.Who(self.item.name) end,function(self)
    local it=self.item;if not it then return end
    local lines={STATUS[it.status].text}
    if it.version then lines[#lines+1]='KWC '..tostring(it.version) end
@@ -153,7 +153,7 @@ function P.CheckerTable(parent)
   local st=STATUS[it.status]
   Kit.Paint(row.bg,OWNER,'surface','fill')
   Kit.Paint(row.dot,OWNER,st.tone,'fill')
-  row.cols[1]:SetText(it.name)
+  row.cols[1]:SetText(P.Who(it.name))
   row.cols[2]:SetText(it.version and tostring(it.version) or '-')
   row.cols[3]:SetText(st.text)
   row.cols[4]:SetText(it.lastSeen and it.status~='self' and (Kit.Age(it.lastSeen)=='now' and 'just now' or (Kit.Age(it.lastSeen)..' ago')) or '-')
