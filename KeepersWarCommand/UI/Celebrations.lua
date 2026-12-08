@@ -205,7 +205,9 @@ local function operation(id)
  for _,entry in ipairs(KWCDB.ops or {}) do if entry.id==id then return entry end end
 end
 function C.AcceptOutcome(id,result,revision,stamp,sender)
- if not outcomes[result] or not K.CurrentGuildMember(sender) then return false end
+ if not outcomes[result] or type(revision)~='number' or revision%1~=0 or revision<0
+  or type(stamp)~='number' or stamp%1~=0 or stamp<time()-30 or stamp<1500000000 or stamp>time()+30
+  or not K.CurrentGuildMember(sender) then return false end
  local entry=operation(id)
  if not entry or not (K.SameGuildMember(entry.author,sender) or K.IsSenderOfficer(sender)) then return false end
  if entry.status~='RESOLVED' or (entry.revision or 0)~=revision then return false end
@@ -230,7 +232,7 @@ function C.CompleteCTA(id,result)
  if not entry or (entry.status or 'ACTIVE')~='ACTIVE' or not K.Operations.CanDelete(entry) then return false end
  K.Operations.ChangeStatus('CTA',id,'RESOLVED')
  if entry.status~='RESOLVED' then return false end
- local revision,stamp=entry.revision or 0,time()
+ local revision,stamp=entry.revision or 0,math.floor(time())
  local sender=K.CharacterDisplayName(UnitName('player'),true)
  if not C.AcceptOutcome(id,result,revision,stamp,sender) then return false end
  K.Send('CTARESULT',table.concat({id,result,revision,stamp},';'))

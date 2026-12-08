@@ -772,10 +772,13 @@ function O.DeletionDiagnostics(id)
  return found
 end
 function O.RememberClaim(e,who,stamp)
+ if type(e)~='table' or type(e.id)~='string' or type(stamp)~='number' or stamp%1~=0
+  or stamp<1500000000 or stamp>time()+300 then return false end
  local identity=K.CurrentGuildMember(who)
  if not identity then return false end
  e.claims=e.claims or {}
  e.claimTimes=e.claimTimes or {}
+ if type(e.claims)~='table' or type(e.claimTimes)~='table' then return false end
  if e.claimTimes[identity] and e.claimTimes[identity]<=stamp then return false end
  for prior in pairs(e.claims) do
   if K.SameGuildMember(prior,identity) then e.claims[prior]=nil end
@@ -788,7 +791,7 @@ function O.ClaimBounty(id)
  if K.GuildScope and not K.GuildScope() then return end
  local e=findEntry('BOUNTY',id);if not e or (e.status and e.status~='ACTIVE') then return end
  local who=UnitName('player') or '?'
- local stamp=time()
+ local stamp=math.floor(time())
  if not O.RememberClaim(e,who,stamp) then return end
  if K.Sync then K.Sync.BroadcastBountyActivity(e,'L',who,stamp) end
  K.Send('CLAIM',id..','..who)
