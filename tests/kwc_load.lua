@@ -16,7 +16,7 @@ K.V3.Shell.SetEnabled(false) -- these checks cover the 2.0 War Room path; tests/
 -- The running version must match the manifest. Companion compatibility is a separate
 -- contract number, covered by integration_contract.lua.
 local manifest=H.ReadToc and select(2,H.ReadToc('KeepersWarCommand/KeepersWarCommand.toc'))
-H.Check('version matches manifest and unique dev.6 build is exposed',K.version==manifest.Version and K.build=='3.0.0-dev.6-dispatch-r1' and K.InstanceStatusLine():find(K.build,1,true)~=nil,tostring(K.version)..' / '..tostring(K.build))
+H.Check('version matches manifest and unique dev.7 build is exposed',K.version==manifest.Version and K.build=='3.0.0-dev.7-dispatch-r1' and K.InstanceStatusLine():find(K.build,1,true)~=nil,tostring(K.version)..' / '..tostring(K.build))
 H.Check('no event errors during login',#c.errors==0,table.concat(c.errors,' | '):sub(1,800))
 c.errors={}
 H.Check('/kt, /kwc, /keepers registered once',c.env.SLASH_KEEPERSWARCOMMAND1=='/kt' and c.env.SLASH_KEEPERSWARCOMMAND2=='/kwc' and c.env.SLASH_KEEPERSWARCOMMAND3=='/keepers' and c.env.SLASH_KEEPERSWARCOMMAND4==nil)

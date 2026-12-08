@@ -1,11 +1,11 @@
 ## Interface: 16001
-## Title: Keepers War Command |cffe0733a3.0.0-dev.6|r
+## Title: Keepers War Command |cffe0733a3.0.0-dev.7|r
 ## Notes: The War Room: Calls to Arms, bounties, World PvP and guild sync for any WoW Forever guild, Horde or Alliance.
 ## Author: Keepers of Trogdor
-## Version: 3.0.0-dev.6
+## Version: 3.0.0-dev.7
 ## SavedVariables: KWCDB, KeepersRaidToolsDB, KeepersRaidToolsAttendanceDB, KeepersRaidToolsRosterDB, KRTForeverNotesDB
 ## OptionalDeps: Overlord, WarEffortScout
-## X-Build: development 3.0.0-dev.6 (internal, not a release)
+## X-Build: development 3.0.0-dev.7 (internal, not a release)
 ## X-Curse-Project-ID: 1801567
 Engine/Core.lua
 Engine/Schema.lua

@@ -433,7 +433,7 @@ function A.SetEnabled(enabled)
  K.Say('World PvP kill popups '..(enabled and 'ON' or 'OFF'))
 end
 local function preview()
- showDetails('Guildmate','Alliance Rogue (preview)',1,'Hillsbrad Foothills',false)
+ showDetails('Guildmate',K.WorldPvPDeaths.EnemyFactionName()..' Rogue (preview)',1,'Hillsbrad Foothills',false)
 end
 toast.demo=preview
 function A.Demo()

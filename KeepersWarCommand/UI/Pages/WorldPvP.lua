@@ -77,7 +77,7 @@ local function evidence(r)
  local k=tostring(r.killer or '')
  local c=k:match('^Killed by: (.+)');if c then return 'Confirmed killer: '..c,'danger',c end
  local s=k:match('^Suspected: (.+)');if s then return 'Suspected attacker: '..s,'warn',s end
- if k=='Unknown Alliance attacker' or k=='Unidentified Alliance attacker' or k=='' then return 'Attacker unidentified','faint' end
+ if K.WorldPvPDeaths.IsUnidentifiedAttacker(k) then return 'Attacker unidentified','faint' end
  return 'Reported by victim: '..k,'warn',k
 end
 

@@ -248,8 +248,10 @@ local function buildForm(pane)
  form.coords=S.Field(c,'Coordinates (optional)',w,18,'e.g. 54.2, 61.8')
  form.objective=S.Field(c,'Objective',w,55,'Defend Tarren Mill')
  form.counts=CreateFrame('Frame',nil,c);form.counts:SetSize(w,52)
- form.horde=S.Field(form.counts,'Horde present',158,3,'0');form.horde:SetPoint('TOPLEFT')
- form.alliance=S.Field(form.counts,'Alliance seen',158,3,'0');form.alliance:SetPoint('TOPRIGHT')
+ -- Our faction's count comes first and reads "present"; the other side reads "seen" (Horde and Alliance guilds).
+ local ally=UnitFactionGroup and UnitFactionGroup('player')=='Alliance'
+ form.horde=S.Field(form.counts,ally and 'Horde seen' or 'Horde present',158,3,'0');form.horde:SetPoint(ally and 'TOPRIGHT' or 'TOPLEFT')
+ form.alliance=S.Field(form.counts,ally and 'Alliance present' or 'Alliance seen',158,3,'0');form.alliance:SetPoint(ally and 'TOPLEFT' or 'TOPRIGHT')
  form.prLabel=S.Text(c,'kicker','muted');form.prLabel:SetText('PRIORITY')
  form.priority='NORMAL'
  form.pr=S.Segmented(c,{{'LOW','Low'},{'NORMAL','Normal'},{'HIGH','High'},{'URGENT','Urgent'}},function() return form.priority end,function(v) form.priority=v end,80)

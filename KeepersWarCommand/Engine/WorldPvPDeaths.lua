@@ -1,6 +1,18 @@
 -- World PvP death broadcasts. Victim's addon reports their own death only.
 local K=KWC
 local A={};K.WorldPvPDeaths=A
+-- The unidentified-attacker report is a wire sentinel ('Unidentified Alliance attacker' in every
+-- release so far, sent by Horde and Alliance guilds alike). It is never shown verbatim; receivers
+-- accept either faction's wording so an Alliance-worded or future sentinel is not shown as a name.
+function A.IsUnidentifiedAttacker(k)
+ if type(k)~='string' then return false end
+ return k=='' or k:match('^Unknown %a+ attacker$')~=nil or k:match('^Unidentified %a+ attacker$')~=nil
+end
+-- The opposing faction's name for preview text (Alliance for Horde players, Horde for Alliance).
+function A.EnemyFactionName()
+ local ok,f=pcall(function() return UnitFactionGroup and UnitFactionGroup('player') end)
+ return (ok and f=='Alliance') and 'Horde' or 'Alliance'
+end
 -- Personal intelligence is optional; its failures must never block guild reporting.
 local personalFailures=0
 local function recordPersonal(kind,count,victim)
@@ -182,7 +194,7 @@ local function display(victim,killer,zone,method,identity,evidence,automatic,tok
  if suppressed then decision('Smart Mode: '..count..' unique guild deaths within '..config.window..'s; popup suppressed',gate);return end
  if v.worldPvPDeathSuppressInCombat and UnitAffectingCombat and UnitAffectingCombat('player') then decision('Personal combat suppression active',gate);return end
  local suspected=killer:match('^Suspected: (.+)')
- local unknown=killer=='Unknown Alliance attacker' or killer=='Unidentified Alliance attacker'
+ local unknown=A.IsUnidentifiedAttacker(killer)
  local enemy,action
  if suspected then
   enemy='Suspected attacker: '..suspected
@@ -417,7 +429,7 @@ end)
 function A.Report(killer)
  if not outdoors() then K.Say('Death reports are for open-world PvP only.');return end
  killer=cleanName(killer)
- if not killer then K.Say('Usage: /kt deathreport AlliancePlayerName');return end
+ if not killer then K.Say('Usage: /kt deathreport EnemyPlayerName');return end
  if not UnitIsDeadOrGhost('player') then K.Say('Death report available only while dead or a ghost.');return end
  if not KWCDB or not KWCDB.settings or KWCDB.settings.worldPvPDeathBroadcast==false then return end
  local now=time()
@@ -458,7 +470,7 @@ function A.SetEnabled(enabled)
  K.Say('World PvP death popups '..(enabled and 'ON' or 'OFF'))
 end
 local function preview()
- showDetails('Guildmate','Suspected attacker: Alliance Rogue (preview)','Hillsbrad Foothills','Example Rogue',false)
+ showDetails('Guildmate','Suspected attacker: '..A.EnemyFactionName()..' Rogue (preview)','Hillsbrad Foothills','Example Rogue',false)
 end
 toast.demo=preview
 function A.Demo()
