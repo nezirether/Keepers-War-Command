@@ -29,6 +29,23 @@ local again=kinds(page.Records())
 H.Check('repeated reads do not duplicate events',again.posted==1 and again.rivalry==2)
 local sorted=true;for i=2,#recs do if recs[i-1].at<recs[i].at then sorted=false end end
 H.Check('feed stays newest first',sorted)
+-- GuildActivityEvents: completed calls, claims and manual payouts
+local evs={
+ {kind='ctaOutcome',id='g:cta:'..(now-500)..'-1111:2',at=now-500,text='Call to Arms victory by Ash',verified=true},
+ {kind='bountyClaim',id='g:claim:'..id1..':ash',at=now-400,text='Ash claimed bounty on Enemy Rogue',verified=true},
+ {kind='bountyClaim',id='g:claim:'..id1..':ash',at=now-400,text='Ash claimed bounty on Enemy Rogue',verified=true},
+ {kind='bountyPayout',id='g:payout:'..id1..':p1',at=now-300,text='x',amountCopper=125000,claimant='Ash',target='Enemy Rogue',manual=true,verified=false},
+ {kind='bountyPayout',id='g:payout:'..id1..':p2',at=now-200,text='x',amountCopper=0,claimant='Ash',target='Enemy Rogue',manual=true},
+ {kind='mystery',id='g:x',at=now-100,text='ignored'},
+}
+K.GuildActivityEvents={Records=function() return evs end}
+local r2=page.Records();local k2=kinds(r2)
+H.Check('completed call, claim and payout appear once each; duplicate ids and bad rows are dropped',k2.ctaOutcome==1 and k2.bountyClaim==1 and k2.bountyPayout==1 and not k2.mystery)
+local pay;for _,r in ipairs(r2) do if r.kind=='bountyPayout' then pay=r end end
+H.Check('a payout is labelled a manual record with a native coin amount and no-verification note',pay and pay.text:find('Manual record: ',1,true)==1 and pay.note:find('does not verify or move any gold',1,true)~=nil)
+H.Check('existing activity types are preserved',(k2.posted or 0)==1 and (k2.rivalry or 0)==2)
+K.GuildActivityEvents={Records=function() error('boom') end}
+H.Check('a failing event source never breaks the feed',pcall(page.Records))
 K.Rivalries.List=function() error('boom') end
 H.Check('a failing rivalry source never breaks the feed',pcall(page.Records))
 page:Update()

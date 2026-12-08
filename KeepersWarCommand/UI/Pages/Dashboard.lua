@@ -92,7 +92,8 @@ blackwing lair;zul'gurub;ruins of ahn'qiraj;temple of ahn'qiraj;ahn'qiraj;naxxra
  EXCLUDED[name:match('^%s*(.-)%s*$')]=true
 end
 local KINDS={kill={'HONOR KILL','good'},death={'DEATH','danger'},cta={'CALL TO ARMS','accentText'},
- sighting={'SIGHTING','warn'},bounty={'BOUNTY DONE','info'},posted={'BOUNTY POSTED','warn'},rivalry={'RIVALRY','info'}}
+ sighting={'SIGHTING','warn'},bounty={'BOUNTY DONE','info'},posted={'BOUNTY POSTED','warn'},rivalry={'RIVALRY','info'},
+ ctaOutcome={'CTA RESOLVED','good'},bountyClaim={'BOUNTY CLAIM','warn'},bountyPayout={'MANUAL PAYOUT','faint'}}
 
 local function known(value)
  if type(value)~='string' then return nil end
@@ -121,7 +122,7 @@ end
 function page.Records()
  local out,seen,now={},{},time()
  -- window: records sharing a key this close together are one event.
- local function add(kind,at,text,zone,open,key,window,count)
+ local function add(kind,at,text,zone,open,key,window,count,note)
   if type(at)~='number' or at<1500000000 or at>now+300 then return end
   if zone and EXCLUDED[zone:lower()] then return end
   if key then
@@ -129,7 +130,7 @@ function page.Records()
    for _,other in ipairs(seen[key] or {}) do if math.abs(other-at)<=window then return end end
    seen[key]=seen[key] or {};table.insert(seen[key],at)
   end
-  out[#out+1]={kind=kind,at=at,text=text,zone=zone,open=open,order=#out,count=count or 1}
+  out[#out+1]={kind=kind,at=at,text=text,zone=zone,open=open,order=#out,count=count or 1,note=note}
  end
  local function pvp() W.Show('pvp') end
  -- A named enemy opens their dossier; otherwise the activity page.
@@ -187,6 +188,41 @@ function page.Records()
     -- A relayed copy names the relay, not necessarily whoever completed it.
     local by=not b.relayedBy and named(b.updatedBy) and b.updatedBy
     add('bounty',b.modifiedAt,'Bounty on '..who..' completed'..(by and (' - marked by '..P.Short(by)) or ''),nil,open,tostring(id),math.huge)
+   end
+  end
+ end
+ -- Completed calls, bounty claims and manual payout receipts (Engine/GuildActivityEvents): stable event
+ -- ids, source-stamped times and roster-verified guildmates only. A payout row is a manual record that a
+ -- guildmate typed in; KWC never verifies or moves the gold, and the row says so.
+ local E=K.GuildActivityEvents
+ if E and E.Records then
+  local ok,events=pcall(E.Records,40)
+  if ok and type(events)=='table' then
+   for _,ev in ipairs(events) do
+    if type(ev)=='table' and KINDS[ev.kind] and type(ev.id)=='string' and named(ev.text) then
+     local text,note=K.Clean(ev.text,120),nil
+     local open=pvp
+     if ev.kind=='ctaOutcome' then
+      local cid=ev.id:match(':cta:(%d+%-%d+):')
+      if cid then open=function() W.Show('cta',{select=cid}) end end
+     else
+      local bid=ev.id:match(':claim:(%d+%-%d+):') or ev.id:match(':payout:(%d+%-%d+):')
+      if bid then open=function() W.Show('bounties',{select=bid}) end end
+     end
+     if ev.kind=='bountyPayout' then
+      local copper=tonumber(ev.amountCopper)
+      if not copper or copper<=0 then text=nil
+      else
+       local amount=copper..'c'
+       if GetCoinTextureString then local good,str=pcall(GetCoinTextureString,copper);if good and type(str)=='string' and str~='' then amount=str end end
+       text='Manual record: '..amount..' to '..K.Clean(P.Short(tostring(ev.claimant or '?')),40)..' on '..K.Clean(ev.target or 'a bounty',45)
+       note='Typed in by a guildmate. KWC does not verify or move any gold.'
+      end
+     end
+     if text then
+      add(ev.kind,ev.at,text,nil,open,ev.id,math.huge,1,note)
+     end
+    end
    end
   end
  end
@@ -343,7 +379,7 @@ local function buildActivity(row)
  Kit.Tooltip(row,function(self) return self.item and self.item.text end,function(self)
   local it=self.item
   if it then return KINDS[it.kind][1]..'\n'..(it.zone or 'Zone not recorded')..'\n'..date('%Y-%m-%d %H:%M',it.at)..
-   '  ('..Kit.Age(it.at)..')\nClick to open.' end
+   '  ('..Kit.Age(it.at)..')'..(it.note and ('\n'..it.note) or '')..'\nClick to open.' end
  end)
 end
 local function fillActivity(row,it)
