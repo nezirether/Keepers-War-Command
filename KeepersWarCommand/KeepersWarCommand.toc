@@ -9,6 +9,7 @@
 ## X-Curse-Project-ID: 1801567
 Engine/Core.lua
 Engine/Schema.lua
+Engine/Privacy.lua
 Engine/FactionBoard/Protocol.lua
 Engine/FactionBoard/Store.lua
 UI/Kit.lua
