@@ -21,13 +21,37 @@ H.Check('Off drops queue and hides active automatic popup',#C.queue==0 and not K
 C.Preview('Standard')
 H.Check('manual preview works in Off',K.Toast.channels.warCelebration:IsShown())
 K.Toast.channels.warCelebration:Hide()
-p.intensity='Balanced';p.streaks=true
+for _,ch in ipairs(K.Toast.order) do ch:Hide() end
+local sounds=0;c.env.PlaySound=function() sounds=sounds+1 end
+p.intensity='Quiet';p.sounds=true
+H.Check('Quiet shows PvP alerts without sound',C.Route(K.Toast.channels.pvpKill,{eventID='quiet-policy',category='pvp',title='Quiet policy'}) and sounds==0)
+for _,ch in ipairs(K.Toast.order) do ch:Hide() end
+p.intensity='Balanced'
+H.Check('Balanced honors enabled alert sound policy',C.Route(K.Toast.channels.pvpKill,{eventID='balanced-policy',category='pvp',title='Balanced policy'}) and sounds==1)
+for _,ch in ipairs(K.Toast.order) do ch:Hide() end
+p.streaks=true
 C.KillingBlow('Player-2-000001')
 C.KillingBlow('Player-2-000002')
 C.KillingBlow('Player-2-000003')
 H.Check('confirmed local streak reaches three',C.streak==3)
 w:Fire(c,'PLAYER_DEAD')
 H.Check('death resets streak',C.streak==0)
+-- A verified local kill streak is a PvP notification even though it uses the
+-- shared celebration channel. Smart Mode must discard it from the queue.
+local detector=K.WorldPvPKills.GetBattleStatus
+K.WorldPvPKills.GetBattleStatus=function() return {active=true} end
+C.streak=2
+C.queue={}
+K.Toast.channels.warCelebrationHeroic:Hide()
+K.Toast.channels.pvpKill.frame:Show()
+local beforeSuppressed=#C.History()
+C.KillingBlow('Player-2-000004','smart-mode-streak')
+H.Check('active kill Smart Mode suppresses sourced streak toast but records recognition',#C.queue==0 and not K.Toast.channels.warCelebrationHeroic:IsShown() and #C.History()==beforeSuppressed+1)
+C.queue={{channel=K.Toast.channels.warCelebrationHeroic,content={smartSource='pvpKill'},at=w.now,sequence=1,guild=K.GuildScope()}}
+w:Advance(.5)
+H.Check('Smart Mode drops queued PvP celebration',#C.queue==0 and not K.Toast.channels.warCelebrationHeroic:IsShown())
+K.Toast.channels.pvpKill:Hide()
+K.WorldPvPKills.GetBattleStatus=detector
 w:Fire(c,'PLAYER_ENTERING_WORLD')
 H.Check('loading clears pending celebrations',#C.queue==0)
 w:Advance(2)
