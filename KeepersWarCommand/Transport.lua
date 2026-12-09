@@ -45,6 +45,19 @@ local lastStateRequestAt = -100
 local activeScope
 T.peerVersions = {}
 
+function T.GuildPeers(limit)
+    local rows, now = K.Storage.GetPeerVersions(limit), K.Native.EpochTime()
+    local result = {}
+    for index, row in ipairs(rows) do
+        result[index] = { member = row.member, build = row.build, protocol = row.protocol,
+            faction = row.faction, seenAt = row.seenAt,
+            age = now and math.max(0, now - row.seenAt) or nil,
+            freshness = now and now - row.seenAt <= 604800 and "recent" or "stale",
+            evidence = "guild-hello-reported" }
+    end
+    return result
+end
+
 local function escape(value)
     return tostring(value):gsub("([^%w%-%._~])", function(char)
         return string.format("%%%02X", string.byte(char))
@@ -215,7 +228,14 @@ function T.Receive(prefix, packet, distribution, sender)
     local key = string.lower(sender) .. "|" .. tostring(version) .. "|" .. id
     if not remember(key, monotonic) then return false end
     if kind == "HELLO" then
-        T.peerVersions[K.Native.NormalizeName(sender)] = { version = version, seenAt = epoch }
+        local senderKey = K.Native.NormalizeName(sender)
+        if senderKey then
+            local record = { version = version, build = fields.build, faction = fields.faction, seenAt = epoch }
+            T.peerVersions[senderKey] = record
+            if K.Storage.SavePeerVersion(sender, fields.build, version, fields.faction, epoch) then
+                K.Emit("PEER_VERSION_CHANGED", record)
+            end
+        end
     end
     K.Emit("PACKET", kind, sender, fields, version)
     return true

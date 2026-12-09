@@ -17,7 +17,7 @@ Status key:
 | Forever 1.60.1 adapter, guarded optional API calls | Partial; native verification required | `Runtime.lua` wraps available API calls and records API availability. Actual API/event availability has not been checked in the game client. |
 | Character name, realm, faction, class, race, level, GUID, honor rank | Implemented (simulated); native verification required | Player adapter reads the 1.60.1-era globals when present. Unavailable values remain nil. |
 | Opposing-player identity from target/mouseover/nameplate | Partial; native verification required | Target/mouseover and conditionally registered nameplate events call guarded `UnitIsPlayer`, `UnitFactionGroup`, `UnitGUID`, `UnitRace`, `UnitClass`, etc. Nameplate event support and native returned values still need client verification. |
-| Versioned SavedVariables and first-use profile | Implemented (simulated) | New root `KWCNextDB`; schemas 1–4 migrate to schema 5 with dossier, rank aggregates, and a separate guild World death feed without deleting combat, revenge, or guild data. Unsupported future schemas open read-only. |
+| Versioned SavedVariables and first-use profile | Implemented (simulated) | New root `KWCNextDB`; schemas 1–5 migrate to schema 6 with dossier, rank aggregates, a separate guild World death feed, and persisted peer HELLO sightings without deleting combat, revenge, or guild data. Unsupported future schemas open read-only. |
 | Guild partition isolation and switch recovery | Implemented (simulated) | Partitions key by realm+guild; pending outgoing packets are dropped on guild switch. Focused test covers switch isolation and stale-queue drop. |
 | Bounded, sender-validated communication | Partial | 235-byte packets, strict field schemas, GUILD-only, roster-member validation, per-sender rate cap, send queue cap, event replay cache 256 and send throttle. Calls, active bounty snapshots, consented sightings, and own-member rank aggregates synchronize; this is not a complete guild state ledger. |
 | Mixed-version handling | Partial; native verification required | New message kinds are rejected by older code while existing protocol messages keep their version; live cross-version clients have not been tested. |
@@ -62,7 +62,7 @@ Status key:
 | Native map/minimap integration | Missing; native API availability required | No pins or map integration. |
 | Receive-only/opt-in position sharing | Partial | Own-location sharing is opt-in for calls and required before sharing enemy zones. No received map pins. |
 | Threat intelligence | Partial | Dossiers and time-stamped zone sightings exist; no threat scoring, danger zones or visualization. |
-| Guild roster and addon version tracking | Partial | Current roster/rank lookup and ephemeral HELLO build cache. No durable version roster or stale/offline status model. |
+| Guild roster and addon version tracking | Partial | Native roster/rank lookup plus bounded per-guild persisted HELLO sightings for addon-active peers, reported build, accepted wire protocol and last-seen age. No roster-wide no-addon inventory, offline inference, minimum-build compatibility policy or dedicated validated presenter fields. |
 | Configurable officer permissions | Partial | Guild leader can set rank threshold; no per-feature permissions matrix. |
 | Recruitment, 72-hour contact cooldown, DNC | Missing | No recruitment contact flow or permanent guild-wide DNC storage. |
 | Guild switching | Implemented (simulated) | Current guild store selection and stale queued packet drop; native switching verification required. |

@@ -22,7 +22,8 @@ local MAX_GUILD_BOUNTIES = 200
 local MAX_GUILD_RANK_EVENTS = 5000
 local MAX_ENEMY_DOSSIERS = 1500
 local MAX_GUILD_SIGHTINGS = 500
-local CURRENT_SCHEMA = 5
+local CURRENT_SCHEMA = 6
+local MAX_PEER_VERSIONS = 500
 
 local function weekKey(epoch)
     -- KWC uses a deterministic UTC Monday week; this is not Blizzard's reset clock.
@@ -238,6 +239,7 @@ function S.SelectGuild(scope)
             rankEvents = {},
             rankSeen = {},
             rankStats = {},
+            peerVersions = {},
             standings = {},
             permissions = { officerRankMax = 1 },
             metadata = { nextCallId = 0 }
@@ -249,11 +251,12 @@ function S.SelectGuild(scope)
         return nil
     end
     if partition.worldDeaths == nil then partition.worldDeaths = {} end
+    if partition.peerVersions == nil then partition.peerVersions = {} end
     if not validContainer(partition, "calls") or not validContainer(partition, "deaths")
         or not validContainer(partition, "worldDeaths")
         or not validContainer(partition, "enemySightings") or not validContainer(partition, "bounties")
         or not validContainer(partition, "rankEvents") or not validContainer(partition, "rankSeen")
-        or not validContainer(partition, "rankStats")
+        or not validContainer(partition, "rankStats") or not validContainer(partition, "peerVersions")
         or not validContainer(partition, "standings") or not validContainer(partition, "permissions")
         or not validContainer(partition, "metadata") then
         K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
@@ -592,6 +595,41 @@ function S.GetWorldDeaths(limit)
     for _, record in ipairs(data.worldDeaths or {}) do rows[#rows + 1] = record end
     table.sort(rows, function(a, b) return (a.observedAt or 0) > (b.observedAt or 0) end)
     limit = math.max(0, math.min(tonumber(limit) or 25, 100))
+    while #rows > limit do rows[#rows] = nil end
+    return rows
+end
+
+function S.SavePeerVersion(memberName, build, protocol, faction, seenAt)
+    local data = S.GetGuildData()
+    local member = K.Native.NormalizeName(memberName)
+    build, protocol, seenAt = type(build) == "string" and build or nil, tonumber(protocol), tonumber(seenAt)
+    local identity, now = K.Native.PlayerIdentity(), K.Native.EpochTime()
+    if not data or not member or not build or #build == 0 or #build > 32 or build:find("[%c|&=]")
+        or not protocol or protocol ~= math.floor(protocol) or protocol < 1 or protocol > 99
+        or faction ~= identity.faction or not now or not seenAt or seenAt ~= math.floor(seenAt)
+        or seenAt > now + 300 or seenAt < now - 315360000 then return false end
+    local current = data.peerVersions[member]
+    if current and tonumber(current.seenAt) and current.seenAt > seenAt then return false end
+    data.peerVersions[member] = { member = memberName, build = build, protocol = protocol,
+        faction = faction, seenAt = seenAt, evidence = "guild-hello-reported" }
+    local count, oldestKey, oldestAt = 0, nil, nil
+    for key, value in pairs(data.peerVersions) do
+        count = count + 1
+        if type(value) == "table" and (oldestAt == nil or (value.seenAt or 0) < oldestAt) then
+            oldestKey, oldestAt = key, value.seenAt or 0
+        end
+    end
+    if count > MAX_PEER_VERSIONS and oldestKey then data.peerVersions[oldestKey] = nil end
+    return true
+end
+
+function S.GetPeerVersions(limit)
+    local data = S.GetGuildData(false)
+    local rows = {}
+    if not data then return rows end
+    for _, row in pairs(data.peerVersions or {}) do if type(row) == "table" then rows[#rows + 1] = row end end
+    table.sort(rows, function(a, b) return (a.seenAt or 0) > (b.seenAt or 0) end)
+    limit = math.max(0, math.min(tonumber(limit) or 100, MAX_PEER_VERSIONS))
     while #rows > limit do rows[#rows] = nil end
     return rows
 end

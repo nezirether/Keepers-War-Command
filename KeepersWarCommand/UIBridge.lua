@@ -83,6 +83,7 @@ function B.Snapshot()
         combatStats = K.Combat.Statistics(),
         bounties = K.Bounties and K.Bounties.Snapshot(25) or {},
         deathBoard = K.DeathBoard and K.DeathBoard.List(25) or {},
+        guildAddonPeers = K.Transport and K.Transport.GuildPeers(100) or {},
         rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." }
     }
 end
@@ -170,6 +171,9 @@ K.On("RANKINGS_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("DEATH_BOARD_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("PEER_VERSION_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("COMBAT_KILL", function()

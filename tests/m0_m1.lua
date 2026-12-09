@@ -88,7 +88,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 5 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 6 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -101,6 +101,12 @@ check("engine installs Claude's one-way presenter contract", presented ~= nil an
     and presented.Act ~= nil and presented.Redact ~= nil)
 check("rank and bounty placeholders stay explicitly unavailable", presented
     and presented.Snapshot().rank.available == false and #presented.Snapshot().bounties == 0)
+local peerHello = "N1|HELLO|teldrassil%7Ciron%20wolves|peer-hello-v1|1796760000|build=0.0.2-dev&faction=Horde"
+check("guild HELLO persists sender-bound addon build and accepted wire protocol",
+    KWCNext.Transport.Receive("KWCNEXT", peerHello, "GUILD", "Ash Ember")
+        and KWCNext.Transport.GuildPeers(10)[1].member == "Ash Ember"
+        and KWCNext.Transport.GuildPeers(10)[1].build == "0.0.2-dev"
+        and KWCNext.Transport.GuildPeers(10)[1].protocol == 1)
 
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
@@ -454,11 +460,12 @@ KWCNextDB = migrated
 KWCNext.state.readOnly = false
 local migrationReady = KWCNext.Storage.Initialize()
 check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
-    and migrated.schema == 5 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and migrated.schema == 6 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
     and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1
     and KWCNext.Storage.GetLocalWorldRank().allTimeHonor == 1
-    and #KWCNext.Storage.GetGuildData(false).deaths == 1 and #KWCNext.Storage.GetWorldDeaths() == 0)
+    and #KWCNext.Storage.GetGuildData(false).deaths == 1 and #KWCNext.Storage.GetWorldDeaths() == 0
+    and #KWCNext.Storage.GetPeerVersions() == 0)
 
 local futureData = { schema = 99, keep = "untouched" }
 KWCNextDB = futureData
