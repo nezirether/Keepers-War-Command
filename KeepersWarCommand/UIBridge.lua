@@ -31,6 +31,19 @@ local function settingsSnapshot()
     return result
 end
 
+local function actionFields(value, minimum, maximum)
+    if type(value) ~= "string" or #value > 512 then return nil end
+    local fields, startAt = {}, 1
+    while true do
+        local separator = value:find("|", startAt, true)
+        if not separator then fields[#fields + 1] = value:sub(startAt); break end
+        fields[#fields + 1] = value:sub(startAt, separator - 1)
+        startAt = separator + 1
+    end
+    if #fields < minimum or #fields > maximum then return nil end
+    return fields
+end
+
 function B.CallSnapshot(call)
     local now = K.Native.EpochTime()
     local identity = K.Native.PlayerIdentity()
@@ -143,6 +156,50 @@ function B.Act(action, id)
         return K.EnemyIntel.SetPrivateNote(name, note)
     elseif action == "clear-enemy-note" then
         return K.EnemyIntel.ClearPrivateNote(id)
+    elseif action == "post-bounty" then
+        local values = actionFields(id, 2, 3)
+        if not values then return false, "Use target|reward-copper|duration-seconds." end
+        local bounty, reason = K.Bounties.Create(values[1], tonumber(values[2]), tonumber(values[3]))
+        return bounty ~= nil, reason
+    elseif action == "pledge-bounty" then
+        local values = actionFields(id, 2, 2)
+        if not values then return false, "Use bounty-id|copper (zero withdraws)." end
+        return K.Bounties.Pledge(values[1], tonumber(values[2]))
+    elseif action == "payout-bounty" then
+        local values = actionFields(id, 3, 3)
+        if not values then return false, "Use bounty-id|claim-id|copper." end
+        return K.Bounties.ReportPayout(values[1], values[2], tonumber(values[3]))
+    elseif action == "receipt-bounty" or action == "dispute-bounty" then
+        local values = actionFields(id, 2, 2)
+        if not values then return false, "Use bounty-id|claim-id." end
+        if action == "receipt-bounty" then return K.Bounties.AcknowledgeReceipt(values[1], values[2]) end
+        return K.Bounties.DisputePayout(values[1], values[2])
+    elseif action == "close-bounty" then
+        local values = actionFields(id, 2, 2)
+        if not values then return false, "Use bounty-id|CLOSED or CANCELLED." end
+        return K.Bounties.Close(values[1], string.upper(values[2]))
+    elseif action == "schedule-operation" then
+        local values = actionFields(id, 4, 5)
+        if not values then return false, "Use title|zone|start-epoch|duration-seconds|kind." end
+        local operation, reason = K.Operations.Schedule(values[1], values[2], tonumber(values[3]),
+            tonumber(values[4]), values[5])
+        return operation ~= nil, reason
+    elseif action == "respond-operation" then
+        local values = actionFields(id, 2, 2)
+        if not values then return false, "Use operation-id|JOINED, MAYBE, or DECLINED." end
+        return K.Operations.Respond(values[1], values[2])
+    elseif action == "start-operation" then
+        return K.Operations.Start(id)
+    elseif action == "complete-operation" then
+        local values = actionFields(id, 2, 3)
+        if not values then return false, "Use operation-id|result|summary." end
+        return K.Operations.Complete(values[1], values[2], values[3])
+    elseif action == "recruit-contact" then
+        return K.Recruitment.RecordContact(id)
+    elseif action == "recruit-dnc-add" then
+        return K.Recruitment.AddDNC(id)
+    elseif action == "recruit-dnc-remove" then
+        return K.Recruitment.RemoveDNC(id)
     elseif action == "backup" then
         local call, err = K.Response.CreateCall("Guild assistance requested")
         if not call then return false, err end

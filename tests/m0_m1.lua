@@ -429,6 +429,10 @@ check("ambiguous same-name bounty targets retain unknown identity", duplicateNam
 
 local bounty = KWCNext.Bounties.Create("Warden", 60000, 3600)
 local duplicateBounty = KWCNext.Bounties.Create("Warden", 40000, 3600)
+local bridgePledge = presented.Act("pledge-bounty", bounty.id .. "|1000")
+local bridgeWithdrawal = presented.Act("pledge-bounty", bounty.id .. "|0")
+check("bounty pledge and withdrawal actions use the validated engine ledger", bridgePledge and bridgeWithdrawal
+    and (bounty.pledges["ash ember"] or 0) == 0)
 KWCNext.Bounties.Pledge(bounty.id, 5000)
 now = now + 2
 local bountyKill = KWCNext.Combat.OnHonorMessage("You have slain Warden!")
