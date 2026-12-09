@@ -446,11 +446,21 @@ local bountyPageSnapshot = uiNamespace.EngineBridge.Snapshot({ bountyView = "all
 local bountyHistorySnapshot = uiNamespace.EngineBridge.Snapshot({ bountyView = "history", bountyQuery = "ward",
     bountyLimit = 10, bountyOffset = 0 })
 local malformedBountyQuery = uiNamespace.EngineBridge.Snapshot({ bountyQuery = {}, bountyStatus = {} }).bountyPage
+local bountyContributorRow
+for _, row in ipairs(uiNamespace.EngineBridge.Snapshot({ bountyView = "all", bountyLimit = 25 }).bounties) do
+    if row.id == bounty.id then bountyContributorRow = row end
+end
 check("Bounties bridge supports target search, history filtering, and stable pages",
     bountyPageSnapshot.bountyPage.total == 2 and bountyPageSnapshot.bountyPage.offset == 1
         and #bountyPageSnapshot.bounties == 1 and not bountyPageSnapshot.bountyPage.hasMore
         and bountyHistorySnapshot.bountyPage.total == 1 and bountyHistorySnapshot.bounties[1].status == "claim_reported"
         and malformedBountyQuery.query == "" and malformedBountyQuery.status == nil)
+check("bounty snapshots expose capped member-reported contribution balances",
+    bountyContributorRow and bountyContributorRow.totalPledgedCopper == 5000
+        and #bountyContributorRow.contributors == 1
+        and bountyContributorRow.contributors[1].member == "Ash Ember"
+        and bountyContributorRow.contributors[1].copper == 5000
+        and bountyContributorRow.contributors[1].evidence == "member-pledged")
 check("one World kill record cannot be claimed against two bounties", not KWCNext.Bounties.Claim(duplicateBounty.id, bountyKill.id))
 local payoutClaim = bounty.claims[bounty.claimId]
 local tooMuch = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65001)

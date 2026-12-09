@@ -54,7 +54,7 @@ Status key:
 | Bounty claim and duplicate reward prevention | Partial | A local claim must match a post-dated World honorable-kill record; local ledger prevents reusing one kill across bounties. Guild claims are member-reported, not remotely proven. |
 | Payout reconciliation | Partial | Owner/officer may record one manual payout per claim; claimant may self-report receipt; disputes are tracked. `receiptVerified` remains false. No trade/gold proof, transfer, or automatic split policy. |
 | Bounty target identity backfill | Partial | Snapshot-time backfill supplies native-observed race/class/level/sex only for exactly one matching dossier; ambiguous names and unverified records stay unknown. Presenter validation and native rendering remain outstanding. |
-| Bounty UI contributor balances/actions | Partial | Engine and raw bridge now provide active/mine/history/all views, target/status filters, stable bounded pages and lifecycle actions. Presenter still needs filter forwarding and additive pledge/payout fields; full contribution controls remain outstanding. Claude owns visual implementation. |
+| Bounty UI contributor balances/actions | Partial | Engine and raw bridge now provide active/mine/history/all views, target/status filters, stable bounded pages, lifecycle actions and up to 500 member-reported pledge balances. Presenter still needs filter forwarding and contribution/payout display; controls remain outstanding. Claude owns visual implementation. |
 
 ## M3 — Tactical map and guild management
 

@@ -7,6 +7,7 @@ K.Bounties = B
 
 local MAX_COPPER = 1000000000
 local MAX_REWARD_SECONDS = 30 * 86400
+local MAX_PLEDGERS = 500
 local function boundedInteger(value, default, minimum, maximum)
     value = tonumber(value)
     if not value or value ~= value or value == math.huge or value == -math.huge then return default end
@@ -28,6 +29,31 @@ local function totalPledged(bounty)
     local total = 0
     for _, pledge in pairs(bounty.pledges or {}) do total = total + (tonumber(pledge.copper) or 0) end
     return total
+end
+local function pledgeCount(bounty)
+    local count = 0
+    for _ in pairs(bounty.pledges or {}) do count = count + 1 end
+    return count
+end
+local function pledgeSnapshot(bounty)
+    local rows = {}
+    for _, pledge in pairs(bounty.pledges or {}) do
+        local member = type(pledge) == "table" and clean(pledge.name, 64)
+        local copper = type(pledge) == "table" and tonumber(pledge.copper)
+        if copper and (copper ~= copper or copper == math.huge or copper == -math.huge
+            or copper < 1 or copper > MAX_COPPER or copper ~= math.floor(copper)) then copper = nil end
+        if member and copper then
+            rows[#rows + 1] = { member = member, copper = copper,
+                pledgedAt = type(pledge.updatedAt) == "number" and pledge.updatedAt or nil,
+                evidence = pledge.evidence == "member-pledged" and "member-pledged" or "guild-reported" }
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.copper ~= b.copper then return a.copper > b.copper end
+        return string.lower(a.member) < string.lower(b.member)
+    end)
+    while #rows > MAX_PLEDGERS do rows[#rows] = nil end
+    return rows
 end
 
 local function targetIdentityResolver()
@@ -142,6 +168,9 @@ function B.Pledge(id, copper)
     if not amount or not key then return false, "valid pledge amount and player identity required" end
     local now = currentTime()
     bounty.pledges = bounty.pledges or {}
+    if amount > 0 and bounty.pledges[key] == nil and pledgeCount(bounty) >= MAX_PLEDGERS then
+        return false, "the bounty contributor list is full"
+    end
     if amount == 0 then bounty.pledges[key] = nil
     else bounty.pledges[key] = { name = identity.name, copper = amount, updatedAt = now, evidence = "member-pledged" } end
     changed(bounty, amount == 0 and "pledge-withdrawn" or "pledged")
@@ -312,6 +341,7 @@ function B.Snapshot(limit, options)
             status = bounty.status == "ACTIVE" and "active" or string.lower(bounty.status),
             mine = mine, evidence = bounty.evidence == "owner-posted" and "reported" or "observed",
             totalPledgedCopper = totalPledged(bounty), owner = bounty.owner,
+            contributors = pledgeSnapshot(bounty),
             claimStatus = bounty.claimId and bounty.claims[bounty.claimId] and bounty.claims[bounty.claimId].status or nil,
             claimant = bounty.claimId and bounty.claims[bounty.claimId] and bounty.claims[bounty.claimId].claimant or nil,
             payoutStatus = bounty.claimId and bounty.claims[bounty.claimId] and bounty.claims[bounty.claimId].payoutStatus or nil
@@ -397,6 +427,7 @@ local function receive(sender, fields)
         if not active(bounty, now) or not amount or memberKey(member) ~= senderKey
             or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt) then return end
         bounty.pledges = bounty.pledges or {}
+        if amount > 0 and bounty.pledges[senderKey] == nil and pledgeCount(bounty) >= MAX_PLEDGERS then return end
         if amount == 0 then bounty.pledges[senderKey] = nil
         else bounty.pledges[senderKey] = { name = sender, copper = amount, updatedAt = at, evidence = "guild-reported" } end
         changed(bounty, "remote-pledge")
@@ -407,6 +438,7 @@ local function receive(sender, fields)
         if not amount or not key or not canManage(sender, bounty) or not K.Native.IsGuildMember(member)
             or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt) then return end
         bounty.pledges = bounty.pledges or {}
+        if amount > 0 and bounty.pledges[key] == nil and pledgeCount(bounty) >= MAX_PLEDGERS then return end
         if amount == 0 then bounty.pledges[key] = nil
         else bounty.pledges[key] = { name = member, copper = amount, updatedAt = at, evidence = "guild-snapshot" } end
         changed(bounty, "snapshot-pledge")
