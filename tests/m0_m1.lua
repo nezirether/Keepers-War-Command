@@ -69,6 +69,7 @@ loadEngine("Bounties")
 loadEngine("Rankings")
 loadEngine("DeathBoard")
 loadEngine("Operations")
+loadEngine("Recruitment")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
 assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
@@ -89,7 +90,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 7 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 8 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -120,6 +121,18 @@ check("Call to Arms records self-reported response and explicit after-action res
     and scheduledCTA.result == "NO_CONTACT" and scheduledCTA.outcomeEvidence == "guild-player-confirmed")
 check("CTA summary never manufactures victory or attendee evidence", scheduledCTA and scheduledCTA.responses["ash ember"]
     and scheduledCTA.responses["ash ember"].status == "JOINED" and scheduledCTA.outcomeEvidence == "guild-player-confirmed")
+local candidateAllowed = KWCNext.Recruitment.CanContact("Test Candidate")
+local contactLogged = KWCNext.Recruitment.RecordContact("Test Candidate")
+local cooldownAllowed, cooldownReason, contactReadyAt = KWCNext.Recruitment.CanContact("Test Candidate")
+check("guild recruitment applies a 72-hour contact cooldown", candidateAllowed and contactLogged
+    and not cooldownAllowed and cooldownReason == "guild contact cooldown is active"
+    and contactReadyAt == KWCNext.Native.EpochTime() + 72 * 60 * 60)
+local dncAdded = KWCNext.Recruitment.AddDNC("Do Not Contact Candidate")
+local dncAllowed, dncReason = KWCNext.Recruitment.CanContact("Do Not Contact Candidate")
+check("permanent guild DNC blocks contact independently of cooldown", dncAdded and not dncAllowed
+    and dncReason == "candidate is on the guild Do Not Contact list")
+check("officer cannot remove permanent DNC without guild leader authority",
+    not KWCNext.Recruitment.RemoveDNC("Do Not Contact Candidate"))
 
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
@@ -460,6 +473,16 @@ KWCNext.Transport.Receive("KWCNEXT", memberPolicy, "GUILD", "Grom Warcry")
 check("guild member cannot override leader policy", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2)
 KWCNext.Transport.Receive("KWCNEXT", leaderPolicy, "GUILD", "Ash Ember")
 check("verified guild leader policy converges by guild", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 0)
+local remoteDNCAt = KWCNext.Native.EpochTime()
+local unauthorizedDNC = "N1|RECRUITMENT_UPDATE|" .. scope .. "|peer-recruitment-noofficer-1|1796760000|action=dnc-add&at="
+    .. remoteDNCAt .. "&member=Ash%20Ember&target=Restricted%20Candidate"
+localRank = 2
+fire("GUILD_ROSTER_UPDATE")
+local unauthorizedDNCReceived = KWCNext.Transport.Receive("KWCNEXT", unauthorizedDNC, "GUILD", "Ash Ember")
+check("ordinary guild member cannot edit recruitment DNC", unauthorizedDNCReceived
+    and KWCNext.Recruitment.CanContact("Restricted Candidate"))
+localRank = 0
+fire("GUILD_ROSTER_UPDATE")
 local unauthorizedCTAAt = KWCNext.Native.EpochTime()
 local unauthorizedCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-unauthorized-1|1796760000|action=open&at=" .. unauthorizedCTAAt
     .. "&ends=" .. tostring(unauthorizedCTAAt + 3600) .. "&id=peer-cta-unauthorized&owner=Grom%20Warcry&start="
@@ -467,6 +490,11 @@ local unauthorizedCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-unauthorized-1|1
 KWCNext.Transport.Receive("KWCNEXT", unauthorizedCTA, "GUILD", "Grom Warcry")
 check("ordinary guild member cannot schedule a Call to Arms", KWCNext.Operations.Find("peer-cta-unauthorized") == nil)
 KWCNext.Storage.SetOfficerRankMax(2)
+local authorizedDNC = unauthorizedDNC:gsub("peer%-recruitment%-noofficer%-1", "peer-recruitment-officer-1"):gsub("Ash%%20Ember", "Grom%%20Warcry")
+    :gsub("member=Ash%%20Ember", "member=Grom%%20Warcry")
+KWCNext.Transport.Receive("KWCNEXT", authorizedDNC, "GUILD", "Grom Warcry")
+local authorizedDNCOk = KWCNext.Recruitment.CanContact("Restricted Candidate")
+check("configured guild officer can sync a permanent DNC entry", not authorizedDNCOk)
 local remoteCTANow = KWCNext.Native.EpochTime()
 local remoteCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-open-1|1796760000|action=open&at=" .. remoteCTANow
     .. "&ends=" .. tostring(remoteCTANow + 3600) .. "&id=peer-cta-1&owner=Grom%20Warcry&start="
@@ -483,6 +511,10 @@ for i = #sent, 1, -1 do
 end
 check("CTA recovery snapshot is bounded and retains the scheduled owner", operationSnapshotPacket
     and operationSnapshotPacket:find("owner=Grom%20Warcry", 1, true) ~= nil)
+local leaderRemovedDNC = KWCNext.Recruitment.RemoveDNC("Restricted Candidate")
+local afterDNCRemoval = KWCNext.Recruitment.CanContact("Restricted Candidate")
+check("guild leader can remove a permanent DNC using a retained tombstone", leaderRemovedDNC and afterDNCRemoval
+    and #KWCNext.Recruitment.ListDNC(false) == 1)
 
 local legacyHKAt = KWCNext.Native.EpochTime() - 10
 local migrated = { schema = 1, profiles = {
@@ -496,7 +528,7 @@ KWCNextDB = migrated
 KWCNext.state.readOnly = false
 local migrationReady = KWCNext.Storage.Initialize()
 check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
-    and migrated.schema == 7 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and migrated.schema == 8 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
     and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1
     and KWCNext.Storage.GetLocalWorldRank().allTimeHonor == 1

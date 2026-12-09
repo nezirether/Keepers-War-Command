@@ -22,7 +22,7 @@ local MAX_GUILD_BOUNTIES = 200
 local MAX_GUILD_RANK_EVENTS = 5000
 local MAX_ENEMY_DOSSIERS = 1500
 local MAX_GUILD_SIGHTINGS = 500
-local CURRENT_SCHEMA = 7
+local CURRENT_SCHEMA = 8
 local MAX_PEER_VERSIONS = 500
 
 local function weekKey(epoch)
@@ -241,6 +241,7 @@ function S.SelectGuild(scope)
             rankStats = {},
             peerVersions = {},
             operations = {},
+            recruitment = { contacts = {}, dnc = {} },
             standings = {},
             permissions = { officerRankMax = 1 },
             metadata = { nextCallId = 0 }
@@ -254,12 +255,14 @@ function S.SelectGuild(scope)
     if partition.worldDeaths == nil then partition.worldDeaths = {} end
     if partition.peerVersions == nil then partition.peerVersions = {} end
     if partition.operations == nil then partition.operations = {} end
+    if partition.recruitment == nil then partition.recruitment = { contacts = {}, dnc = {} } end
     if not validContainer(partition, "calls") or not validContainer(partition, "deaths")
         or not validContainer(partition, "worldDeaths")
         or not validContainer(partition, "enemySightings") or not validContainer(partition, "bounties")
         or not validContainer(partition, "rankEvents") or not validContainer(partition, "rankSeen")
         or not validContainer(partition, "rankStats") or not validContainer(partition, "peerVersions")
-        or not validContainer(partition, "operations")
+        or not validContainer(partition, "operations") or not validContainer(partition, "recruitment")
+        or not validContainer(partition.recruitment, "contacts") or not validContainer(partition.recruitment, "dnc")
         or not validContainer(partition, "standings") or not validContainer(partition, "permissions")
         or not validContainer(partition, "metadata") then
         K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
@@ -670,4 +673,51 @@ end
 function S.FindOperation(id)
     local data = S.GetGuildData(false)
     return data and data.operations[id] or nil
+end
+
+local function recruitmentKey(target)
+    target = type(target) == "string" and target:gsub("[%c|]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$") or nil
+    if not target or target == "" or #target > 64 then return nil end
+    return string.lower(target)
+end
+
+function S.GetRecruitmentData()
+    local data = S.GetGuildData()
+    return data and data.recruitment or nil
+end
+
+function S.RecordRecruitContact(record)
+    local data, key = S.GetRecruitmentData(), type(record) == "table" and recruitmentKey(record.target) or nil
+    if not data or not key or type(record.at) ~= "number" then return false end
+    local previous = data.contacts[key]
+    if type(previous) == "table" and (previous.at or 0) > record.at then return false end
+    data.contacts[key] = record
+    local count, oldestKey, oldestAt = 0, nil, nil
+    for itemKey, value in pairs(data.contacts) do
+        count = count + 1
+        local at = type(value) == "table" and (value.at or 0) or 0
+        if oldestAt == nil or at < oldestAt then oldestKey, oldestAt = itemKey, at end
+    end
+    if count > 1000 and oldestKey then data.contacts[oldestKey] = nil end
+    return true
+end
+
+function S.SetRecruitDNC(record)
+    local data, key = S.GetRecruitmentData(), type(record) == "table" and recruitmentKey(record.target) or nil
+    if not data or not key or type(record.at) ~= "number" then return false end
+    local count = 0; for _ in pairs(data.dnc) do count = count + 1 end
+    if count >= 1000 then return false end
+    local previous = data.dnc[key]
+    if type(previous) == "table" and (previous.at or 0) >= record.at then return false end
+    data.dnc[key] = record
+    return true
+end
+
+function S.RemoveRecruitDNC(record)
+    local data, key = S.GetRecruitmentData(), type(record) == "table" and recruitmentKey(record.target) or nil
+    if not data or not key then return false end
+    local previous = data.dnc[key]
+    if type(previous) == "table" and (previous.at or 0) >= (record.at or 0) then return false end
+    data.dnc[key] = record
+    return true
 end

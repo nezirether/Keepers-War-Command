@@ -13,7 +13,7 @@ local kinds = {
     HELLO = true, STATE_REQUEST = true, CALL_OPEN = true, CALL_SNAPSHOT = true, CALL_RESPONSE = true,
     CALL_CLOSE = true, DEATH_ALERT = true, GUILD_POLICY = true, ENEMY_SIGHTING = true,
     BOUNTY_UPDATE = true, WORLD_HK = true, WORLD_RANK_SNAPSHOT = true, WORLD_DEATH = true,
-    CTA_UPDATE = true
+    CTA_UPDATE = true, RECRUITMENT_UPDATE = true
 }
 local fieldsByKind = {
     HELLO = { build = true, faction = true },
@@ -34,7 +34,8 @@ local fieldsByKind = {
     WORLD_DEATH = { id = true, member = true, faction = true, at = true },
     CTA_UPDATE = { action = true, id = true, title = true, zone = true, owner = true, start = true,
         ends = true, member = true, response = true, result = true, summary = true, at = true,
-        status = true, started = true }
+        status = true, started = true },
+    RECRUITMENT_UPDATE = { action = true, target = true, at = true, member = true }
 }
 
 local sequence = 0

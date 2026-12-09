@@ -143,8 +143,31 @@ local function command(message)
         end
         report(ok and (detail or (cta and "Call to Arms scheduled." or "Call to Arms updated."))
             or (detail or "Call to Arms action failed."))
+    elseif action == "recruit" then
+        if not K.Recruitment then report("Recruitment safeguards are unavailable."); return end
+        local operation, target = rest:match("^(%S+)%s*(.-)%s*$")
+        operation, target = string.lower(operation or ""), target ~= "" and target or nil
+        if operation == "check" then
+            local allowed, detail, readyAt = K.Recruitment.CanContact(target)
+            report(allowed and "No DNC or recent-contact block is recorded. Contact is still manual."
+                or (detail .. (readyAt and ("; available at " .. tostring(readyAt) .. " server time.") or ".")))
+        elseif operation == "contact" then
+            local ok, detail = K.Recruitment.RecordContact(target)
+            report(ok and (detail or "Guild contact cooldown recorded.") or detail or "Contact could not be recorded.")
+        elseif operation == "dnc-add" then
+            local ok, detail = K.Recruitment.AddDNC(target)
+            report(ok and (detail or "Permanent guild DNC protection added.") or detail or "DNC entry could not be added.")
+        elseif operation == "dnc-remove" then
+            local ok, detail = K.Recruitment.RemoveDNC(target)
+            report(ok and (detail or "Guild DNC entry removed by leader.") or detail or "DNC entry could not be removed.")
+        elseif operation == "list" then
+            local snapshot = K.Recruitment.Snapshot()
+            report("Recruitment records: " .. #snapshot.contacts .. " recent contacts, " .. #snapshot.dnc .. " active DNC entries.")
+        else
+            report("Use /kwc recruit check|contact|dnc-add|dnc-remove <candidate>, or list.")
+        end
     elseif action == "help" then
-        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, cta <schedule|respond|start|complete|list>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, share-enemy-sightings on|off, streamer on|off, quiet on|off")
+        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, cta <schedule|respond|start|complete|list>, recruit <check|contact|dnc-add|dnc-remove|list>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, share-enemy-sightings on|off, streamer on|off, quiet on|off")
     else
         report("Unknown command. Use /kwc help.")
     end

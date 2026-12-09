@@ -85,6 +85,7 @@ function B.Snapshot()
         deathBoard = K.DeathBoard and K.DeathBoard.List(25) or {},
         guildAddonPeers = K.Transport and K.Transport.GuildPeers(100) or {},
         operations = K.Operations and K.Operations.Snapshot(25) or {},
+        recruitment = K.Recruitment and K.Recruitment.Snapshot() or { cooldownSeconds = 259200, contacts = {}, dnc = {} },
         rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." }
     }
 end
@@ -178,6 +179,9 @@ K.On("PEER_VERSION_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("OPERATION_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("RECRUITMENT_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("COMBAT_KILL", function()
