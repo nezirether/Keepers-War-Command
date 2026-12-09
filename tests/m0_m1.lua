@@ -615,16 +615,60 @@ local remotePatrol = "N1|CTA_UPDATE|" .. scope .. "|peer-patrol-open-1|179676000
 check("guild receives typed patrol operations without extending packet fields", KWCNext.Transport.Receive(
     "KWCNEXT", remotePatrol, "GUILD", "Grom Warcry")
     and KWCNext.Operations.Find("peer-patrol-1").kind == "PATROL")
+for index = 1, 5 do
+    KWCNext.Storage.PutOperation({ id = "recovery-ops-" .. string.format("%02d", index), kind = "CTA",
+        title = "Recovery " .. index, zone = "Ashenvale", owner = "Grom Warcry", createdAt = remoteCTANow,
+        startAt = remoteCTANow + 5000, endsAt = remoteCTANow + 9000, status = "SCHEDULED", responses = {} })
+end
+local recoveryRows = {}
+for _, item in ipairs(KWCNext.Operations.List()) do
+    if item.status == "SCHEDULED" or item.status == "ACTIVE" then recoveryRows[#recoveryRows + 1] = item end
+end
+table.sort(recoveryRows, function(a, b)
+    if a.startAt ~= b.startAt then return a.startAt < b.startAt end
+    return a.id < b.id
+end)
+local firstRecoveryExpected = recoveryRows[1]
+local fifthRecoveryExpected = recoveryRows[5]
+local sentBeforeRecovery = #sent
 local operationSyncRequest = "N1|STATE_REQUEST|" .. scope .. "|peer-cta-sync-1|1796760000|request=active-operations"
 KWCNext.Transport.Receive("KWCNEXT", operationSyncRequest, "GUILD", "Grom Warcry")
-for i = 1, 5 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
-local operationSnapshotPacket
-for i = #sent, 1, -1 do
-    if sent[i].message:find("action=syncopen", 1, true)
-        and sent[i].message:find("owner=Grom%20Warcry", 1, true) then operationSnapshotPacket = sent[i].message; break end
+for i = 1, 8 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local firstPageCount, firstMarker = 0, nil
+for i = sentBeforeRecovery + 1, #sent do
+    local message = sent[i].message
+    if message:find("|CTA_UPDATE|", 1, true) and message:find("action=syncopen", 1, true) then firstPageCount = firstPageCount + 1 end
+    if message:find("|CTA_UPDATE|", 1, true) and message:find("action=syncdone", 1, true) then firstMarker = message end
 end
-check("CTA recovery snapshot is bounded and retains the scheduled owner", operationSnapshotPacket
-    and operationSnapshotPacket:find("owner=Grom%20Warcry", 1, true) ~= nil)
+check("CTA recovery sends a bounded first page and a cursor marker", firstPageCount == 4 and firstMarker
+    and firstMarker:find("status=MORE", 1, true) and firstMarker:find("member=0", 1, true)
+    and firstRecoveryExpected ~= nil and fifthRecoveryExpected ~= nil)
+local laterRecoveryRequest = "N1|STATE_REQUEST|" .. scope .. "|peer-cta-sync-2|1796760000|request=active-operations:"
+    .. tostring(recoveryRows[4].startAt) .. ":" .. recoveryRows[4].id
+local sentBeforeNextRecovery = #sent
+KWCNext.Transport.Receive("KWCNEXT", laterRecoveryRequest, "GUILD", "Grom Warcry")
+for i = 1, 8 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local fifthOperationRecovered = false
+for i = sentBeforeNextRecovery + 1, #sent do
+    local message = sent[i].message
+    if message:find("|CTA_UPDATE|", 1, true) and message:find("action=syncopen", 1, true)
+        and message:find("id=" .. fifthRecoveryExpected.id, 1, true) then fifthOperationRecovered = true end
+end
+check("CTA recovery cursor advances beyond the initial four-record limit", fifthOperationRecovered)
+KWCNext.Operations.RequestSync()
+for i = 1, 2 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local sentBeforeRecoveryMarker = #sent
+KWCNext.Emit("PACKET", "CTA_UPDATE", "Grom Warcry", { action = "syncdone", member = "0",
+    id = recoveryRows[4].id, at = tostring(recoveryRows[4].startAt), status = "MORE" })
+local requesterAdvancedRecovery = false
+for i = sentBeforeRecoveryMarker + 1, #sent do
+    local expectedRequest = "request=active-operations%3A" .. tostring(recoveryRows[4].startAt)
+        .. "%3A" .. recoveryRows[4].id
+    if sent[i].message:find(expectedRequest, 1, true) then
+        requesterAdvancedRecovery = true
+    end
+end
+check("CTA recovery requester automatically asks for the next cursor page", requesterAdvancedRecovery)
 local leaderRemovedDNC = KWCNext.Recruitment.RemoveDNC("Restricted Candidate")
 local afterDNCRemoval = KWCNext.Recruitment.CanContact("Restricted Candidate")
 check("guild leader can remove a permanent DNC using a retained tombstone", leaderRemovedDNC and afterDNCRemoval
