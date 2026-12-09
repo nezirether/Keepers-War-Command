@@ -12,6 +12,7 @@ end
 local sent, frames, now = {}, {}, 100
 local currentGuild = "Iron Wolves"
 local localRank = 1
+local unitFixture
 local messages = {}
 SlashCmdList = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) messages[#messages + 1] = text end }
@@ -24,14 +25,17 @@ function CreateFrame()
     frames[#frames + 1] = frame
     return frame
 end
-function UnitName(unit) if unit == "player" then return "Ash Ember" end end
+function UnitName(unit) if unit == "player" then return "Ash Ember" end; if unitFixture and unit == unitFixture.token then return unitFixture.name, "Teldrassil" end end
 function GetRealmName() return "Teldrassil" end
-function UnitFactionGroup(unit) return "Horde", "Horde" end
-function UnitClass(unit) return "Warrior", "WARRIOR" end
-function UnitRace(unit) return "Orc", "ORC" end
+function UnitFactionGroup(unit) if unitFixture and unit == unitFixture.token then return "Alliance", "Alliance" end; return "Horde", "Horde" end
+function UnitClass(unit) if unitFixture and unit == unitFixture.token then return "Rogue", "ROGUE" end; return "Warrior", "WARRIOR" end
+function UnitRace(unit) if unitFixture and unit == unitFixture.token then return "Night Elf", "NightElf" end; return "Orc", "ORC" end
 function UnitLevel(unit) return 60 end
-function UnitGUID(unit) return "Player-1-00000001" end
+function UnitGUID(unit) if unitFixture and unit == unitFixture.token then return "Player-2-00000001" end; return "Player-1-00000001" end
 function UnitPVPRank(unit) return 6 end
+function UnitExists(unit) return unit == "player" or unitFixture and unit == unitFixture.token end
+function UnitIsPlayer(unit) return unit == "player" or unitFixture and unit == unitFixture.token end
+function UnitSex() return 3 end
 function GetGuildInfo(unit) return currentGuild, localRank == 0 and "Guild Master" or "Officer", localRank end
 function GetTime() return now end
 function GetServerTime() return 1796760000 + now end
@@ -59,6 +63,7 @@ loadEngine("Runtime")
 loadEngine("Storage")
 loadEngine("Transport")
 loadEngine("Combat")
+loadEngine("EnemyIntel")
 loadEngine("RapidResponse")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
@@ -80,7 +85,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 1 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 2 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -88,6 +93,7 @@ check("guild partition keyed by realm and guild", KWCNext.Storage.GetGuildScope(
 check("only supported native events registered", KWCNext.state.events.PLAYER_LOGIN and KWCNext.state.events.CHAT_MSG_ADDON
     and not KWCNext.state.events.PLAYER_FACTION_CHANGED)
 check("location sharing defaults off", KWCNext.Native.OwnLocation() == nil)
+check("enemy sighting sharing also defaults off", KWCNext.Storage.GetPreferences().shareEnemySightings == false)
 check("engine installs Claude's one-way presenter contract", presented ~= nil and presented.Snapshot ~= nil
     and presented.Act ~= nil and presented.Redact ~= nil)
 check("rank and bounty placeholders stay explicitly unavailable", presented
@@ -159,9 +165,17 @@ check("maybe and busy actions preserve explicit responder states", maybeOk and b
 
 local changed = 0
 KWCNext.On("GUILD_CONTEXT_CHANGED", function() changed = changed + 1 end)
+KWCNext.Response.CreateCall("Transport throttle warmup")
+KWCNext.Response.CreateCall("Old guild queued secret")
 currentGuild = "New Guild"
 fire("GUILD_ROSTER_UPDATE")
 check("guild switch selects a clean isolated partition", changed == 1 and KWCNext.Response.ListActiveCalls()[1] == nil)
+for i = 1, 3 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local leakedOldGuildPacket = false
+for _, packet in ipairs(sent) do
+    if packet.message:find("Old%%20guild%%20queued%%20secret") then leakedOldGuildPacket = true end
+end
+check("pending messages from a previous guild are dropped on guild switch", not leakedOldGuildPacket)
 currentGuild = "Iron Wolves"
 fire("GUILD_ROSTER_UPDATE")
 check("returning to prior guild restores only its own history", KWCNext.Response.GetCall("peer-call-1") ~= nil)
@@ -247,6 +261,37 @@ check("personal combat history remains available without guild membership", not 
 currentGuild = previousGuild
 fire("GUILD_ROSTER_UPDATE")
 
+unitFixture = { token = "target", name = "Silverleaf" }
+fire("PLAYER_TARGET_CHANGED")
+local dossier = KWCNext.EnemyIntel.Search("silverleaf")[1]
+check("target observation captures verified opposing player dossier and native class/race", dossier
+    and dossier.guid == "Player-2-00000001" and dossier.class == "ROGUE" and dossier.race == "NightElf"
+    and dossier.lastEvidence == "native-unit-api")
+check("watchlist and private notes persist in the character profile", KWCNext.EnemyIntel.AddWatch("Silverleaf")
+    and KWCNext.EnemyIntel.SetPrivateNote("Silverleaf", "Met near the road")
+    and KWCNext.EnemyIntel.Search("silverleaf", { watchlisted = true })[1].privateNote == "Met near the road")
+check("enemy sharing requires both explicit sighting and own-location consent", not KWCNext.EnemyIntel.ShareSight(dossier,
+    { at = KWCNext.Native.EpochTime(), zone = "The Barrens" }))
+KWCNext.Storage.SetPreference("shareEnemySightings", true)
+check("sighting opt-in alone still cannot transmit scout location", not KWCNext.EnemyIntel.ShareSight(dossier,
+    { at = KWCNext.Native.EpochTime(), zone = "The Barrens" }))
+KWCNext.Storage.SetPreference("shareOwnLocation", true)
+local sharedSight = KWCNext.EnemyIntel.ShareSight(dossier, { at = KWCNext.Native.EpochTime(), zone = "The Barrens" })
+for i = 1, 40 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local sightPacket
+for i = #sent, 1, -1 do
+    if sent[i].message:find("|ENEMY_SIGHTING|", 1, true) then sightPacket = sent[i].message; break end
+end
+check("opted-in sighting sync sends approved fields and excludes private note", sharedSight and sightPacket ~= nil
+    and sightPacket:find("Silverleaf", 1, true) and sightPacket:find("The%%20Barrens")
+    and not sightPacket:find("Met near the road", 1, true))
+local sightAt = tostring(KWCNext.Native.EpochTime())
+local receivedSight = "N1|ENEMY_SIGHTING|teldrassil%7Ciron%20wolves|peer-sight-1|1796760000|class=ROGUE&faction=Alliance&id=peer-sight-1&name=Scout&race=NightElf&seen="
+    .. sightAt .. "&zone=Ashenvale"
+check("guild member sighting is stored in the current guild partition", KWCNext.Transport.Receive("KWCNEXT", receivedSight, "GUILD", "Grom Warcry")
+    and KWCNext.Storage.GetGuildEnemySightings()[1].sender == "Grom Warcry")
+unitFixture = nil
+
 local unauthorized = KWCNext.Storage.SetOfficerRankMax(2)
 check("non-leader cannot change the guild's officer mapping", not unauthorized
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 1)
@@ -263,6 +308,19 @@ KWCNext.Transport.Receive("KWCNEXT", memberPolicy, "GUILD", "Grom Warcry")
 check("guild member cannot override leader policy", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2)
 KWCNext.Transport.Receive("KWCNEXT", leaderPolicy, "GUILD", "Ash Ember")
 check("verified guild leader policy converges by guild", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 0)
+
+local migrated = { schema = 1, profiles = {
+    ["guid:Player-1-00000001"] = { identity = { name = "Ash Ember", realm = "Teldrassil" }, preferences = {},
+        combat = { kills = { { id = "old-kill", opponent = "Old Rival" } }, deaths = {} }, metadata = { nextId = 9 } }
+}, guilds = { ["teldrassil|iron wolves"] = { scope = "teldrassil|iron wolves", calls = {}, deaths = {},
+    permissions = { officerRankMax = 2 }, metadata = { nextCallId = 3 } } }, metadata = { nextId = 1 } }
+KWCNextDB = migrated
+KWCNext.state.readOnly = false
+local migrationReady = KWCNext.Storage.Initialize()
+check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
+    and migrated.schema == 2 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
+    and KWCNext.Storage.GetEnemyStores() ~= nil)
 
 local futureData = { schema = 99, keep = "untouched" }
 KWCNextDB = futureData

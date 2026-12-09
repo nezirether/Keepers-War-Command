@@ -87,6 +87,49 @@ function N.PlayerIdentity()
     return player
 end
 
+function N.UnitIdentity(unit)
+    unit = safeText(unit, 64)
+    if not unit then return nil, "invalid unit token" end
+    if type(_G.UnitExists) == "function" then
+        local exists = call("UnitExists", unit)
+        if exists == false or exists == nil or exists == 0 then return nil, "unit unavailable" end
+    end
+    if type(_G.UnitIsPlayer) ~= "function" then return nil, "player identity API unavailable" end
+    local isPlayer = call("UnitIsPlayer", unit)
+    if isPlayer ~= true and isPlayer ~= 1 then return nil, "unit is not verified as a player" end
+    local name, unitRealm = call("UnitName", unit)
+    name = safeText(name, 64)
+    if not name then return nil, "player name unavailable" end
+    local localizedFaction, faction = call("UnitFactionGroup", unit)
+    faction = safeText(faction or localizedFaction, 24)
+    local ownFaction = player.faction and string.lower(player.faction)
+    if not faction or not ownFaction or string.lower(faction) == ownFaction then
+        return nil, "opposing faction is not verified"
+    end
+    local localizedRace, race = call("UnitRace", unit)
+    local localizedClass, class = call("UnitClass", unit)
+    local level = call("UnitLevel", unit)
+    local sex = call("UnitSex", unit)
+    local rank = call("UnitPVPRank", unit)
+    local guild = call("GetGuildInfo", unit)
+    local identity = {
+        name = name,
+        realm = safeText(unitRealm, 64),
+        guid = safeText(call("UnitGUID", unit), 96),
+        faction = faction,
+        race = safeText(race or localizedRace, 32),
+        class = safeText(class or localizedClass, 32),
+        level = type(level) == "number" and level > 0 and level <= 100 and level or nil,
+        sex = (sex == 2 or sex == 3) and sex or nil,
+        guild = safeText(guild, 96),
+        pvpRank = type(rank) == "number" and rank >= 0 and rank <= 14 and rank or nil,
+        evidence = "native-unit-api"
+    }
+    identity.key = identity.guid and "guid:" .. identity.guid
+        or "name:" .. string.lower(name) .. "@" .. string.lower(identity.realm or player.realm or "unknown")
+    return identity
+end
+
 function N.EpochTime()
     local value = call("GetServerTime")
     if type(value) ~= "number" or value <= 0 then value = call("time") end
@@ -225,7 +268,7 @@ end
 function N.APIAvailability()
     local result = {}
     local names = { "UnitName", "GetRealmName", "UnitFactionGroup", "UnitClass", "UnitRace",
-        "UnitLevel", "UnitGUID", "GetGuildInfo", "UnitPVPRank", "GetServerTime",
+        "UnitLevel", "UnitGUID", "UnitSex", "UnitIsPlayer", "UnitExists", "GetGuildInfo", "UnitPVPRank", "GetServerTime",
         "GetTime", "GetInstanceInfo", "IsInInstance", "GetRealZoneText",
         "GetPlayerMapPosition", "GetNumGuildMembers", "GetGuildRosterInfo", "GuildRoster",
         "RegisterAddonMessagePrefix", "SendAddonMessage" }

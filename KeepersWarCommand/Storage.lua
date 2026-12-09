@@ -8,6 +8,7 @@ K.Storage = S
 local PROFILE_DEFAULTS = {
     shareOwnLocation = false,
     shareDeathAlerts = false,
+    shareEnemySightings = false,
     streamerMode = false,
     quietMode = false,
     urgentSound = false,
@@ -17,6 +18,9 @@ local PROFILE_DEFAULTS = {
 }
 local MAX_COMBAT_RECORDS = 2000
 local MAX_GUILD_CALLS = 200
+local MAX_ENEMY_DOSSIERS = 1500
+local MAX_GUILD_SIGHTINGS = 500
+local CURRENT_SCHEMA = 2
 
 local profile
 local activeProfileKey
@@ -25,7 +29,7 @@ local guildPartition
 local initialized = false
 
 local function newDatabase()
-    return { schema = 1, profiles = {}, guilds = {}, metadata = { nextId = 0 } }
+    return { schema = CURRENT_SCHEMA, profiles = {}, guilds = {}, metadata = { nextId = 0 } }
 end
 
 local function validContainer(parent, key)
@@ -51,13 +55,14 @@ function S.Initialize()
         KWCNextDB = newDatabase()
     end
     local db = KWCNextDB
-    if type(db.schema) == "number" and db.schema > 1 then
+    local storedSchema = db.schema == nil and 1 or db.schema
+    if type(storedSchema) ~= "number" or storedSchema < 1 or storedSchema > CURRENT_SCHEMA
+        or storedSchema ~= math.floor(storedSchema) then
         K.state.readOnly = true
-        K.state.diagnostics[#K.state.diagnostics + 1] = "Saved data was written by a newer KWC build; opened read-only."
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Saved data has an unsupported schema; opened read-only."
         return false
     end
-    if db.schema == nil then db.schema = 1 end
-    if db.schema ~= 1 or not validContainer(db, "profiles") or not validContainer(db, "guilds") then
+    if not validContainer(db, "profiles") or not validContainer(db, "guilds") then
         K.state.readOnly = true
         K.state.diagnostics[#K.state.diagnostics + 1] = "Saved data schema is not usable; data was preserved."
         return false
@@ -80,6 +85,9 @@ function S.Initialize()
             identity = { name = identity.name, realm = identity.realm, faction = identity.faction },
             preferences = {},
             combat = { kills = {}, deaths = {} },
+            enemies = {},
+            enemyAliases = {},
+            watchlist = {},
             metadata = { nextId = 0 }
         }
     end
@@ -89,7 +97,9 @@ function S.Initialize()
         K.state.diagnostics[#K.state.diagnostics + 1] = "Character profile is malformed; data was preserved."
         return false
     end
-    if not validContainer(profile, "preferences") or not validContainer(profile, "combat") or not validContainer(profile, "metadata") then
+    if not validContainer(profile, "preferences") or not validContainer(profile, "combat")
+        or not validContainer(profile, "metadata") or not validContainer(profile, "enemies")
+        or not validContainer(profile, "enemyAliases") or not validContainer(profile, "watchlist") then
         K.state.readOnly = true
         K.state.diagnostics[#K.state.diagnostics + 1] = "Character profile is malformed; data was preserved."
         return false
@@ -112,6 +122,7 @@ function S.Initialize()
     profile.identity.name = identity.name or profile.identity.name
     profile.identity.realm = identity.realm or profile.identity.realm
     profile.identity.faction = identity.faction or profile.identity.faction
+    if db.schema == nil or db.schema == 1 then db.schema = CURRENT_SCHEMA end
     initialized = true
     S.SelectGuild(identity.guildScope)
     return true
@@ -155,6 +166,9 @@ function S.SelectGuild(scope)
             scope = guildScope,
             calls = {},
             deaths = {},
+            enemySightings = {},
+            bounties = {},
+            standings = {},
             permissions = { officerRankMax = 1 },
             metadata = { nextCallId = 0 }
         }
@@ -165,7 +179,9 @@ function S.SelectGuild(scope)
         return nil
     end
     if not validContainer(partition, "calls") or not validContainer(partition, "deaths")
-        or not validContainer(partition, "permissions") or not validContainer(partition, "metadata") then
+        or not validContainer(partition, "enemySightings") or not validContainer(partition, "bounties")
+        or not validContainer(partition, "standings") or not validContainer(partition, "permissions")
+        or not validContainer(partition, "metadata") then
         K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
         return nil
     end
@@ -224,6 +240,57 @@ end
 
 local function trim(list, limit)
     while #list > limit do table.remove(list, 1) end
+end
+
+function S.GetEnemyStores()
+    if not S.IsReady() then return nil end
+    return profile.enemies, profile.enemyAliases, profile.watchlist
+end
+
+function S.GetEnemies()
+    if not S.IsReady() then return {} end
+    local result = {}
+    for _, enemy in pairs(profile.enemies) do result[#result + 1] = enemy end
+    table.sort(result, function(a, b)
+        return (a.lastSeenAt or 0) > (b.lastSeenAt or 0)
+    end)
+    return result
+end
+
+function S.GetGuildEnemySightings()
+    local data = S.GetGuildData(false)
+    return data and data.enemySightings or nil
+end
+
+function S.UpsertEnemy(record)
+    if not S.IsReady() or type(record) ~= "table" or type(record.key) ~= "string" then return false end
+    if profile.enemies[record.key] == nil then
+        local count, oldestKey, oldestAt = 0, nil, nil
+        for key, existing in pairs(profile.enemies) do
+            count = count + 1
+            if type(existing) == "table" and not existing.privateNote and not existing.watchlisted
+                and (oldestAt == nil or (existing.lastSeenAt or 0) < oldestAt) then
+                oldestKey, oldestAt = key, existing.lastSeenAt or 0
+            end
+        end
+        if count >= MAX_ENEMY_DOSSIERS then
+            if not oldestKey then return false end
+            profile.enemies[oldestKey] = nil
+        end
+    end
+    profile.enemies[record.key] = record
+    return true
+end
+
+function S.AddGuildEnemySighting(sighting)
+    local data = S.GetGuildData()
+    if not data or type(sighting) ~= "table" or type(sighting.id) ~= "string" then return false end
+    for index = #data.enemySightings, 1, -1 do
+        if data.enemySightings[index].id == sighting.id then return false end
+    end
+    data.enemySightings[#data.enemySightings + 1] = sighting
+    trim(data.enemySightings, MAX_GUILD_SIGHTINGS)
+    return true
 end
 
 function S.AddCombatRecord(kind, record)

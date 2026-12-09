@@ -42,8 +42,31 @@ combatStats = { kills, deaths, worldKills, battlegroundKills, unknownContextKill
 
 `opponent` is nil when the native event does not identify the attacker. A `PLAYER_DEAD` event alone does not prove who caused the death; it must not be joined to an unrelated kill. Revenge and guild avenge are false unless a verified matching death record exists. The native client must establish any supported attacker evidence before these fields can become true.
 
-### Engine settings schema 1
-Persistent boolean preferences owned by the engine: `shareOwnLocation=false`, `shareDeathAlerts=false`, `streamerMode=false`, and `quietMode=false`. Location and death sharing govern guild transmission; streamer mode only redacts rendered names/locations and leaves canonical records unchanged; quiet mode suppresses urgent presentation alerts. Defaults are privacy-safe. The Presenter currently needs an additive validated `settings` field and named setting actions before a Settings screen can edit these values; slash commands remain available meanwhile.
+### Engine settings schema 2
+Persistent boolean preferences owned by the engine: `shareOwnLocation=false`, `shareDeathAlerts=false`, `shareEnemySightings=false`, `streamerMode=false`, and `quietMode=false`. Guild enemy sighting transmission requires both `shareEnemySightings` and `shareOwnLocation`: a reported zone also identifies the scout's approximate location. Neither preference controls whether local dossiers are recorded. Private notes are never synchronized. The Presenter currently needs an additive validated `settings` field and named setting actions before a Settings screen can edit these values; slash commands remain available meanwhile.
+
+## M2 engine contract — enemy dossiers and watchlist
+
+The engine service is `ns.Engine.EnemyIntel`; it does not create frames or touch presentation state. Available signatures:
+
+```lua
+EnemyIntel.Observe(identity, evidence, zone, source, observedAt?) -> dossier|nil, reason
+EnemyIntel.ObserveUnit(unitToken) -> dossier|nil, reason
+EnemyIntel.Search(query, { watchlisted=false, limit=100 }) -> dossier[]
+EnemyIntel.GetWatchlist() -> { { name, addedAt } }[]
+EnemyIntel.AddWatch(name) -> true|false, reason
+EnemyIntel.RemoveWatch(name) -> boolean
+EnemyIntel.SetPrivateNote(name, note) -> true|false, reason
+EnemyIntel.ShareSight(dossier, encounter) -> sent|false, reason
+```
+
+The dossier includes `key`, optional verified `guid`, `name`, `realm`, `faction`, optional native `race`, `class`, `level`, `sex`, and `pvpRank`, `lastSeenAt`, `lastZone`, `lastEvidence`, `watchlisted`, local-only `privateNote`, and up to 20 `{ at, zone, evidence }` encounters. Unknown fields stay nil. `Search` is case-insensitive over name/class/race/last zone, newest sighting first, capped at 100 results. Empty results are a normal empty array. A display may use an initial or unknown portrait where race/class is absent; it must not infer either value.
+
+Supported local evidence is `native-unit-api` after native player and opposing-faction verification, or `honor-kill-message` after parsing the localized client honor notice. An honor message identifies a credited opponent but does not reveal a killer, coordinates, or a native rank. Target, mouseover and supported nameplate events are observed without polling, scanning, or target automation. Guild reports use `guild-reported` evidence and remain separately available from the current guild partition via `Storage.GetGuildEnemySightings()`.
+
+Persistent dossiers, aliases and watchlist are scoped to the local character profile; incoming guild sightings are scoped by the active realm+guild partition. Changing guild switches the guild sighting store. Incoming network sightings must come from a current guild roster member, pass protocol version/size/time/scope/replay checks, have a verified opposing faction, and contain a valid recent timestamp. Network fields are limited to sighting id, player name, faction, optional class/race, zone and observed time. No GUID, private note, coordinates, bounty status, or watchlist state is broadcast. Local sightings synchronize only when both explicit consent preferences above are enabled. The engine rate-limits repeated name/zone transmissions to five minutes and does not retransmit received sightings.
+
+Events: `ENEMY_CHANGED(dossier)`, `WATCHLIST_CHANGED()`, and `ENEMY_SIGHTING_RECEIVED(sighting)`. UI refresh code may subscribe through the engine event bridge; presenter forwarding is additive work and the current UI snapshot does not yet expose dossier/watchlist lists. No bounty lifecycle, ranking, threat map, or map pin is implied by this contract.
 
 ## `source.Act(action, id)` → `true` or `false, "reason shown to the player"`
 Actions: `accept`, `maybe`, `busy`, `locate`, `resolve`, `backup` (player-initiated only), `dismiss`, `mute`. The UI sends nothing else. `accept`/`locate` are single clicks; `locate` is only enabled when `canLocate`. Unsupported action → return `false, reason`, never raise.

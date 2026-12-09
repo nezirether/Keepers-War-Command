@@ -11,7 +11,7 @@ T.MAX_SEEN = 256
 
 local kinds = {
     HELLO = true, STATE_REQUEST = true, CALL_OPEN = true, CALL_SNAPSHOT = true, CALL_RESPONSE = true,
-    CALL_CLOSE = true, DEATH_ALERT = true, GUILD_POLICY = true
+    CALL_CLOSE = true, DEATH_ALERT = true, GUILD_POLICY = true, ENEMY_SIGHTING = true
 }
 local fieldsByKind = {
     HELLO = { build = true, faction = true },
@@ -21,7 +21,8 @@ local fieldsByKind = {
     CALL_RESPONSE = { callId = true, status = true },
     CALL_CLOSE = { callId = true, outcome = true, report = true, closed = true },
     DEATH_ALERT = { event = true },
-    GUILD_POLICY = { officerRankMax = true }
+    GUILD_POLICY = { officerRankMax = true },
+    ENEMY_SIGHTING = { id = true, name = true, realm = true, faction = true, class = true, race = true, zone = true, seen = true }
 }
 
 local sequence = 0
@@ -198,6 +199,9 @@ function T.Receive(prefix, packet, distribution, sender)
     if timestamp and timestamp > 0 and epoch and math.abs(epoch - timestamp) > 86400 then return false end
     local fields = decodeFields(kind, payload)
     if not fields then return false end
+    -- Packet ids are already session-unique, so payload kinds do not need to
+    -- spend scarce addon-message bytes on a second identifier.
+    fields.transportId = id
     local monotonic = K.Native.MonotonicTime()
     if not allowSender(sender, monotonic) then return false end
     local key = string.lower(sender) .. "|" .. tostring(version) .. "|" .. id
@@ -232,6 +236,11 @@ K.On("GUILD_CONTEXT_CHANGED", function()
     local identity = K.Native.PlayerIdentity()
     if activeScope ~= identity.guildScope then
         activeScope = identity.guildScope
+        -- Pending packets carry the old guild scope but are sent on the live
+        -- GUILD channel. Drop them before a guild switch to prevent disclosure.
+        pending = {}
+        pump:Hide()
+        lastSendAt = -1
         lastStateRequestAt = -100
         senderRates = {}
         T.peerVersions = {}
