@@ -20,12 +20,14 @@ local function myStats()
     local identity = K.Native.PlayerIdentity()
     local stats = K.Storage.GetLocalWorldRank()
     if not identity.name or not identity.faction or not K.Storage.GetGuildScope() then return false end
-    local now, currentWeek = K.Native.EpochTime(), weekKey(K.Native.EpochTime())
+    local now = K.Native.EpochTime()
+    if not now then return false end
+    local currentWeek = weekKey(now)
     local weekly = stats.weekly and stats.weekly[tostring(currentWeek)] or 0
     local profile = K.Storage.GetProfile()
     local highwater = profile and profile.metadata and profile.metadata.nextId or stats.highwater or 0
     return K.Storage.MergeGuildWorldRank(identity.name, identity.faction, stats.lifetime or 0,
-        currentWeek, weekly or 0, highwater, now)
+        currentWeek, weekly or 0, highwater, now, stats.allTimeHonor or 0, stats.battlegroundHonor or 0)
 end
 
 function R.PublishOwn()
@@ -40,7 +42,8 @@ function R.PublishOwn()
     local weekly = stats.weekly and stats.weekly[tostring(currentWeek)] or 0
     return K.Transport.Send("WORLD_RANK_SNAPSHOT", {
         member = identity.name, faction = identity.faction, lifetime = tostring(stats.lifetime or 0),
-        week = tostring(currentWeek), weekly = tostring(weekly or 0), highwater = tostring(highwater), updated = tostring(now)
+        week = tostring(currentWeek), weekly = tostring(weekly or 0), highwater = tostring(highwater), updated = tostring(now),
+        alltime = tostring(stats.allTimeHonor or 0), bghk = tostring(stats.battlegroundHonor or 0)
     })
 end
 
@@ -50,13 +53,16 @@ function R.RequestSync()
 end
 
 function R.Leaderboard(period, limit, faction)
-    if period ~= "weekly" and period ~= "lifetime" then return {} end
+    if period ~= "weekly" and period ~= "lifetime" and period ~= "alltime" and period ~= "battleground" then return {} end
     local rows, currentWeek = {}, weekKey(K.Native.EpochTime() or 0)
     local stats = K.Storage.GetGuildWorldRanks()
     for key, entry in pairs(stats) do
         if type(entry) == "table" and (not faction or entry.faction == faction) then
             local weekly = type(entry.weekly) == "table" and entry.weekly or {}
-            local hk = period == "weekly" and tonumber(weekly[tostring(currentWeek)]) or entry.lifetime
+            local hk = period == "weekly" and tonumber(weekly[tostring(currentWeek)])
+                or period == "lifetime" and entry.lifetime
+                or period == "alltime" and entry.allTimeHonor
+                or entry.battlegroundHonor
             hk = tonumber(hk) or 0
             local name = type(entry.name) == "string" and entry.name or key
             if hk > 0 then rows[#rows + 1] = { member = name, faction = entry.faction,
@@ -69,7 +75,12 @@ function R.Leaderboard(period, limit, faction)
     end)
     limit = math.max(0, math.min(tonumber(limit) or 25, MAX_RANK_ROWS))
     while #rows > limit do rows[#rows] = nil end
-    for index, row in ipairs(rows) do row.position = index end
+    for index, row in ipairs(rows) do
+        row.position = index
+        if period == "weekly" or period == "lifetime" then
+            row.prestigeTier = index <= 5 and ("R" .. tostring(15 - index)) or nil
+        end
+    end
     return rows
 end
 
@@ -82,6 +93,10 @@ function R.Snapshot()
     local weeklyRows = R.Leaderboard("weekly", MAX_RANK_ROWS)
     local lifetimeRows = R.Leaderboard("lifetime", MAX_RANK_ROWS)
     local weekly, lifetime = ownPosition(weeklyRows, identity.name), ownPosition(lifetimeRows, identity.name)
+    local allTimeRows = R.Leaderboard("alltime", MAX_RANK_ROWS)
+    local battlegroundRows = R.Leaderboard("battleground", MAX_RANK_ROWS)
+    local allTime = ownPosition(allTimeRows, identity.name)
+    local battleground = ownPosition(battlegroundRows, identity.name)
     local profile = K.Storage.GetProfile()
     local rankStats = profile and profile.combat and profile.combat.worldRankStats or {}
     local currentWeek = weekKey(K.Native.EpochTime() or 0)
@@ -95,6 +110,13 @@ function R.Snapshot()
         reason = available and nil or "No synchronized World honorable-kill rank is available yet.",
         weekly = { hk = weeklyCount, position = weekly and weekly.position or nil, of = #weeklyRows },
         lifetime = { hk = rankStats.lifetime or 0, position = lifetime and lifetime.position or nil, of = #lifetimeRows },
+        allContext = { honorKills = rankStats.allTimeHonor or 0, position = allTime and allTime.position or nil, of = #allTimeRows },
+        battleground = { honorKills = rankStats.battlegroundHonor or 0,
+            position = battleground and battleground.position or nil, of = #battlegroundRows },
+        prestige = { system = "KWC World HK leaderboard top five",
+            weeklyTier = weekly and weekly.prestigeTier or nil, lifetimeTier = lifetime and lifetime.prestigeTier or nil },
+        nativeHonorBanner = identity.faction and K.Native.GetPvPRank() ~= nil
+            and { faction = identity.faction, rank = K.Native.GetPvPRank() } or nil,
         honorRank = K.Native.GetPvPRank(), stale = stale,
         period = "KWC Monday UTC week; lifetime counts are observed by KWC"
     }
@@ -136,12 +158,15 @@ local function onPacket(kind, sender, fields)
         if not (member and memberKey(member) == memberKey(sender) and faction == identity.faction
             and updated and now and updated <= now + 300 and updated >= now - 315360000) then return end
         if K.Storage.MergeGuildWorldRank(member, faction, fields.lifetime, fields.week,
-            fields.weekly, fields.highwater, updated) then K.Emit("RANKINGS_CHANGED") end
+            fields.weekly, fields.highwater, updated, fields.alltime, fields.bghk) then K.Emit("RANKINGS_CHANGED") end
     end
 end
 
 K.On("COMBAT_KILL", function(record)
-    if record and record.honorObserved == true and record.context == "WORLD" then addWorldKill(record) end
+    if record and record.honorObserved == true then
+        if record.context == "WORLD" then addWorldKill(record)
+        elseif K.Storage.GetGuildScope() then R.PublishOwn(); K.Emit("RANKINGS_CHANGED") end
+    end
 end)
 K.On("PACKET", onPacket)
 K.On("TRANSPORT_READY", function() R.PublishOwn(); R.RequestSync() end)

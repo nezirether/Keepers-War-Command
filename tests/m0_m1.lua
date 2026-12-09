@@ -88,7 +88,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 4 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 5 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -206,6 +206,10 @@ now = now + 5
 local bg = KWCNext.Combat.OnHonorMessage("You have slain Battleground Rival!")
 check("battleground totals remain separate", bg and bg.context == "BATTLEGROUND"
     and KWCNext.Combat.Statistics().battlegroundKills == 1 and KWCNext.Combat.Statistics().currentWorldKillStreak == 1)
+check("all-context and battleground honor counters remain separate from World totals",
+    KWCNext.Storage.GetLocalWorldRank().allTimeHonor == KWCNext.Combat.Statistics().honorKills
+        and KWCNext.Storage.GetLocalWorldRank().battlegroundHonor == 1
+        and KWCNext.Storage.GetLocalWorldRank().lifetime == KWCNext.Combat.Statistics().worldHonorKills)
 function IsInInstance() return nil end
 GetInstanceInfo = nil
 now = now + 5
@@ -381,12 +385,15 @@ local afterReplay = 0
 for _, row in ipairs(afterReplayRows) do if row.member == "Grom Warcry" then afterReplay = row.hk end end
 check("guild World HK events are sender-bound and deduplicated across packet sessions", firstPeerRank and replayPeerRank
     and gromCount == 1 and afterReplay == 1)
-local peerRankSnapshot = "N1|WORLD_RANK_SNAPSHOT|" .. bountyScope .. "|peer-rank-snapshot-1|1796760000|faction=Horde&highwater=99&lifetime=10&member=Grom%20Warcry&updated="
+local peerRankSnapshot = "N1|WORLD_RANK_SNAPSHOT|" .. bountyScope .. "|peer-rank-snapshot-1|1796760000|alltime=14&bghk=4&faction=Horde&highwater=99&lifetime=10&member=Grom%20Warcry&updated="
     .. rankAt .. "&week=" .. rankWeek .. "&weekly=4"
 local peerRankSnapReceived = KWCNext.Transport.Receive("KWCNEXT", peerRankSnapshot, "GUILD", "Grom Warcry")
 check("peer rank snapshots merge monotonically under their own identity", peerRankSnapReceived
     and KWCNext.Rankings.Leaderboard("lifetime", 10)[1].member == "Grom Warcry"
-    and KWCNext.Rankings.Leaderboard("lifetime", 10)[1].hk == 10)
+    and KWCNext.Rankings.Leaderboard("lifetime", 10)[1].hk == 10
+    and KWCNext.Rankings.Leaderboard("lifetime", 10)[1].prestigeTier == "R14"
+    and KWCNext.Rankings.Leaderboard("alltime", 10)[1].hk == 14
+    and KWCNext.Rankings.Leaderboard("battleground", 10)[1].hk == 4)
 local spoofRank = peerRankSnapshot:gsub("peer%-rank%-snapshot%-1", "peer-rank-snapshot-spoof"):gsub("Grom%%20Warcry", "Ash%%20Ember")
 local ownLifetimeBeforeSpoof = KWCNext.Storage.GetGuildWorldRanks()["ash ember"].lifetime
 local spoofTransportAccepted = KWCNext.Transport.Receive("KWCNEXT", spoofRank, "GUILD", "Grom Warcry")
@@ -394,7 +401,10 @@ check("peer rank snapshot cannot assign totals to another guild member", spoofTr
     and spoofRank:find("member=Ash%20Ember", 1, true)
     and KWCNext.Storage.GetGuildWorldRanks()["ash ember"].lifetime == ownLifetimeBeforeSpoof)
 check("personal rank keeps KWC weekly/lifetime totals separate from native honor rank", presented.Snapshot().rank.available
-    and presented.Snapshot().rank.honorRank == 6 and presented.Snapshot().rank.lifetime.hk >= 1)
+    and presented.Snapshot().rank.honorRank == 6 and presented.Snapshot().rank.lifetime.hk >= 1
+    and presented.Snapshot().rank.prestige.lifetimeTier == "R13"
+    and presented.Snapshot().rank.nativeHonorBanner.faction == "Horde"
+    and presented.Snapshot().rank.nativeHonorBanner.rank == 6)
 local ashStats = KWCNext.Storage.GetGuildWorldRanks()["ash ember"]
 KWCNext.Storage.MergeGuildWorldRank("Zug Zog", "Horde", ashStats.lifetime, tonumber(rankWeek),
     ashStats.weekly[rankWeek] or 0, 100, tonumber(rankAt))
@@ -444,9 +454,10 @@ KWCNextDB = migrated
 KWCNext.state.readOnly = false
 local migrationReady = KWCNext.Storage.Initialize()
 check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
-    and migrated.schema == 4 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and migrated.schema == 5 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
     and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1
+    and KWCNext.Storage.GetLocalWorldRank().allTimeHonor == 1
     and #KWCNext.Storage.GetGuildData(false).deaths == 1 and #KWCNext.Storage.GetWorldDeaths() == 0)
 
 local futureData = { schema = 99, keep = "untouched" }

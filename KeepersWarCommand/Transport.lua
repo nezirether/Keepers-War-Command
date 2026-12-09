@@ -29,7 +29,7 @@ local fieldsByKind = {
         state = true, member = true, owner = true },
     WORLD_HK = { id = true, member = true, faction = true, at = true },
     WORLD_RANK_SNAPSHOT = { member = true, faction = true, lifetime = true, week = true,
-        weekly = true, highwater = true, updated = true },
+        weekly = true, highwater = true, updated = true, alltime = true, bghk = true },
     WORLD_DEATH = { id = true, member = true, faction = true, at = true }
 }
 

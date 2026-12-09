@@ -22,7 +22,7 @@ local MAX_GUILD_BOUNTIES = 200
 local MAX_GUILD_RANK_EVENTS = 5000
 local MAX_ENEMY_DOSSIERS = 1500
 local MAX_GUILD_SIGHTINGS = 500
-local CURRENT_SCHEMA = 4
+local CURRENT_SCHEMA = 5
 
 local function weekKey(epoch)
     -- KWC uses a deterministic UTC Monday week; this is not Blizzard's reset clock.
@@ -38,6 +38,9 @@ local function cleanRankStats(stats, at)
     if type(stats) ~= "table" then stats = { lifetime = 0, weekly = {}, highwater = 0 } end
     if type(stats.weekly) ~= "table" then stats.weekly = {} end
     stats.lifetime = math.max(0, math.floor(tonumber(stats.lifetime) or 0))
+    stats.allTimeHonor = math.max(0, math.floor(tonumber(stats.allTimeHonor) or 0))
+    stats.battlegroundHonor = math.max(0, math.floor(tonumber(stats.battlegroundHonor) or 0))
+    stats.battlegroundHonor = math.min(stats.battlegroundHonor, stats.allTimeHonor)
     stats.highwater = math.max(0, math.floor(tonumber(stats.highwater) or 0))
     trimWeekly(stats.weekly, weekKey(at))
     return stats
@@ -106,7 +109,7 @@ function S.Initialize()
             identity = { name = identity.name, realm = identity.realm, faction = identity.faction },
             preferences = {},
             combat = { kills = {}, deaths = {}, worldStreak = { current = 0, best = 0 },
-                worldRankStats = { lifetime = 0, weekly = {}, highwater = 0 } },
+                worldRankStats = { lifetime = 0, weekly = {}, highwater = 0, allTimeHonor = 0, battlegroundHonor = 0 } },
             enemies = {},
             enemyAliases = {},
             watchlist = {},
@@ -141,14 +144,30 @@ function S.Initialize()
     if type(profile.combat.worldStreak.best) ~= "number" or profile.combat.worldStreak.best < 0 then profile.combat.worldStreak.best = 0 end
     if type(profile.metadata.nextId) ~= "number" then profile.metadata.nextId = 0 end
     if profile.combat.worldRankStats == nil then
-        profile.combat.worldRankStats = { lifetime = 0, weekly = {}, highwater = 0 }
+        profile.combat.worldRankStats = { lifetime = 0, weekly = {}, highwater = 0, allTimeHonor = 0, battlegroundHonor = 0 }
         for _, kill in ipairs(profile.combat.kills) do
-            if type(kill) == "table" and kill.honorObserved == true and kill.context == "WORLD" and type(kill.observedAt) == "number" then
-                profile.combat.worldRankStats.lifetime = profile.combat.worldRankStats.lifetime + 1
-                local key = tostring(weekKey(kill.observedAt))
-                profile.combat.worldRankStats.weekly[key] = (profile.combat.worldRankStats.weekly[key] or 0) + 1
+            if type(kill) == "table" and kill.honorObserved == true then
+                profile.combat.worldRankStats.allTimeHonor = profile.combat.worldRankStats.allTimeHonor + 1
+                if kill.context == "BATTLEGROUND" then
+                    profile.combat.worldRankStats.battlegroundHonor = profile.combat.worldRankStats.battlegroundHonor + 1
+                elseif kill.context == "WORLD" and type(kill.observedAt) == "number" then
+                    profile.combat.worldRankStats.lifetime = profile.combat.worldRankStats.lifetime + 1
+                    local key = tostring(weekKey(kill.observedAt))
+                    profile.combat.worldRankStats.weekly[key] = (profile.combat.worldRankStats.weekly[key] or 0) + 1
+                end
             end
         end
+    end
+    if profile.combat.worldRankStats.allTimeHonor == nil or profile.combat.worldRankStats.battlegroundHonor == nil then
+        local allTime, battleground = 0, 0
+        for _, kill in ipairs(profile.combat.kills) do
+            if type(kill) == "table" and kill.honorObserved == true then
+                allTime = allTime + 1
+                if kill.context == "BATTLEGROUND" then battleground = battleground + 1 end
+            end
+        end
+        if profile.combat.worldRankStats.allTimeHonor == nil then profile.combat.worldRankStats.allTimeHonor = allTime end
+        if profile.combat.worldRankStats.battlegroundHonor == nil then profile.combat.worldRankStats.battlegroundHonor = battleground end
     end
     if type(profile.combat.worldRankStats) ~= "table" then
         K.state.readOnly = true
@@ -373,16 +392,20 @@ function S.ApplyWorldStreakEvent(kind, context, honorObserved)
     local streak = profile.combat.worldStreak
     if kind == "death" and context == "WORLD" then
         streak.current = 0
-    elseif kind == "kill" and context == "WORLD" and honorObserved == true then
-        streak.current = streak.current + 1
-        if streak.current > streak.best then streak.best = streak.current end
-        local at = K.Native.EpochTime()
+    elseif kind == "kill" and honorObserved == true then
         local stats = profile.combat.worldRankStats
-        stats.lifetime = stats.lifetime + 1
-        if type(at) == "number" then
-            local key = tostring(weekKey(at))
-            stats.weekly[key] = (tonumber(stats.weekly[key]) or 0) + 1
-            trimWeekly(stats.weekly, weekKey(at))
+        stats.allTimeHonor = stats.allTimeHonor + 1
+        if context == "BATTLEGROUND" then stats.battlegroundHonor = stats.battlegroundHonor + 1 end
+        if context == "WORLD" then
+            streak.current = streak.current + 1
+            if streak.current > streak.best then streak.best = streak.current end
+            local at = K.Native.EpochTime()
+            stats.lifetime = stats.lifetime + 1
+            if type(at) == "number" then
+                local key = tostring(weekKey(at))
+                stats.weekly[key] = (tonumber(stats.weekly[key]) or 0) + 1
+                trimWeekly(stats.weekly, weekKey(at))
+            end
         end
     end
     return streak
@@ -413,6 +436,7 @@ function S.AddGuildWorldKill(event)
     local counter = tonumber(event.counter) or 0
     if counter > stats.highwater then
         stats.lifetime = stats.lifetime + 1
+        stats.allTimeHonor = stats.allTimeHonor + 1
         local key = tostring(weekKey(event.at))
         stats.weekly[key] = (tonumber(stats.weekly[key]) or 0) + 1
         trimWeekly(stats.weekly, weekKey(event.at))
@@ -423,17 +447,21 @@ function S.AddGuildWorldKill(event)
     return true
 end
 
-function S.MergeGuildWorldRank(memberName, faction, lifetime, week, weekly, highwater, updatedAt)
+function S.MergeGuildWorldRank(memberName, faction, lifetime, week, weekly, highwater, updatedAt, allTimeHonor, battlegroundHonor)
     local data = S.GetGuildData()
     local member = K.Native.NormalizeName(memberName)
     lifetime, week, weekly, highwater = tonumber(lifetime), tonumber(week), tonumber(weekly), tonumber(highwater)
     updatedAt = tonumber(updatedAt)
+    allTimeHonor = allTimeHonor ~= nil and tonumber(allTimeHonor) or nil
+    battlegroundHonor = battlegroundHonor ~= nil and tonumber(battlegroundHonor) or nil
     local now = K.Native.EpochTime()
     local currentWeek = now and weekKey(now)
     if not data or not member or type(faction) ~= "string" or not lifetime or not week or not weekly or not highwater
         or faction ~= "Horde" and faction ~= "Alliance"
         or lifetime < 0 or lifetime > 1000000000 or week ~= math.floor(week) or weekly < 0 or weekly > lifetime
         or highwater < 0 or highwater > 1000000000 or updatedAt and (not now or updatedAt > now + 300 or updatedAt < now - 315360000)
+        or allTimeHonor and (allTimeHonor < lifetime or allTimeHonor > 1000000000 or allTimeHonor ~= math.floor(allTimeHonor))
+        or battlegroundHonor and (battlegroundHonor < 0 or battlegroundHonor > (allTimeHonor or lifetime) or battlegroundHonor ~= math.floor(battlegroundHonor))
         or currentWeek and (week < currentWeek - 52 or week > currentWeek) then return false end
     local stats = cleanRankStats(data.rankStats[member], updatedAt or now or 0)
     stats.name = memberName
@@ -441,6 +469,8 @@ function S.MergeGuildWorldRank(memberName, faction, lifetime, week, weekly, high
     local key = tostring(math.floor(week))
     stats.weekly[key] = math.max(tonumber(stats.weekly[key]) or 0, math.floor(weekly))
     stats.highwater = math.max(stats.highwater, math.floor(highwater))
+    if allTimeHonor then stats.allTimeHonor = math.max(stats.allTimeHonor, math.floor(allTimeHonor)) end
+    if battlegroundHonor then stats.battlegroundHonor = math.max(stats.battlegroundHonor, math.floor(battlegroundHonor)) end
     stats.faction = faction
     stats.updatedAt = updatedAt or now
     data.rankStats[member] = stats
