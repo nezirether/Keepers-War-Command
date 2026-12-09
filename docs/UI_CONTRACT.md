@@ -37,10 +37,11 @@ personalCombat = { { id, kind="kill|death", opponent=nil|string,
   observedAt=unixSeconds|nil, context="WORLD|BATTLEGROUND|ARENA|INSTANCE|UNKNOWN",
   evidence="CHAT_MSG_COMBAT_HONOR_GAIN|PLAYER_DEAD", honorObserved=boolean,
   revenge=boolean, avengedGuildmate=boolean, status="observed" } },
-combatStats = { kills, deaths, worldKills, battlegroundKills, unknownContextKills }
+combatStats = { kills, deaths, honorKills, worldKills, worldHonorKills, battlegroundKills,
+  unknownContextKills, currentWorldKillStreak, bestWorldKillStreak }
 ```
 
-`opponent` is nil when the native event does not identify the attacker. A `PLAYER_DEAD` event alone does not prove who caused the death; it must not be joined to an unrelated kill. Revenge and guild avenge are false unless a verified matching death record exists. The native client must establish any supported attacker evidence before these fields can become true.
+`opponent` is nil when the native event does not identify the attacker. A `PLAYER_DEAD` event alone does not prove who caused the death; it must not be joined to an unrelated kill. Revenge and guild avenge are false unless a verified matching death record exists. The native client must establish any supported attacker evidence before these fields can become true. World kill streaks count explicit honor-kill messages only in verified WORLD context and reset on a recorded WORLD death; no historic streak is reconstructed from ambiguous saved data.
 
 ### Engine settings schema 2
 Persistent boolean preferences owned by the engine: `shareOwnLocation=false`, `shareDeathAlerts=false`, `shareEnemySightings=false`, `streamerMode=false`, and `quietMode=false`. Guild enemy sighting transmission requires both `shareEnemySightings` and `shareOwnLocation`: a reported zone also identifies the scout's approximate location. Neither preference controls whether local dossiers are recorded. Private notes are never synchronized. The Presenter currently needs an additive validated `settings` field and named setting actions before a Settings screen can edit these values; slash commands remain available meanwhile.

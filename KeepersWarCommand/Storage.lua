@@ -84,7 +84,7 @@ function S.Initialize()
         db.profiles[key] = {
             identity = { name = identity.name, realm = identity.realm, faction = identity.faction },
             preferences = {},
-            combat = { kills = {}, deaths = {} },
+            combat = { kills = {}, deaths = {}, worldStreak = { current = 0, best = 0 } },
             enemies = {},
             enemyAliases = {},
             watchlist = {},
@@ -109,6 +109,14 @@ function S.Initialize()
         K.state.diagnostics[#K.state.diagnostics + 1] = "Combat history is malformed; data was preserved."
         return false
     end
+    if profile.combat.worldStreak == nil then profile.combat.worldStreak = { current = 0, best = 0 } end
+    if type(profile.combat.worldStreak) ~= "table" then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "Combat streak data is malformed; data was preserved."
+        return false
+    end
+    if type(profile.combat.worldStreak.current) ~= "number" or profile.combat.worldStreak.current < 0 then profile.combat.worldStreak.current = 0 end
+    if type(profile.combat.worldStreak.best) ~= "number" or profile.combat.worldStreak.best < 0 then profile.combat.worldStreak.best = 0 end
     if type(profile.metadata.nextId) ~= "number" then profile.metadata.nextId = 0 end
     for name, value in pairs(PROFILE_DEFAULTS) do
         if profile.preferences[name] == nil then profile.preferences[name] = value end
@@ -307,6 +315,22 @@ function S.GetCombatRecords(kind)
     if kind == "kill" then return profile.combat.kills end
     if kind == "death" then return profile.combat.deaths end
     return { kills = profile.combat.kills, deaths = profile.combat.deaths }
+end
+
+function S.GetWorldStreak()
+    return profile and profile.combat and profile.combat.worldStreak or { current = 0, best = 0 }
+end
+
+function S.ApplyWorldStreakEvent(kind, context, honorObserved)
+    if not S.IsReady() then return nil end
+    local streak = profile.combat.worldStreak
+    if kind == "death" and context == "WORLD" then
+        streak.current = 0
+    elseif kind == "kill" and context == "WORLD" and honorObserved == true then
+        streak.current = streak.current + 1
+        if streak.current > streak.best then streak.best = streak.current end
+    end
+    return streak
 end
 
 function S.PutCall(call)

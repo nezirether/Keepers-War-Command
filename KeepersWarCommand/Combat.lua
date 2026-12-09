@@ -63,6 +63,9 @@ local function recordKill(opponent, evidence)
         status = "observed"
     }
     if not K.Storage.AddCombatRecord("kill", record) then return nil, "could not persist combat record" end
+    local streak = K.Storage.ApplyWorldStreakEvent("kill", context, record.honorObserved)
+    record.currentWorldStreak = streak and streak.current or nil
+    record.bestWorldStreak = streak and streak.best or nil
     if relation.personalDeath then
         relation.personalDeath.revengeKillId = id
         relation.personalDeath.revengeCreditedAt = now
@@ -147,6 +150,7 @@ local function recordDeath(opponent, evidence)
         status = "observed"
     }
     if not K.Storage.AddCombatRecord("death", record) then return nil, "could not persist combat record" end
+    K.Storage.ApplyWorldStreakEvent("death", context, false)
     K.Emit("COMBAT_DEATH", record)
     return record
 end
@@ -159,15 +163,21 @@ end
 
 function C.Statistics()
     local records = K.Storage.GetCombatRecords()
-    local result = { kills = 0, deaths = 0, worldKills = 0, battlegroundKills = 0, unknownContextKills = 0 }
+    local result = { kills = 0, deaths = 0, honorKills = 0, worldKills = 0, worldHonorKills = 0,
+        battlegroundKills = 0, unknownContextKills = 0 }
     for i = 1, #records.kills do
         local record = records.kills[i]
         result.kills = result.kills + 1
+        if record.honorObserved == true then result.honorKills = result.honorKills + 1 end
         if record.context == "WORLD" then result.worldKills = result.worldKills + 1
+            if record.honorObserved == true then result.worldHonorKills = result.worldHonorKills + 1 end
         elseif record.context == "BATTLEGROUND" then result.battlegroundKills = result.battlegroundKills + 1
         elseif record.context == "UNKNOWN" then result.unknownContextKills = result.unknownContextKills + 1 end
     end
     result.deaths = #records.deaths
+    local streak = K.Storage.GetWorldStreak()
+    result.currentWorldKillStreak = streak.current
+    result.bestWorldKillStreak = streak.best
     return result
 end
 
@@ -187,6 +197,8 @@ function C.GetRecent(limit)
                 honorObserved = record.honorObserved == true,
                 revenge = record.revenge == true,
                 avengedGuildmate = record.avengedGuildmate == true,
+                currentWorldStreak = record.currentWorldStreak,
+                bestWorldStreak = record.bestWorldStreak,
                 status = record.status
             }
         end

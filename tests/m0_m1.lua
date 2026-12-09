@@ -191,11 +191,13 @@ local first = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
 now = now + 1
 local duplicate = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
 check("localized honor evidence deduplicates across fixed time-bucket boundaries", first ~= nil and duplicate == nil)
+check("eligible World honorable kill advances a persistent streak once", first and KWCNext.Combat.Statistics().currentWorldKillStreak == 1
+    and KWCNext.Combat.Statistics().bestWorldKillStreak == 1)
 function IsInInstance() return true, "pvp" end
 now = now + 5
 local bg = KWCNext.Combat.OnHonorMessage("You have slain Battleground Rival!")
 check("battleground totals remain separate", bg and bg.context == "BATTLEGROUND"
-    and KWCNext.Combat.Statistics().battlegroundKills == 1)
+    and KWCNext.Combat.Statistics().battlegroundKills == 1 and KWCNext.Combat.Statistics().currentWorldKillStreak == 1)
 function IsInInstance() return nil end
 GetInstanceInfo = nil
 now = now + 5
@@ -229,12 +231,16 @@ now = now + 5
 local repeatedRevenge = KWCNext.Combat.OnHonorMessage("You have slain Revenge Target!")
 check("one prior death cannot award repeated revenge or avenge credit", repeatedRevenge
     and not repeatedRevenge.revenge and not repeatedRevenge.avengedGuildmate)
+check("World kill streak counts only honor events and keeps a best record", KWCNext.Combat.Statistics().currentWorldKillStreak == 3
+    and KWCNext.Combat.Statistics().bestWorldKillStreak == 3 and KWCNext.Combat.Statistics().worldHonorKills >= 3)
 
 local before = #KWCNext.Storage.GetCombatRecords("death")
 fire("PLAYER_DEAD")
 now = now + 1
 fire("PLAYER_DEAD")
 check("death events persist locally and deduplicate", #KWCNext.Storage.GetCombatRecords("death") == before + 1)
+check("World death resets current but preserves best kill streak", KWCNext.Combat.Statistics().currentWorldKillStreak == 0
+    and KWCNext.Combat.Statistics().bestWorldKillStreak == 3)
 
 KWCNext.Storage.SetPreference("shareDeathAlerts", true)
 now = now + 10
