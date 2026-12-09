@@ -130,6 +130,12 @@ function B.Snapshot(options)
             query = bountyQuery, status = bountyStatus,
             mineOnly = options.bountyMineOnly == true, offset = bountyOffset })
     end
+    local recruitmentLimit = boundedInteger(options.recruitmentLimit, 100, 1, 100)
+    local contactOffset = boundedInteger(options.contactOffset, 0, 0, 1000)
+    local dncOffset = boundedInteger(options.dncOffset, 0, 0, 1000)
+    local recruitment = K.Recruitment and K.Recruitment.Snapshot({ limit = recruitmentLimit,
+        contactOffset = contactOffset, dncOffset = dncOffset })
+        or { cooldownSeconds = 259200, contacts = {}, dnc = {} }
     local active = K.Response.ListRecentCalls(25)
     local calls = {}
     for index = 1, math.min(#active, 25) do calls[#calls + 1] = B.CallSnapshot(active[index]) end
@@ -150,7 +156,7 @@ function B.Snapshot(options)
         guildAddonPeers = K.Transport and K.Transport.GuildPeers(100) or {},
         guild = K.Transport and K.Transport.GuildSnapshot(100) or { members = {}, count = 0, evidence = "unavailable" },
         operations = K.Operations and K.Operations.Snapshot(25) or {},
-        recruitment = K.Recruitment and K.Recruitment.Snapshot() or { cooldownSeconds = 259200, contacts = {}, dnc = {} },
+        recruitment = recruitment,
         tactical = K.TacticalMap and K.TacticalMap.Snapshot() or { mode = "receive-only", callPins = {}, sightings = {} },
         rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." },
         rankings = { period = rankPeriod, faction = rankFaction, limit = rankLimit,

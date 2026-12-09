@@ -7,6 +7,7 @@ K.Recruitment = R
 
 local COOLDOWN = 72 * 60 * 60
 local MAX_SYNC_PER_KIND = 4
+local MAX_RECORDS = 1000
 local replies = {}
 local lastSyncRequest = -100
 
@@ -19,6 +20,11 @@ end
 local function key(name) return K.Native.NormalizeName(name) end
 local function current() return K.Native.EpochTime() end
 local function recruitmentData() return K.Storage.GetRecruitmentData() end
+local function boundedInteger(value, default, minimum, maximum)
+    value = tonumber(value)
+    if not value or value ~= value or value == math.huge or value == -math.huge then return default end
+    return math.max(minimum, math.min(math.floor(value), maximum))
+end
 local function send(action, target, at, member)
     return K.Transport.Send("RECRUITMENT_UPDATE", { action = action, target = target,
         at = tostring(at), member = member })
@@ -92,28 +98,48 @@ function R.RemoveDNC(target)
     return true, sent and nil or ("removal saved locally; guild sync failed: " .. tostring(detail))
 end
 
-function R.ListContacts(limit)
+function R.ListContacts(limit, offset)
     local data, rows = recruitmentData(), {}
     for _, record in pairs(data and data.contacts or {}) do if type(record) == "table" then rows[#rows + 1] = record end end
-    table.sort(rows, function(a, b) return (a.at or 0) > (b.at or 0) end)
-    limit = math.max(0, math.min(tonumber(limit) or 100, 500))
-    while #rows > limit do rows[#rows] = nil end
-    return rows
+    table.sort(rows, function(a, b)
+        if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) > (b.at or 0) end
+        return string.lower(a.target or "") < string.lower(b.target or "")
+    end)
+    local total = #rows
+    limit, offset = boundedInteger(limit, 100, 0, MAX_RECORDS), boundedInteger(offset, 0, 0, MAX_RECORDS)
+    local page = {}
+    for index = offset + 1, math.min(total, offset + limit) do page[#page + 1] = rows[index] end
+    return page, total
 end
 
-function R.ListDNC(includeRemoved, limit)
+function R.ListDNC(includeRemoved, limit, offset)
     local data, rows = recruitmentData(), {}
     for _, record in pairs(data and data.dnc or {}) do
         if type(record) == "table" and (includeRemoved or record.status ~= "REMOVED") then rows[#rows + 1] = record end
     end
-    table.sort(rows, function(a, b) return (a.at or 0) > (b.at or 0) end)
-    limit = math.max(0, math.min(tonumber(limit) or 100, 500))
-    while #rows > limit do rows[#rows] = nil end
-    return rows
+    table.sort(rows, function(a, b)
+        if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) > (b.at or 0) end
+        return string.lower(a.target or "") < string.lower(b.target or "")
+    end)
+    local total = #rows
+    limit, offset = boundedInteger(limit, 100, 0, MAX_RECORDS), boundedInteger(offset, 0, 0, MAX_RECORDS)
+    local page = {}
+    for index = offset + 1, math.min(total, offset + limit) do page[#page + 1] = rows[index] end
+    return page, total
 end
 
-function R.Snapshot()
-    return { cooldownSeconds = COOLDOWN, contacts = R.ListContacts(100), dnc = R.ListDNC(false, 100),
+function R.Snapshot(options)
+    options = type(options) == "table" and options or {}
+    local limit = boundedInteger(options.limit, 100, 1, 100)
+    local contactOffset = boundedInteger(options.contactOffset, 0, 0, MAX_RECORDS)
+    local dncOffset = boundedInteger(options.dncOffset, 0, 0, MAX_RECORDS)
+    local contacts, contactTotal = R.ListContacts(limit, contactOffset)
+    local dnc, dncTotal = R.ListDNC(false, limit, dncOffset)
+    return { cooldownSeconds = COOLDOWN, contacts = contacts, dnc = dnc,
+        contactsPage = { limit = limit, offset = contactOffset, total = contactTotal,
+            hasMore = contactOffset + #contacts < contactTotal },
+        dncPage = { limit = limit, offset = dncOffset, total = dncTotal,
+            hasMore = dncOffset + #dnc < dncTotal },
         evidence = "guild-member-reported" }
 end
 

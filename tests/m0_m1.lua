@@ -151,6 +151,22 @@ check("permanent guild DNC blocks contact independently of cooldown", dncAdded a
     and dncReason == "candidate is on the guild Do Not Contact list")
 check("officer cannot remove permanent DNC without guild leader authority",
     not KWCNext.Recruitment.RemoveDNC("Do Not Contact Candidate"))
+for index = 1, 3 do
+    KWCNext.Storage.RecordRecruitContact({ target = "Paging Contact " .. index, at = KWCNext.Native.EpochTime() - index,
+        member = "Ash Ember", evidence = "officer-reported" })
+    KWCNext.Storage.SetRecruitDNC({ target = "Paging DNC " .. index, at = KWCNext.Native.EpochTime() - index,
+        member = "Ash Ember", status = "ACTIVE", evidence = "officer-reported" })
+end
+local recruitmentPage1 = uiNamespace.EngineBridge.Snapshot({ recruitmentLimit = 2 }).recruitment
+local recruitmentPage2 = uiNamespace.EngineBridge.Snapshot({ recruitmentLimit = 2,
+    contactOffset = 2.8, dncOffset = 2.8 }).recruitment
+check("recruitment snapshots page all bounded contacts and DNC with stable totals",
+    recruitmentPage1.contactsPage.total == 4 and recruitmentPage1.contactsPage.hasMore
+        and #recruitmentPage1.contacts == 2 and recruitmentPage2.contactsPage.offset == 2
+        and recruitmentPage2.contactsPage.total == recruitmentPage1.contactsPage.total
+        and recruitmentPage1.contacts[1].target ~= recruitmentPage2.contacts[1].target
+        and recruitmentPage1.dncPage.total == 4 and recruitmentPage2.dncPage.offset == 2
+        and #recruitmentPage2.dnc == 2 and recruitmentPage2.dnc[1].target ~= recruitmentPage1.dnc[1].target)
 
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
@@ -612,7 +628,7 @@ check("CTA recovery snapshot is bounded and retains the scheduled owner", operat
 local leaderRemovedDNC = KWCNext.Recruitment.RemoveDNC("Restricted Candidate")
 local afterDNCRemoval = KWCNext.Recruitment.CanContact("Restricted Candidate")
 check("guild leader can remove a permanent DNC using a retained tombstone", leaderRemovedDNC and afterDNCRemoval
-    and #KWCNext.Recruitment.ListDNC(false) == 1)
+    and #KWCNext.Recruitment.ListDNC(false) == 4)
 
 local legacyHKAt = KWCNext.Native.EpochTime() - 10
 local migrated = { schema = 1, profiles = {
