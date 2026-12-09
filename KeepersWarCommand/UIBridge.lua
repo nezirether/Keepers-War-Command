@@ -82,7 +82,7 @@ function B.Snapshot()
         personalCombat = K.Combat.GetRecent(30),
         combatStats = K.Combat.Statistics(),
         bounties = K.Bounties and K.Bounties.Snapshot(25) or {},
-        rank = { available = false, reason = "World PvP rankings are not available in this milestone." }
+        rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." }
     }
 end
 
@@ -163,6 +163,15 @@ K.On("CALL_CHANGED", function(call, reason)
     end
 end)
 K.On("BOUNTY_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("RANKINGS_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("COMBAT_KILL", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("COMBAT_DEATH", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("OPEN_HOME", function()

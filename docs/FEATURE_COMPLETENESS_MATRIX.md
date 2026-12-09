@@ -1,0 +1,81 @@
+# KWC clean-slate engineering completeness matrix
+
+Updated 2026-12-09 from `kwc/clean-slate` source. “Implemented” means present in this branch and covered by a local deterministic check; it does not mean owner acceptance or native-client verification. No feature below is approved for public release by this matrix.
+
+Status key:
+
+- **Implemented (simulated):** code and focused tests exist; Forever-client behavior remains unverified.
+- **Partial:** some contract or local behavior exists, but a required path is incomplete.
+- **Missing:** no implementation in this clean-slate source.
+- **Native verification required:** must be exercised in the actual Forever 1.60.1 client.
+- **Unavailable evidence/API:** feature cannot be claimed from current supported evidence.
+
+## M0 — Native runtime, persistence, and transport
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Forever 1.60.1 adapter, guarded optional API calls | Partial; native verification required | `Runtime.lua` wraps available API calls and records API availability. Actual API/event availability has not been checked in the game client. |
+| Character name, realm, faction, class, race, level, GUID, honor rank | Implemented (simulated); native verification required | Player adapter reads the 1.60.1-era globals when present. Unavailable values remain nil. |
+| Opposing-player identity from target/mouseover/nameplate | Partial; native verification required | Target/mouseover and conditionally registered nameplate events call guarded `UnitIsPlayer`, `UnitFactionGroup`, `UnitGUID`, `UnitRace`, `UnitClass`, etc. Nameplate event support and native returned values still need client verification. |
+| Versioned SavedVariables and first-use profile | Implemented (simulated) | New root `KWCNextDB`; schemas 1 and 2 migrate to schema 3 with dossier and rank aggregates without deleting combat or guild data. Unsupported future schemas open read-only. |
+| Guild partition isolation and switch recovery | Implemented (simulated) | Partitions key by realm+guild; pending outgoing packets are dropped on guild switch. Focused test covers switch isolation and stale-queue drop. |
+| Bounded, sender-validated communication | Partial | 235-byte packets, strict field schemas, GUILD-only, roster-member validation, per-sender rate cap, send queue cap, event replay cache 256 and send throttle. Calls, active bounty snapshots, consented sightings, and own-member rank aggregates synchronize; this is not a complete guild state ledger. |
+| Mixed-version handling | Partial; native verification required | New message kinds are rejected by older code while existing protocol messages keep their version; live cross-version clients have not been tested. |
+| Addon version/peer discovery | Partial | HELLO sends build/faction, peer versions are cached in memory. No durable roster/version presentation or compatibility UX. |
+| Durable full synchronization/recovery | Partial | Active calls recover; up to four active bounty snapshots are served by owner/officer. Dossier sightings sync only by consent. No full offline history convergence or comprehensive recovery state. |
+
+## M1 — Personal combat and rapid response
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Personal kill ledger and honorable-kill distinction | Partial; native verification required | Localized `YOU_HAVE_SLAIN` parsing records credited honor events. This is not proof of all killing blows or assists. |
+| Death ledger and opponent attribution | Partial / unavailable evidence | `PLAYER_DEAD` records a death with unknown attacker. It does not fabricate a killer; verified combat-log final-blow integration is not implemented. |
+| World PvP vs BG/arena/instance separation | Partial; native verification required | Guarded `IsInInstance`/fallback context adapter; local deterministic context checks. Native client truth still required. |
+| Revenge and guild avenge | Partial | Only one eligible, evidence-tagged matching World death can be credited. The current native event feed does not produce verified killer attribution, so real-world credit is normally unavailable. |
+| Assists | Unavailable evidence/API | No verified supported 1.60.1 assist attribution source found; no assists are inferred. |
+| Persistent World honor kill streaks | Implemented (simulated) | Only WORLD honor messages advance; WORLD death resets current while retaining best. Historical ambiguous streaks are not reconstructed. |
+| Emergency backup request and responder states | Implemented (simulated); native verification required | Create/accept/status/close, owner/officer checks, manual outcome, bounded call recovery. Actual guild client convergence and invite APIs unverified. |
+| Calls to Arms operations | Missing | No CTA scheduling/completion model. |
+| Smart Mode, configurable sound, combat deferral/digest | Partial | Quiet mode and limited urgent alert behavior exist. Smart Mode, sound policy, after-combat digest and alert position settings remain incomplete. |
+| Streamer redaction and opt-in location/death sharing | Partial | Local display redaction and explicit location/death flags exist. Privacy policy and native display review remain open. |
+
+## M2 — Enemy intelligence, prestige, and bounties
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Persistent enemy dossiers and encounter history | Implemented (simulated) | Per-character bounded store (1,500), 20 encounters each, GUID-first and name+realm aliases, searchable names/class/race/zone. |
+| Watchlists and private notes | Implemented (simulated) | 100 entries, character-local notes, not included in packets. UI forwarding is awaiting Claude's validated presenter fields. |
+| Native race/class/portrait data | Partial; native verification required | Resolver captures values only from verified opposing unit APIs. Localized honor event supplies only a name; portraits remain unknown without native identity. |
+| Guild sightings | Partial | Optional sync requires both sighting and own-location consent; sender/scope/time/replay validation, no enemy coordinates, no relay. Only 500 recent guild reports retained. |
+| Weekly/lifetime World PvP leaderboards | Partial | Per-profile verified World HK counts, guild event dedup, sender-owned aggregate snapshots, deterministic leaderboard API and KWC Monday UTC week. Counts are reported KWC-observed HKs and need live native/two-client verification; weeks do not claim to follow Blizzard reset time. |
+| Deterministic prestige, faction rank banners, ties | Partial | Name tie-breaks and faction filtering are deterministic; no prestige tiers/banners are implemented. Actual WoW honor rank remains a separate native field with no guessed title. |
+| Open-world death board | Missing | No guild death-board aggregation beyond individual death alerts. |
+| Bounty creation, expiry, pledges/withdrawals | Implemented (simulated), partial recovery | Guild partition; bounded 200 records; active recovery snapshots are limited to four entries and three pledges per entry. |
+| Bounty claim and duplicate reward prevention | Partial | A local claim must match a post-dated World honorable-kill record; local ledger prevents reusing one kill across bounties. Guild claims are member-reported, not remotely proven. |
+| Payout reconciliation | Partial | Owner/officer may record one manual payout per claim; claimant may self-report receipt; disputes are tracked. `receiptVerified` remains false. No trade/gold proof, transfer, or automatic split policy. |
+| Bounty UI contributor balances/actions | Partial | Engine snapshot and bridge exist; presenter currently filters additive ledger fields and has no full pledge/payout controls. Claude owns visual implementation. |
+
+## M3 — Tactical map and guild management
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Native map/minimap integration | Missing; native API availability required | No pins or map integration. |
+| Receive-only/opt-in position sharing | Partial | Own-location sharing is opt-in for calls and required before sharing enemy zones. No received map pins. |
+| Threat intelligence | Partial | Dossiers and time-stamped zone sightings exist; no threat scoring, danger zones or visualization. |
+| Guild roster and addon version tracking | Partial | Current roster/rank lookup and ephemeral HELLO build cache. No durable version roster or stale/offline status model. |
+| Configurable officer permissions | Partial | Guild leader can set rank threshold; no per-feature permissions matrix. |
+| Recruitment, 72-hour contact cooldown, DNC | Missing | No recruitment contact flow or permanent guild-wide DNC storage. |
+| Guild switching | Implemented (simulated) | Current guild store selection and stale queued packet drop; native switching verification required. |
+
+## M4 — Allied operations and final engineering
+
+| Requirement | Status | Evidence / remaining work |
+|---|---|---|
+| Officer-approved allied guild relationships and scoped communications | Missing | No pact, expiration, revocation, or cross-guild transport. |
+| Patrol and escort operations | Missing | No operations state model. |
+| Performance optimization | Partial | Bounded caches, lists, packets and event histories in current modules; no profiling or full-guild performance measurement. |
+| First-use defaults/configuration | Partial | Defaults are privacy-safe; slash commands exist. Settings screen and complete preset configuration are not implemented. |
+| Complete UI integration contract | Partial | Calls/combat, dossiers/watchlist, bounty ledger and World ranks are documented. Guild roster/recruitment, map, operations, settings, and the remaining accepted tab actions still need contracts. |
+| Full public test ZIP and reproducible checksum | Partial | Packaging script validates TOC and ZIP integrity in a local smoke test; no final M0–M4 acceptance ZIP has been created. |
+| Focused/external QA and live multiplayer acceptance | Missing | Simulated tests only. No Forever native test, two-client protocol check, or extended multiplayer gate has run. |
+| Final engineering handoff | Missing | Pending completion, exact-head QA, Claude UI integration and Dot acceptance. |

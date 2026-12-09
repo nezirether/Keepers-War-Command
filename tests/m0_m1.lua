@@ -66,6 +66,7 @@ loadEngine("Combat")
 loadEngine("EnemyIntel")
 loadEngine("RapidResponse")
 loadEngine("Bounties")
+loadEngine("Rankings")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
 assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
@@ -86,7 +87,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 2 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 3 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -102,8 +103,8 @@ check("rank and bounty placeholders stay explicitly unavailable", presented
 
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
-    and call.zone == nil and sent[1] and sent[1].prefix == "KWCNEXT" and sent[1].channel == "GUILD")
-for i = 1, 3 do
+    and call.zone == nil and #sent > 0 and sent[1].prefix == "KWCNEXT" and sent[1].channel == "GUILD")
+for i = 1, 40 do
     now = now + 1
     frames[2].scripts.OnUpdate(frames[2], 1)
 end
@@ -194,6 +195,11 @@ local duplicate = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
 check("localized honor evidence deduplicates across fixed time-bucket boundaries", first ~= nil and duplicate == nil)
 check("eligible World honorable kill advances a persistent streak once", first and KWCNext.Combat.Statistics().currentWorldKillStreak == 1
     and KWCNext.Combat.Statistics().bestWorldKillStreak == 1)
+check("KWC weekly boundaries are deterministic UTC Mondays", KWCNext.Rankings.WeekKey(345600) == 0
+    and KWCNext.Rankings.WeekKey(345599) == -1)
+local ownRankRows = KWCNext.Rankings.Leaderboard("lifetime", 10)
+check("guild World honorable-kill ranking records the local member", #ownRankRows == 1
+    and ownRankRows[1].member == "Ash Ember" and ownRankRows[1].hk == 1)
 function IsInInstance() return true, "pvp" end
 now = now + 5
 local bg = KWCNext.Combat.OnHonorMessage("You have slain Battleground Rival!")
@@ -325,7 +331,7 @@ check("bounty snapshot reaches the presenter with exact money formatting", bount
 local bountyScope = "teldrassil%7Ciron%20wolves"
 local peerBountyAt = tostring(KWCNext.Native.EpochTime())
 local peerOpen = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-open-1|1796760000|action=open&created=" .. peerBountyAt
-    .. "&expires=" .. tostring(tonumber(peerBountyAt) + 3600) .. "&id=peer-bounty-1&realm=Teldrassil&reward=50000&target=Scout"
+    .. "&expires=" .. tostring(tonumber(peerBountyAt) + 3600) .. "&id=peer-bounty-1&owner=Grom%20Warcry&realm=Teldrassil&reward=50000&target=Scout"
 local peerPledge = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-pledge-1|1796760000|action=pledge&amount=15000&at=" .. peerBountyAt .. "&id=peer-bounty-1&member=Grom%20Warcry"
 local peerClaim = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-claim-1|1796760000|action=claim&at=" .. peerBountyAt .. "&claim=peer-claim-1&id=peer-bounty-1&kill=peer-kill-1"
 check("guild bounty open, pledge and claim converge as member-reported records", KWCNext.Transport.Receive("KWCNEXT", peerOpen, "GUILD", "Grom Warcry")
@@ -336,6 +342,52 @@ local peerPayout = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-payout-1|
 check("bounty owner payout sync remains explicitly unverified", KWCNext.Transport.Receive("KWCNEXT", peerPayout, "GUILD", "Grom Warcry")
     and KWCNext.Storage.FindBounty("peer-bounty-1").payouts["peer-claim-1"].status == "REPORTED_PAID"
     and not KWCNext.Storage.FindBounty("peer-bounty-1").payouts["peer-claim-1"].receiptVerified)
+local rankWeek = tostring(KWCNext.Rankings.WeekKey(KWCNext.Native.EpochTime()))
+local rankAt = tostring(KWCNext.Native.EpochTime())
+local peerRankKill = "N1|WORLD_HK|" .. bountyScope .. "|peer-rank-event-1|1796760000|at=" .. rankAt
+    .. "&faction=Horde&id=peer-kill-2&member=Grom%20Warcry"
+local firstPeerRank = KWCNext.Transport.Receive("KWCNEXT", peerRankKill, "GUILD", "Grom Warcry")
+local gromCount = 0
+for _, row in ipairs(KWCNext.Rankings.Leaderboard("lifetime", 10)) do if row.member == "Grom Warcry" then gromCount = row.hk end end
+local replayPeerRank = KWCNext.Transport.Receive("KWCNEXT", peerRankKill:gsub("peer%-rank%-event%-1", "peer-rank-event-2"), "GUILD", "Grom Warcry")
+local afterReplayRows = KWCNext.Rankings.Leaderboard("lifetime", 10)
+local afterReplay = 0
+for _, row in ipairs(afterReplayRows) do if row.member == "Grom Warcry" then afterReplay = row.hk end end
+check("guild World HK events are sender-bound and deduplicated across packet sessions", firstPeerRank and replayPeerRank
+    and gromCount == 1 and afterReplay == 1)
+local peerRankSnapshot = "N1|WORLD_RANK_SNAPSHOT|" .. bountyScope .. "|peer-rank-snapshot-1|1796760000|faction=Horde&highwater=99&lifetime=10&member=Grom%20Warcry&updated="
+    .. rankAt .. "&week=" .. rankWeek .. "&weekly=4"
+local peerRankSnapReceived = KWCNext.Transport.Receive("KWCNEXT", peerRankSnapshot, "GUILD", "Grom Warcry")
+check("peer rank snapshots merge monotonically under their own identity", peerRankSnapReceived
+    and KWCNext.Rankings.Leaderboard("lifetime", 10)[1].member == "Grom Warcry"
+    and KWCNext.Rankings.Leaderboard("lifetime", 10)[1].hk == 10)
+local spoofRank = peerRankSnapshot:gsub("peer%-rank%-snapshot%-1", "peer-rank-snapshot-spoof"):gsub("Grom%%20Warcry", "Ash%%20Ember")
+local ownLifetimeBeforeSpoof = KWCNext.Storage.GetGuildWorldRanks()["ash ember"].lifetime
+local spoofTransportAccepted = KWCNext.Transport.Receive("KWCNEXT", spoofRank, "GUILD", "Grom Warcry")
+check("peer rank snapshot cannot assign totals to another guild member", spoofTransportAccepted
+    and spoofRank:find("member=Ash%20Ember", 1, true)
+    and KWCNext.Storage.GetGuildWorldRanks()["ash ember"].lifetime == ownLifetimeBeforeSpoof)
+check("personal rank keeps KWC weekly/lifetime totals separate from native honor rank", presented.Snapshot().rank.available
+    and presented.Snapshot().rank.honorRank == 6 and presented.Snapshot().rank.lifetime.hk >= 1)
+local ashStats = KWCNext.Storage.GetGuildWorldRanks()["ash ember"]
+KWCNext.Storage.MergeGuildWorldRank("Zug Zog", "Horde", ashStats.lifetime, tonumber(rankWeek),
+    ashStats.weekly[rankWeek] or 0, 100, tonumber(rankAt))
+local tiedRows = KWCNext.Rankings.Leaderboard("lifetime", 20)
+local ashPosition, zugPosition
+for _, row in ipairs(tiedRows) do
+    if row.member == "Ash Ember" then ashPosition = row.position end
+    if row.member == "Zug Zog" then zugPosition = row.position end
+end
+check("equal World HK totals use deterministic alphabetical tie order", ashPosition and zugPosition and ashPosition < zugPosition)
+local bountyRequest = "N1|STATE_REQUEST|" .. bountyScope .. "|peer-bounty-sync-request|1796760000|request=active-bounties"
+KWCNext.Transport.Receive("KWCNEXT", bountyRequest, "GUILD", "Grom Warcry")
+for i = 1, 40 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local bountySnapshotPacket
+for i = #sent, 1, -1 do
+    if sent[i].message:find("action=syncopen", 1, true) then bountySnapshotPacket = sent[i].message; break end
+end
+check("active bounty recovery snapshots retain the original owner identity", bountySnapshotPacket
+    and bountySnapshotPacket:find("owner=Ash%20Ember", 1, true) ~= nil)
 
 local unauthorized = KWCNext.Storage.SetOfficerRankMax(2)
 check("non-leader cannot change the guild's officer mapping", not unauthorized
@@ -354,18 +406,20 @@ check("guild member cannot override leader policy", KWCNext.Storage.GetGuildData
 KWCNext.Transport.Receive("KWCNEXT", leaderPolicy, "GUILD", "Ash Ember")
 check("verified guild leader policy converges by guild", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 0)
 
+local legacyHKAt = KWCNext.Native.EpochTime() - 10
 local migrated = { schema = 1, profiles = {
     ["guid:Player-1-00000001"] = { identity = { name = "Ash Ember", realm = "Teldrassil" }, preferences = {},
-        combat = { kills = { { id = "old-kill", opponent = "Old Rival" } }, deaths = {} }, metadata = { nextId = 9 } }
+        combat = { kills = { { id = "old-kill", opponent = "Old Rival" },
+            { id = "legacy-world-hk", opponent = "Verified Rival", honorObserved = true, context = "WORLD", observedAt = legacyHKAt } }, deaths = {} }, metadata = { nextId = 9 } }
 }, guilds = { ["teldrassil|iron wolves"] = { scope = "teldrassil|iron wolves", calls = {}, deaths = {},
     permissions = { officerRankMax = 2 }, metadata = { nextCallId = 3 } } }, metadata = { nextId = 1 } }
 KWCNextDB = migrated
 KWCNext.state.readOnly = false
 local migrationReady = KWCNext.Storage.Initialize()
 check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
-    and migrated.schema == 2 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and migrated.schema == 3 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
-    and KWCNext.Storage.GetEnemyStores() ~= nil)
+    and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1)
 
 local futureData = { schema = 99, keep = "untouched" }
 KWCNextDB = futureData

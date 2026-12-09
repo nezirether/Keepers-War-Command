@@ -18,6 +18,11 @@ local function clean(value, limit)
 end
 local function now() return K.Native.EpochTime() end
 local function stores() return K.Storage.GetEnemyStores() end
+local function hashText(value)
+    local hash = 5381
+    for index = 1, #value do hash = (hash * 33 + string.byte(value, index)) % 4294967296 end
+    return string.format("%08x", hash)
+end
 local function keyFor(identity)
     if identity.guid then return "guid:" .. identity.guid end
     if identity.name then
@@ -142,8 +147,11 @@ function E.ReceiveSight(sender, fields)
     if not name or not faction or not zone or not seen or not current
         or seen <= 0 or seen > current + 300 or current - seen > 86400 then return false end
     if string.lower(faction) == string.lower(K.Native.PlayerIdentity().faction or "") then return false end
+    local senderName = clean(sender, 64)
+    if not senderName then return false end
     local sight = {
-        id = "wire-" .. clean(fields.transportId or fields.id, 64), sender = clean(sender, 64), name = name, realm = clean(fields.realm, 64), faction = faction,
+        id = "wire-" .. hashText(string.lower(senderName)) .. "-" .. clean(fields.transportId or fields.id, 64),
+        sender = senderName, name = name, realm = clean(fields.realm, 64), faction = faction,
         class = clean(fields.class, 32), race = clean(fields.race, 32), zone = zone,
         seenAt = seen, receivedAt = current, evidence = "guild-reported"
     }

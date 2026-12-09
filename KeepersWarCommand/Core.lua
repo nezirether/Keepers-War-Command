@@ -71,6 +71,11 @@ local function command(message)
         if value ~= "on" and value ~= "off" then report("Use /kwc share-deaths on|off."); return end
         local ok = K.Storage.SetPreference("shareDeathAlerts", value == "on")
         report(ok and ("Guild death alerts " .. (value == "on" and "enabled." or "disabled.")) or "Preference unavailable.")
+    elseif action == "share-enemy-sightings" then
+        local value = string.lower(rest)
+        if value ~= "on" and value ~= "off" then report("Use /kwc share-enemy-sightings on|off."); return end
+        local ok = K.Storage.SetPreference("shareEnemySightings", value == "on")
+        report(ok and ("Guild enemy sightings " .. (value == "on" and "enabled." or "disabled. Always requires own-location consent too.")) or "Preference unavailable.")
     elseif action == "streamer" then
         local value = string.lower(rest)
         if value ~= "on" and value ~= "off" then report("Use /kwc streamer on|off."); return end
@@ -111,7 +116,7 @@ local function command(message)
         if ok then report(detail or (bounty and "Bounty posted to guild." or "Bounty ledger updated."))
         else report(detail or "Bounty action could not be completed.") end
     elseif action == "help" then
-        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, streamer on|off, quiet on|off")
+        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, share-enemy-sightings on|off, streamer on|off, quiet on|off")
     else
         report("Unknown command. Use /kwc help.")
     end

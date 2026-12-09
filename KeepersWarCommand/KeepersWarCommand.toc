@@ -11,6 +11,7 @@ Combat.lua
 EnemyIntel.lua
 RapidResponse.lua
 Bounties.lua
+Rankings.lua
 UIBridge.lua
 UI/Kit.lua
 UI/Presenter.lua

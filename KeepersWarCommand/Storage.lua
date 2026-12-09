@@ -19,9 +19,29 @@ local PROFILE_DEFAULTS = {
 local MAX_COMBAT_RECORDS = 2000
 local MAX_GUILD_CALLS = 200
 local MAX_GUILD_BOUNTIES = 200
+local MAX_GUILD_RANK_EVENTS = 5000
 local MAX_ENEMY_DOSSIERS = 1500
 local MAX_GUILD_SIGHTINGS = 500
-local CURRENT_SCHEMA = 2
+local CURRENT_SCHEMA = 3
+
+local function weekKey(epoch)
+    -- KWC uses a deterministic UTC Monday week; this is not Blizzard's reset clock.
+    return math.floor((epoch - 345600) / 604800)
+end
+
+local function trimWeekly(weekly, currentKey)
+    local oldest = currentKey - 51
+    for key in pairs(weekly) do if tonumber(key) and tonumber(key) < oldest then weekly[key] = nil end end
+end
+
+local function cleanRankStats(stats, at)
+    if type(stats) ~= "table" then stats = { lifetime = 0, weekly = {}, highwater = 0 } end
+    if type(stats.weekly) ~= "table" then stats.weekly = {} end
+    stats.lifetime = math.max(0, math.floor(tonumber(stats.lifetime) or 0))
+    stats.highwater = math.max(0, math.floor(tonumber(stats.highwater) or 0))
+    trimWeekly(stats.weekly, weekKey(at))
+    return stats
+end
 
 local profile
 local activeProfileKey
@@ -85,7 +105,8 @@ function S.Initialize()
         db.profiles[key] = {
             identity = { name = identity.name, realm = identity.realm, faction = identity.faction },
             preferences = {},
-            combat = { kills = {}, deaths = {}, worldStreak = { current = 0, best = 0 } },
+            combat = { kills = {}, deaths = {}, worldStreak = { current = 0, best = 0 },
+                worldRankStats = { lifetime = 0, weekly = {}, highwater = 0 } },
             enemies = {},
             enemyAliases = {},
             watchlist = {},
@@ -119,6 +140,23 @@ function S.Initialize()
     if type(profile.combat.worldStreak.current) ~= "number" or profile.combat.worldStreak.current < 0 then profile.combat.worldStreak.current = 0 end
     if type(profile.combat.worldStreak.best) ~= "number" or profile.combat.worldStreak.best < 0 then profile.combat.worldStreak.best = 0 end
     if type(profile.metadata.nextId) ~= "number" then profile.metadata.nextId = 0 end
+    if profile.combat.worldRankStats == nil then
+        profile.combat.worldRankStats = { lifetime = 0, weekly = {}, highwater = 0 }
+        for _, kill in ipairs(profile.combat.kills) do
+            if type(kill) == "table" and kill.honorObserved == true and kill.context == "WORLD" and type(kill.observedAt) == "number" then
+                profile.combat.worldRankStats.lifetime = profile.combat.worldRankStats.lifetime + 1
+                local key = tostring(weekKey(kill.observedAt))
+                profile.combat.worldRankStats.weekly[key] = (profile.combat.worldRankStats.weekly[key] or 0) + 1
+            end
+        end
+    end
+    if type(profile.combat.worldRankStats) ~= "table" then
+        K.state.readOnly = true
+        K.state.diagnostics[#K.state.diagnostics + 1] = "World PvP rank data is malformed; data was preserved."
+        return false
+    end
+    profile.combat.worldRankStats = cleanRankStats(profile.combat.worldRankStats, K.Native.EpochTime() or 0)
+    profile.combat.worldRankStats.highwater = math.max(profile.combat.worldRankStats.highwater, profile.metadata.nextId)
     for name, value in pairs(PROFILE_DEFAULTS) do
         if profile.preferences[name] == nil then profile.preferences[name] = value end
     end
@@ -131,7 +169,7 @@ function S.Initialize()
     profile.identity.name = identity.name or profile.identity.name
     profile.identity.realm = identity.realm or profile.identity.realm
     profile.identity.faction = identity.faction or profile.identity.faction
-    if db.schema == nil or db.schema == 1 then db.schema = CURRENT_SCHEMA end
+    if db.schema == nil or db.schema < CURRENT_SCHEMA then db.schema = CURRENT_SCHEMA end
     initialized = true
     S.SelectGuild(identity.guildScope)
     return true
@@ -177,6 +215,9 @@ function S.SelectGuild(scope)
             deaths = {},
             enemySightings = {},
             bounties = {},
+            rankEvents = {},
+            rankSeen = {},
+            rankStats = {},
             standings = {},
             permissions = { officerRankMax = 1 },
             metadata = { nextCallId = 0 }
@@ -189,6 +230,8 @@ function S.SelectGuild(scope)
     end
     if not validContainer(partition, "calls") or not validContainer(partition, "deaths")
         or not validContainer(partition, "enemySightings") or not validContainer(partition, "bounties")
+        or not validContainer(partition, "rankEvents") or not validContainer(partition, "rankSeen")
+        or not validContainer(partition, "rankStats")
         or not validContainer(partition, "standings") or not validContainer(partition, "permissions")
         or not validContainer(partition, "metadata") then
         K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
@@ -330,8 +373,80 @@ function S.ApplyWorldStreakEvent(kind, context, honorObserved)
     elseif kind == "kill" and context == "WORLD" and honorObserved == true then
         streak.current = streak.current + 1
         if streak.current > streak.best then streak.best = streak.current end
+        local at = K.Native.EpochTime()
+        local stats = profile.combat.worldRankStats
+        stats.lifetime = stats.lifetime + 1
+        if type(at) == "number" then
+            local key = tostring(weekKey(at))
+            stats.weekly[key] = (tonumber(stats.weekly[key]) or 0) + 1
+            trimWeekly(stats.weekly, weekKey(at))
+        end
     end
     return streak
+end
+
+function S.GetLocalWorldRank()
+    if not S.IsReady() then return { lifetime = 0, weekly = {}, highwater = 0 } end
+    return profile.combat.worldRankStats
+end
+
+function S.AddGuildWorldKill(event)
+    local data = S.GetGuildData()
+    if not data or type(event) ~= "table" or type(event.id) ~= "string" or #event.id > 96
+        or type(event.member) ~= "string" or type(event.faction) ~= "string" or type(event.at) ~= "number" then return false end
+    local member = K.Native.NormalizeName(event.member)
+    if not member then return false end
+    local seenKey = member .. "|" .. event.id
+    if data.rankSeen[seenKey] then return false end
+    data.rankSeen[seenKey] = true
+    data.rankEvents[#data.rankEvents + 1] = { id = event.id, member = event.member, faction = event.faction,
+        at = event.at, evidence = event.evidence or "honor-message" }
+    if #data.rankEvents > MAX_GUILD_RANK_EVENTS then
+        local removed = table.remove(data.rankEvents, 1)
+        if removed then data.rankSeen[K.Native.NormalizeName(removed.member) .. "|" .. removed.id] = nil end
+    end
+    local stats = cleanRankStats(data.rankStats[member], event.at)
+    stats.name = event.member
+    local counter = tonumber(event.counter) or 0
+    if counter > stats.highwater then
+        stats.lifetime = stats.lifetime + 1
+        local key = tostring(weekKey(event.at))
+        stats.weekly[key] = (tonumber(stats.weekly[key]) or 0) + 1
+        trimWeekly(stats.weekly, weekKey(event.at))
+    end
+    stats.faction = event.faction
+    stats.updatedAt = event.at
+    data.rankStats[member] = stats
+    return true
+end
+
+function S.MergeGuildWorldRank(memberName, faction, lifetime, week, weekly, highwater, updatedAt)
+    local data = S.GetGuildData()
+    local member = K.Native.NormalizeName(memberName)
+    lifetime, week, weekly, highwater = tonumber(lifetime), tonumber(week), tonumber(weekly), tonumber(highwater)
+    updatedAt = tonumber(updatedAt)
+    local now = K.Native.EpochTime()
+    local currentWeek = now and weekKey(now)
+    if not data or not member or type(faction) ~= "string" or not lifetime or not week or not weekly or not highwater
+        or faction ~= "Horde" and faction ~= "Alliance"
+        or lifetime < 0 or lifetime > 1000000000 or week ~= math.floor(week) or weekly < 0 or weekly > lifetime
+        or highwater < 0 or highwater > 1000000000 or updatedAt and (not now or updatedAt > now + 300 or updatedAt < now - 315360000)
+        or currentWeek and (week < currentWeek - 52 or week > currentWeek) then return false end
+    local stats = cleanRankStats(data.rankStats[member], updatedAt or now or 0)
+    stats.name = memberName
+    stats.lifetime = math.max(stats.lifetime, math.floor(lifetime))
+    local key = tostring(math.floor(week))
+    stats.weekly[key] = math.max(tonumber(stats.weekly[key]) or 0, math.floor(weekly))
+    stats.highwater = math.max(stats.highwater, math.floor(highwater))
+    stats.faction = faction
+    stats.updatedAt = updatedAt or now
+    data.rankStats[member] = stats
+    return true
+end
+
+function S.GetGuildWorldRanks()
+    local data = S.GetGuildData(false)
+    return data and data.rankStats or {}
 end
 
 function S.PutCall(call)

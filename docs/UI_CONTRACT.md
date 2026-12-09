@@ -24,7 +24,7 @@ ns.UI.Notify(call)       -- urgent alert; only calls with urgent=true and status
       zone, seenAge (seconds), status="active", mine=false, evidence } },
   rank = { available=true, reason="shown when unavailable",
       weekly={hk=142, position=3, of=24}, lifetime={hk=1980, position=5, of=24},
-      honorRank=8, honorTitle="Knight-Captain",   -- the game's own rank, shown as separate
+      honorRank=8, honorTitle=nil,   -- actual native rank; no guessed title
       stale=false } }
 ```
 Ages are relative seconds so the UI stays honest between pushes. Race/class are the client's own tokens or names; anything unrecognised renders as an initial, never a guess. `rank` must be World PvP only (battlegrounds excluded); the UI states this on screen.
@@ -42,6 +42,12 @@ combatStats = { kills, deaths, honorKills, worldKills, worldHonorKills, battlegr
 ```
 
 `opponent` is nil when the native event does not identify the attacker. A `PLAYER_DEAD` event alone does not prove who caused the death; it must not be joined to an unrelated kill. Revenge and guild avenge are false unless a verified matching death record exists. The native client must establish any supported attacker evidence before these fields can become true. World kill streaks count explicit honor-kill messages only in verified WORLD context and reset on a recorded WORLD death; no historic streak is reconstructed from ambiguous saved data.
+
+## M2 engine contract — World PvP rankings
+
+`ns.Engine.Rankings.Leaderboard("weekly"|"lifetime", limit?, faction?)` returns rows `{ member, faction, hk, position, updatedAt, evidence }`, sorted by honorable kills descending and normalized member name ascending for deterministic ties. `Rankings.Snapshot()` returns the caller's weekly/lifetime count and position, `of`, the native `UnitPVPRank` value when available, and staleness metadata. `Rankings.RequestSync()` asks guild peers for their own aggregates. Only local `CHAT_MSG_COMBAT_HONOR_GAIN` observations in verified `WORLD` context enter KWC rankings; battleground and unknown-context totals are excluded. Each member's sync snapshot must name that same authenticated guild sender. Guild data is partitioned by realm+guild; aggregate merges use monotonic maxima and live events are deduplicated by member plus stable local record id.
+
+“Weekly” means a KWC-defined UTC Monday 00:00 week. It does not claim alignment with Blizzard's weekly reset. “Lifetime” means KWC-observed honorable kills, seeded only from verified local ledger rows available at installation; it is not the game's all-time honor counter. Snapshots and remote events are guild-reported. Native Forever-client verification, actual guild convergence, and validated display of leaderboard rows remain required. The Presenter currently forwards only the personal `rank` block; Claude can consume `Rankings.Leaderboard` through a future validated additive source field without reading engine internals from UI code.
 
 ### Engine settings schema 2
 Persistent boolean preferences owned by the engine: `shareOwnLocation=false`, `shareDeathAlerts=false`, `shareEnemySightings=false`, `streamerMode=false`, and `quietMode=false`. Guild enemy sighting transmission requires both `shareEnemySightings` and `shareOwnLocation`: a reported zone also identifies the scout's approximate location. Neither preference controls whether local dossiers are recorded. Private notes are never synchronized. The Presenter currently needs an additive validated `settings` field and named setting actions before a Settings screen can edit these values; slash commands remain available meanwhile.
@@ -75,10 +81,10 @@ Events: `ENEMY_CHANGED(dossier)`, `WATCHLIST_CHANGED()`, and `ENEMY_SIGHTING_REC
 
 Snapshots expose the existing UI bounty fields (`id`, `target`, optional `race`/`class`, exact reward string, status, mine, evidence) and additive accounting fields `totalPledgedCopper`, `owner`, `claimStatus`, `claimant`, and `payoutStatus`. `BOUNTY_CHANGED(record, action)` signals updates. The presenter must validate and forward the additive fields before displaying contribution/payment detail; the current engine bridge already supplies the bounded bounty list. The bridge action `claim-bounty(id)` claims the newest eligible matching personal World honorable-kill record. Slash entry points are `/kwc bounty post <target> <reward-copper>`, `pledge <id> <copper>`, `claim <id>`, `payout <id> <claim-id> <copper>`, `received <id> <claim-id>`, `dispute <id> <claim-id>`, and `close <id> CLOSED|CANCELLED`.
 
-Pledges are promises only. Payout status `REPORTED_PAID`, claimant status `RECIPIENT_REPORTED_RECEIVED`, and `DISPUTED` are explicitly user-reported ledger states. `receiptVerified` remains false: this client has no verified gold transfer API or trade proof. No automatic payment, split policy, transfer, or gold claim is performed. Guild messages are roster/scope/replay/time validated; old clients ignore the new `BOUNTY_UPDATE` message kind while older message types continue to parse.
+Pledges are promises only. Payout status `REPORTED_PAID`, claimant status `RECIPIENT_REPORTED_RECEIVED`, and `DISPUTED` are explicitly user-reported ledger states. `receiptVerified` remains false: this client has no verified gold transfer API or trade proof. No automatic payment, split policy, transfer, or gold claim is performed. Guild messages are roster/scope/replay/time validated; active recovery snapshots are served only by a bounty owner or configured officer and are marked reported. Old clients ignore the new `BOUNTY_UPDATE` message kind while older message types continue to parse.
 
 ## `source.Act(action, id)` → `true` or `false, "reason shown to the player"`
-Actions: `accept`, `maybe`, `busy`, `locate`, `resolve`, `backup` (player-initiated only), `dismiss`, `mute`. The UI sends nothing else. `accept`/`locate` are single clicks; `locate` is only enabled when `canLocate`. Unsupported action → return `false, reason`, never raise.
+Actions: `accept`, `maybe`, `busy`, `locate`, `resolve`, `backup` (player-initiated only), `claim-bounty`, `dismiss`, `mute`. The UI sends nothing else. `accept`/`locate` are single clicks; `locate` is only enabled when `canLocate`. Unsupported action → return `false, reason`, never raise. `claim-bounty` uses the newest eligible local World honorable-kill ledger entry and is refused when none matches.
 
 ## `source.Redact(value, kind)` → string
 `kind` is `"name"` or `"location"`. Called at render time for player names and zones in the window, tooltips and alerts. Return the value unchanged when streamer redaction is off. Canonical data stays untouched.
