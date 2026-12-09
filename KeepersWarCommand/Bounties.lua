@@ -24,6 +24,36 @@ local function totalPledged(bounty)
     for _, pledge in pairs(bounty.pledges or {}) do total = total + (tonumber(pledge.copper) or 0) end
     return total
 end
+
+local function targetIdentity(target)
+    if not K.Storage or type(K.Storage.GetEnemies) ~= "function" then return nil end
+    local name, realm = target:match("^([^-]+)%-(.+)$")
+    if not name then name = target end
+    local wanted = string.lower(name)
+    local wantedRealm = realm and string.lower(realm) or nil
+    local match, count = nil, 0
+    for _, dossier in ipairs(K.Storage.GetEnemies()) do
+        if string.lower(dossier.name or "") == wanted
+            and (not wantedRealm or string.lower(dossier.realm or "") == wantedRealm) then
+            count = count + 1
+            match = dossier
+        end
+    end
+    if count ~= 1 or type(match.nativeIdentity) ~= "table"
+        or match.nativeIdentity.evidence ~= "native-unit-api" then return nil end
+    local native = match.nativeIdentity
+    local result = {
+        race = clean(native.race, 32), class = clean(native.class, 32),
+        level = type(native.level) == "number" and native.level >= 1 and native.level <= 100 and native.level or nil,
+        sex = (native.sex == 2 or native.sex == 3) and native.sex or nil,
+        zone = clean(native.zone, 80),
+        observedAt = type(native.observedAt) == "number" and native.observedAt == math.floor(native.observedAt)
+            and native.observedAt > 0 and native.observedAt or nil,
+        evidence = "native-unit-api"
+    }
+    if not (result.race or result.class or result.level or result.sex) then return nil end
+    return result
+end
 local function canManage(name, bounty)
     return memberKey(name) == memberKey(bounty.owner) or K.Native.IsOfficer(name)
 end
@@ -243,6 +273,7 @@ function B.Snapshot(limit)
     for _, bounty in ipairs(B.List()) do
         if bounty.status ~= "CLOSED" and bounty.status ~= "CANCELLED" and bounty.status ~= "EXPIRED" then result[#result + 1] = {
             id = bounty.id, target = bounty.target, race = bounty.race, class = bounty.class,
+            targetIdentity = targetIdentity(bounty.target),
             reward = string.format("%dg %02ds %02dc", math.floor((bounty.rewardCopper or 0) / 10000),
                 math.floor((bounty.rewardCopper or 0) % 10000 / 100), (bounty.rewardCopper or 0) % 100),
             zone = bounty.lastZone, seenAge = bounty.lastSeenAt and now and now - bounty.lastSeenAt or nil,

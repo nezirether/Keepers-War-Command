@@ -391,6 +391,25 @@ check("consented guild call exposes only its own zone-relative coordinate pin", 
     and callPins[1].x == 0.25 and callPins[1].y == 0.75 and callPins[1].zone == "The Barrens")
 unitFixture = nil
 
+local identityBounty = KWCNext.Bounties.Create("Silverleaf", 25000, 3600)
+local identityBountyRow
+for _, item in ipairs(KWCNext.Bounties.Snapshot(25)) do
+    if identityBounty and item.id == identityBounty.id then identityBountyRow = item end
+end
+check("bounty identity backfill uses the unique native-API enemy dossier", identityBountyRow
+    and identityBountyRow.targetIdentity and identityBountyRow.targetIdentity.race == "NightElf"
+    and identityBountyRow.targetIdentity.class == "ROGUE"
+    and identityBountyRow.targetIdentity.evidence == "native-unit-api")
+local duplicateNameDossier = KWCNext.EnemyIntel.Observe({ name = "Silverleaf", realm = "OtherRealm",
+    faction = "Alliance", class = "MAGE", race = "Orc", guid = "Player-2-00000002", evidence = "native-unit-api" },
+    "native-unit-api", "Ashenvale", "target", KWCNext.Native.EpochTime())
+local ambiguousBountyRow
+for _, item in ipairs(KWCNext.Bounties.Snapshot(25)) do
+    if identityBounty and item.id == identityBounty.id then ambiguousBountyRow = item end
+end
+check("ambiguous same-name bounty targets retain unknown identity", duplicateNameDossier
+    and ambiguousBountyRow and ambiguousBountyRow.targetIdentity == nil)
+
 local bounty = KWCNext.Bounties.Create("Warden", 60000, 3600)
 local duplicateBounty = KWCNext.Bounties.Create("Warden", 40000, 3600)
 KWCNext.Bounties.Pledge(bounty.id, 5000)

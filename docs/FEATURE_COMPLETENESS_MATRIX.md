@@ -53,6 +53,7 @@ Status key:
 | Bounty creation, expiry, pledges/withdrawals | Implemented (simulated), partial recovery | Guild partition; bounded 200 records; active recovery snapshots are limited to four entries and three pledges per entry. |
 | Bounty claim and duplicate reward prevention | Partial | A local claim must match a post-dated World honorable-kill record; local ledger prevents reusing one kill across bounties. Guild claims are member-reported, not remotely proven. |
 | Payout reconciliation | Partial | Owner/officer may record one manual payout per claim; claimant may self-report receipt; disputes are tracked. `receiptVerified` remains false. No trade/gold proof, transfer, or automatic split policy. |
+| Bounty target identity backfill | Partial | Snapshot-time backfill supplies native-observed race/class/level/sex only for exactly one matching dossier; ambiguous names and unverified records stay unknown. Presenter validation and native rendering remain outstanding. |
 | Bounty UI contributor balances/actions | Partial | Engine snapshot and bridge exist; presenter currently filters additive ledger fields and has no full pledge/payout controls. Claude owns visual implementation. |
 
 ## M3 — Tactical map and guild management

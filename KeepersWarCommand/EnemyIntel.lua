@@ -39,7 +39,7 @@ local function findEnemy(enemies, aliases, identity)
     if key and enemies[key] then return enemies[key] end
     local alias = identity.name and exactAlias(identity.name, identity.realm)
     local mapped = alias and aliases[alias]
-    if not mapped and identity.name then mapped = aliases[string.lower(identity.name)] end
+    if not mapped and identity.name and not identity.realm then mapped = aliases[string.lower(identity.name)] end
     if mapped and enemies[mapped] then return enemies[mapped] end
 end
 local function addEncounter(record, encounter)
@@ -74,7 +74,7 @@ function E.Observe(identity, evidence, zone, source, observedAt)
     if not enemies then return nil, "enemy store unavailable" end
     local key = keyFor({ guid = clean(identity.guid, 96), name = name, realm = clean(identity.realm, 64) })
     if not key then return nil, "identity key unavailable" end
-    local record = findEnemy(enemies, aliases, { guid = identity.guid, name = name })
+    local record = findEnemy(enemies, aliases, { guid = identity.guid, name = name, realm = clean(identity.realm, 64) })
     if record then key = record.key end
     record = record or { key = key, name = name, encounters = {} }
     -- GUID is the stable key when available; retain name aliases for later observations.
@@ -88,6 +88,17 @@ function E.Observe(identity, evidence, zone, source, observedAt)
     record.level = type(identity.level) == "number" and identity.level >= 1 and identity.level <= 100 and identity.level or record.level
     record.sex = (identity.sex == 2 or identity.sex == 3) and identity.sex or record.sex
     record.pvpRank = type(identity.pvpRank) == "number" and identity.pvpRank >= 0 and identity.pvpRank <= 14 and identity.pvpRank or record.pvpRank
+    if evidence == "native-unit-api" then
+        local native = type(record.nativeIdentity) == "table" and record.nativeIdentity or {}
+        native.race = clean(identity.race, 32) or native.race
+        native.class = clean(identity.class, 32) or native.class
+        native.level = type(identity.level) == "number" and identity.level >= 1 and identity.level <= 100 and identity.level or native.level
+        native.sex = (identity.sex == 2 or identity.sex == 3) and identity.sex or native.sex
+        native.evidence = "native-unit-api"
+        native.observedAt = stamp
+        native.zone = clean(zone, 80) or native.zone
+        record.nativeIdentity = native
+    end
     record.lastSeenAt = stamp or record.lastSeenAt
     record.lastZone = clean(zone, 80) or record.lastZone
     record.lastEvidence = evidence
