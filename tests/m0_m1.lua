@@ -172,10 +172,11 @@ check("streamer mode conceals names and locations only in presentation", present
     and presented.Redact("The Barrens", "location") == "Hidden location"
     and KWCNext.Response.GetCall("peer-call-1").openedBy == "Grom Warcry")
 
+now = math.floor(now / 4) * 4 + 3
 local first = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
 now = now + 1
 local duplicate = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
-check("localized honor evidence records once and deduplicates", first ~= nil and duplicate == nil)
+check("localized honor evidence deduplicates across fixed time-bucket boundaries", first ~= nil and duplicate == nil)
 function IsInInstance() return true, "pvp" end
 now = now + 5
 local bg = KWCNext.Combat.OnHonorMessage("You have slain Battleground Rival!")
@@ -191,6 +192,29 @@ local personalCombat = KWCNext.Combat.GetRecent(10)
 check("personal combat query exposes observed evidence without inventing an opponent", #personalCombat >= 3
     and personalCombat[1].kind == "kill" and personalCombat[1].opponent == "Unknown Context Rival"
     and personalCombat[1].context == "UNKNOWN" and personalCombat[1].evidence == "CHAT_MSG_COMBAT_HONOR_GAIN")
+
+function IsInInstance() return false, "none" end
+now = now + 10
+local deathObservedAt = KWCNext.Native.EpochTime() - 30
+local verifiedDeath = { id = "fixture-verified-death", kind = "death", opponent = "Revenge Target",
+    opponentEvidence = "combat-log-final-blow", opponentGUID = "Player-2-00000001",
+    observedAt = deathObservedAt, context = "WORLD", evidence = "COMBAT_LOG_EVENT_UNFILTERED", status = "observed" }
+KWCNext.Storage.AddCombatRecord("death", verifiedDeath)
+local unverifiedDeath = { id = "fixture-unverified-death", kind = "death", opponent = "Unknown Attacker",
+    observedAt = deathObservedAt, context = "WORLD", evidence = "PLAYER_DEAD", status = "observed" }
+KWCNext.Storage.AddCombatRecord("death", unverifiedDeath)
+KWCNext.Storage.AppendGuildDeath({ sender = "Grom Warcry", event = "fixture-guild-death",
+    kind = "death", opponent = "Revenge Target", opponentEvidence = "combat-log-final-blow",
+    observedAt = deathObservedAt, context = "WORLD" })
+check("revenge matcher rejects unverified attacker evidence", not KWCNext.Combat.Relation("Unknown Attacker", KWCNext.Native.EpochTime()).revenge)
+local revengeKill = KWCNext.Combat.OnHonorMessage("You have slain Revenge Target!")
+check("eligible world honor kill can claim one verified personal revenge and guild avenge", revengeKill
+    and revengeKill.revenge and revengeKill.avengedGuildmate and verifiedDeath.revengeKillId == revengeKill.id
+    and KWCNext.Storage.GetGuildData(false).deaths[1].avengedBy[KWCNext.Storage.GetProfileKey()] == revengeKill.id)
+now = now + 5
+local repeatedRevenge = KWCNext.Combat.OnHonorMessage("You have slain Revenge Target!")
+check("one prior death cannot award repeated revenge or avenge credit", repeatedRevenge
+    and not repeatedRevenge.revenge and not repeatedRevenge.avengedGuildmate)
 
 local before = #KWCNext.Storage.GetCombatRecords("death")
 fire("PLAYER_DEAD")

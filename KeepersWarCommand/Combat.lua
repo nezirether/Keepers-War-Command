@@ -42,11 +42,14 @@ local function recordKill(opponent, evidence)
     local now = K.Native.EpochTime()
     local clock = K.Native.MonotonicTime()
     local context = K.Native.Context()
-    local key = "K|" .. string.lower(opponent) .. "|" .. tostring(context) .. "|" .. tostring(now and math.floor(now / 4) or math.floor(clock / 4))
+    -- Deduplicate by a moving time window, not fixed wall-clock buckets. A
+    -- repeated event at a bucket boundary must remain a duplicate.
+    local key = "K|" .. string.lower(opponent) .. "|" .. tostring(context)
     if not cacheOnce(key, clock, 4) then return nil, "duplicate combat evidence" end
     local id = K.Storage.NextId("kill")
     if not id then return nil, "could not allocate a record id" end
-    local relation = C.Relation(opponent, now)
+    local relation = evidence == "CHAT_MSG_COMBAT_HONOR_GAIN" and context == "WORLD"
+        and C.Relation(opponent, now) or { revenge = false, avenge = false }
     local record = {
         id = id,
         kind = "kill",
@@ -60,22 +63,44 @@ local function recordKill(opponent, evidence)
         status = "observed"
     }
     if not K.Storage.AddCombatRecord("kill", record) then return nil, "could not persist combat record" end
+    if relation.personalDeath then
+        relation.personalDeath.revengeKillId = id
+        relation.personalDeath.revengeCreditedAt = now
+    end
+    if relation.guildDeath then
+        relation.guildDeath.avengedBy = relation.guildDeath.avengedBy or {}
+        local profileKey = K.Storage.GetProfileKey()
+        if profileKey then relation.guildDeath.avengedBy[profileKey] = id end
+    end
     K.Emit("COMBAT_KILL", record)
     return record
 end
 
-function C.Relation(opponent, observedAt)
+local function verifiedKillerEvidence(record)
+    return record and record.opponent
+        and (record.opponentEvidence == "combat-log-final-blow"
+            or record.opponentEvidence == "native-killer-api")
+end
+
+local function sameOpponent(record, opponent, opponentGuid)
+    if opponentGuid and record.opponentGUID then return opponentGuid == record.opponentGUID end
+    return record.opponent and string.lower(record.opponent) == string.lower(opponent or "")
+end
+
+function C.Relation(opponent, observedAt, opponentGuid)
     local key = string.lower(opponent or "")
     local timestamp = observedAt or K.Native.EpochTime()
-    local result = { revenge = false, avenge = false }
-    if key == "" then return result end
+    local result = { revenge = false, avenge = false, personalDeath = nil, guildDeath = nil }
+    if key == "" and not opponentGuid then return result end
     local own = K.Storage.GetCombatRecords("death")
     for i = #own, 1, -1 do
         local death = own[i]
-        if death.opponent and string.lower(death.opponent) == key
+        if death.context == "WORLD" and verifiedKillerEvidence(death)
+            and not death.revengeKillId and sameOpponent(death, opponent, opponentGuid)
             and timestamp and death.observedAt and timestamp - death.observedAt >= 0
             and timestamp - death.observedAt <= 604800 then
             result.revenge = true
+            result.personalDeath = death
             break
         end
     end
@@ -83,10 +108,14 @@ function C.Relation(opponent, observedAt)
     if guild then
         for i = #guild.deaths, 1, -1 do
             local death = guild.deaths[i]
-            if death.opponent and string.lower(death.opponent) == key
+            local profileKey = K.Storage.GetProfileKey()
+            local alreadyCredited = profileKey and death.avengedBy and death.avengedBy[profileKey]
+            if death.context == "WORLD" and verifiedKillerEvidence(death) and not alreadyCredited
+                and sameOpponent(death, opponent, opponentGuid)
                 and timestamp and death.observedAt and timestamp - death.observedAt >= 0
                 and timestamp - death.observedAt <= 604800 then
                 result.avenge = true
+                result.guildDeath = death
                 break
             end
         end
@@ -99,10 +128,11 @@ local function recordDeath(opponent, evidence)
     local now = K.Native.EpochTime()
     local clock = K.Native.MonotonicTime()
     local context = K.Native.Context()
-    local verifiedOpponent = normalizeOpponent(opponent)
-    local key = "D|" .. tostring(context) .. "|" .. tostring(now and math.floor(now / 3) or math.floor(clock / 3))
-    if not cacheOnce(key, clock, 3) then return nil, "duplicate death event" end
     local self = K.Native.PlayerIdentity()
+    local verifiedOpponent = normalizeOpponent(opponent)
+    local identityKey = K.Storage.GetProfileKey() or self.guid or self.name or "player"
+    local key = "D|" .. tostring(context) .. "|" .. tostring(identityKey)
+    if not cacheOnce(key, clock, 3) then return nil, "duplicate death event" end
     local id = K.Storage.NextId("death")
     if not id then return nil, "could not allocate a record id" end
     local record = {

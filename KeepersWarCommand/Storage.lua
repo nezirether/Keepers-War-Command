@@ -19,6 +19,7 @@ local MAX_COMBAT_RECORDS = 2000
 local MAX_GUILD_CALLS = 200
 
 local profile
+local activeProfileKey
 local guildScope
 local guildPartition
 local initialized = false
@@ -73,6 +74,7 @@ function S.Initialize()
         K.state.diagnostics[#K.state.diagnostics + 1] = "Character identity unavailable; records are not being written."
         return false
     end
+    activeProfileKey = key
     if db.profiles[key] == nil then
         db.profiles[key] = {
             identity = { name = identity.name, realm = identity.realm, faction = identity.faction },
@@ -122,6 +124,11 @@ end
 function S.GetProfile()
     if not S.IsReady() then return nil end
     return profile
+end
+
+function S.GetProfileKey()
+    if not S.IsReady() then return nil end
+    return activeProfileKey
 end
 
 function S.GetPreferences()
