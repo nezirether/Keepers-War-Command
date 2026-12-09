@@ -278,13 +278,20 @@ function N.GetPvPRank()
     return nil
 end
 
+function N.PlayUrgentSound()
+    local play = _G and _G.PlaySound
+    if type(play) ~= "function" then return false end
+    local ok, result = pcall(play, "RaidWarning")
+    return ok and result ~= false
+end
+
 function N.APIAvailability()
     local result = {}
     local names = { "UnitName", "GetRealmName", "UnitFactionGroup", "UnitClass", "UnitRace",
         "UnitLevel", "UnitGUID", "UnitSex", "UnitIsPlayer", "UnitExists", "GetGuildInfo", "UnitPVPRank", "GetServerTime",
         "GetTime", "GetInstanceInfo", "IsInInstance", "GetRealZoneText",
         "GetPlayerMapPosition", "GetNumGuildMembers", "GetGuildRosterInfo", "GuildRoster",
-        "RegisterAddonMessagePrefix", "SendAddonMessage" }
+        "RegisterAddonMessagePrefix", "SendAddonMessage", "PlaySound" }
     for i = 1, #names do result[names[i]] = type(_G[names[i]]) == "function" end
     return result
 end

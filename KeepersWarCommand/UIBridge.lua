@@ -296,11 +296,20 @@ function B.Install()
 end
 
 K.On("READY", B.Install)
+local function showUrgent(call)
+    local preferences = K.Storage.GetPreferences() or {}
+    if preferences.quietMode == true or not call or call.urgent ~= true
+        or not ns.UI or type(ns.UI.Notify) ~= "function" then return false end
+    local shown = ns.UI.Notify(B.CallSnapshot(call)) == true
+    if shown and preferences.urgentSound == true and K.Native.PlayUrgentSound then
+        K.Native.PlayUrgentSound()
+    end
+    return shown
+end
+
 K.On("CALL_CHANGED", function(call, reason)
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
-    if reason == "remote-create" and call and call.urgent and ns.UI and ns.UI.Notify then
-        ns.UI.Notify(B.CallSnapshot(call))
-    end
+    if reason == "remote-create" and call and call.urgent then showUrgent(call) end
 end)
 K.On("BOUNTY_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end

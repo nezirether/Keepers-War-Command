@@ -14,6 +14,7 @@ local currentGuild = "Iron Wolves"
 local localRank = 1
 local unitFixture
 local messages = {}
+local playedSounds = {}
 SlashCmdList = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) messages[#messages + 1] = text end }
 function CreateFrame()
@@ -52,6 +53,7 @@ function RegisterAddonMessagePrefix() return true end
 function SendAddonMessage(prefix, message, channel)
     sent[#sent + 1] = { prefix = prefix, message = message, channel = channel }
 end
+function PlaySound(sound) playedSounds[#playedSounds + 1] = sound; return true end
 YOU_HAVE_SLAIN = "You have slain %s!"
 
 local uiNamespace = {}
@@ -81,7 +83,7 @@ uiNamespace.Presenter.SetSource = function(source)
 end
 uiNamespace.Alert = { muted = false, Hide = function() end }
 uiNamespace.UI = { Refresh = function() end, Toggle = function() end,
-    Notify = function(call) notifications[#notifications + 1] = call end }
+    Notify = function(call) notifications[#notifications + 1] = call; return true end }
 assert(loadfile("KeepersWarCommand/UIBridge.lua"))("KeepersWarCommand", uiNamespace)
 
 local function fire(event, ...)
@@ -112,6 +114,23 @@ local settingRejected = presented and presented.Act("set-preference", "unknownTo
 check("named settings action persists allowed values and rejects unknown names", settingApplied
     and presented.Snapshot().settings.streamerMode == true and not settingRejected)
 presented.Act("set-preference", "streamerMode=off")
+local urgentTestCall = { id = "policy-call", kind = "backup", reason = "Urgent test", urgent = true,
+    state = "OPEN", openedBy = "Grom Warcry", createdAt = KWCNext.Native.EpochTime(), responders = {} }
+KWCNext.Storage.SetPreference("urgentSound", true)
+local notifyBeforeUrgent, soundBeforeUrgent = #notifications, #playedSounds
+KWCNext.Emit("CALL_CHANGED", urgentTestCall, "remote-create")
+check("urgent sound preference plays only after an urgent alert is shown",
+    #notifications == notifyBeforeUrgent + 1 and #playedSounds == soundBeforeUrgent + 1
+        and playedSounds[#playedSounds] == "RaidWarning")
+KWCNext.Storage.SetPreference("quietMode", true)
+local notifyBeforeQuiet, soundBeforeQuiet = #notifications, #playedSounds
+KWCNext.Emit("CALL_CHANGED", urgentTestCall, "remote-create")
+check("quiet mode suppresses the urgent alert and sound",
+    #notifications == notifyBeforeQuiet and #playedSounds == soundBeforeQuiet
+        and urgentTestCall.reason == "Urgent test")
+KWCNext.Storage.SetPreference("quietMode", false)
+KWCNext.Storage.SetPreference("urgentSound", false)
+notifications, playedSounds = {}, {}
 local peerHello = "N1|HELLO|teldrassil%7Ciron%20wolves|peer-hello-v1|1796760000|build=0.0.2-dev&faction=Horde"
 check("guild HELLO persists sender-bound addon build and accepted wire protocol",
     KWCNext.Transport.Receive("KWCNEXT", peerHello, "GUILD", "Ash Ember")

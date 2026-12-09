@@ -36,7 +36,7 @@ Status key:
 | Persistent World honor kill streaks | Implemented (simulated) | Only WORLD honor messages advance; WORLD death resets current while retaining best. Historical ambiguous streaks are not reconstructed. |
 | Emergency backup request and responder states | Implemented (simulated); native verification required | Create/accept/status/close, owner/officer checks, manual outcome, bounded call recovery. Actual guild client convergence and invite APIs unverified. |
 | Calls to Arms operations | Partial; native guild verification required | Separate bounded CTA/PATROL/ESCORT operations support officer scheduling/start/closure, self-reported responses, explicit after-action outcome, guild transport, and cursor-paged active-operation recovery (four records per page, up to the 100-record store cap). Recovery still omits response lists and closed history; Presenter still drops the additive operations field. No native multiplayer validation. |
-| Smart Mode, configurable sound, combat deferral/digest | Partial | Quiet mode and limited urgent alert behavior exist. Smart Mode, sound policy, after-combat digest and alert position settings remain incomplete. |
+| Smart Mode, configurable sound, combat deferral/digest | Partial | Quiet mode suppresses urgent display; guarded native PlaySound runs only after a successfully shown urgent call when opted in. Sound rendering is simulated, not client-verified. Non-urgent kill alerts, combat deferral/digest, Smart Mode and alert position remain incomplete. |
 | Streamer redaction and opt-in location/death sharing | Partial | Local display redaction and explicit location/death flags exist. Privacy policy and native display review remain open. |
 
 ## M2 — Enemy intelligence, prestige, and bounties
