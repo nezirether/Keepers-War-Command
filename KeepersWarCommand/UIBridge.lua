@@ -82,7 +82,11 @@ function B.CallSnapshot(call)
     }
 end
 
-function B.Snapshot()
+function B.Snapshot(options)
+    options = type(options) == "table" and options or {}
+    local enemyQuery = type(options.enemyQuery) == "string" and options.enemyQuery or ""
+    local enemyPage = K.EnemyIntel and K.EnemyIntel.Snapshot(enemyQuery, {
+        watchlisted = options.watchlisted == true, limit = options.limit, offset = options.offset })
     local active = K.Response.ListRecentCalls(25)
     local calls = {}
     for index = 1, math.min(#active, 25) do calls[#calls + 1] = B.CallSnapshot(active[index]) end
@@ -91,6 +95,7 @@ function B.Snapshot()
         preview = false,
         note = K.state.readOnly and "Saved data is read-only." or nil,
         settings = settingsSnapshot(),
+        enemies = enemyPage or { query = enemyQuery, offset = 0, limit = 25, total = 0, hasMore = false, enemies = {} },
         calls = calls,
         personalCombat = K.Combat.GetRecent(30),
         combatStats = K.Combat.Statistics(),
@@ -127,6 +132,17 @@ function B.Act(action, id)
         if value ~= "on" and value ~= "off" then return false, "Preference value must be on or off." end
         local ok = K.Storage.SetPreference(name, value == "on")
         return ok, ok and nil or "Preference is unavailable."
+    elseif action == "watch-enemy" then
+        return K.EnemyIntel.AddWatch(id)
+    elseif action == "unwatch-enemy" then
+        return K.EnemyIntel.RemoveWatch(id), "Player is not on your watchlist."
+    elseif action == "set-enemy-note" then
+        if type(id) ~= "string" then return false, "Use player name|private note." end
+        local name, note = id:match("^([^|]+)|(.+)$")
+        if not name or not note then return false, "Use player name|private note." end
+        return K.EnemyIntel.SetPrivateNote(name, note)
+    elseif action == "clear-enemy-note" then
+        return K.EnemyIntel.ClearPrivateNote(id)
     elseif action == "backup" then
         local call, err = K.Response.CreateCall("Guild assistance requested")
         if not call then return false, err end
@@ -207,6 +223,12 @@ K.On("RECRUITMENT_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("TACTICAL_DATA_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("ENEMY_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("WATCHLIST_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("COMBAT_KILL", function()

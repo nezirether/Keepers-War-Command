@@ -21,7 +21,7 @@ Status key:
 | Guild partition isolation and switch recovery | Implemented (simulated) | Partitions key by realm+guild; pending outgoing packets are dropped on guild switch. Focused test covers switch isolation and stale-queue drop. |
 | Bounded, sender-validated communication | Partial | 235-byte packets, strict field schemas, GUILD-only, roster-member validation, per-sender rate cap, send queue cap, event replay cache 256 and send throttle. Calls, active bounty snapshots, consented sightings, and own-member rank aggregates synchronize; this is not a complete guild state ledger. |
 | Mixed-version handling | Partial; native verification required | New message kinds are rejected by older code while existing protocol messages keep their version; live cross-version clients have not been tested. |
-| Addon version/peer discovery | Partial | HELLO sends build/faction, peer versions are cached in memory. No durable roster/version presentation or compatibility UX. |
+| Addon version/peer discovery | Partial | HELLO build/faction/protocol/last-seen are persisted per guild and joined to native roster in the raw snapshot. Presenter forwarding and compatibility UX are missing; no online/offline or addon-absence inference. |
 | Durable full synchronization/recovery | Partial | Active calls recover; up to four active bounty snapshots are served by owner/officer. Dossier sightings sync only by consent. No full offline history convergence or comprehensive recovery state. |
 
 ## M1 — Personal combat and rapid response

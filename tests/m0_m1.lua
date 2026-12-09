@@ -365,6 +365,18 @@ check("target observation captures verified opposing player dossier and native c
 check("watchlist and private notes persist in the character profile", KWCNext.EnemyIntel.AddWatch("Silverleaf")
     and KWCNext.EnemyIntel.SetPrivateNote("Silverleaf", "Met near the road")
     and KWCNext.EnemyIntel.Search("silverleaf", { watchlisted = true })[1].privateNote == "Met near the road")
+local enemyPage = uiNamespace.EngineBridge.Snapshot({ enemyQuery = "silverleaf", limit = 1, offset = 0 }).enemies
+local enemyOverflow = uiNamespace.EngineBridge.Snapshot({ enemyQuery = "silverleaf", limit = 1, offset = 1 }).enemies
+check("Enemies snapshot is searchable, paginated, and omits private GUIDs", #enemyPage.enemies == 1
+    and enemyPage.total == 1 and enemyPage.enemies[1].privateNote == "Met near the road"
+    and enemyPage.enemies[1].guid == nil and enemyPage.enemies[1].nativeIdentity
+    and enemyPage.enemies[1].nativeIdentity.evidence == "native-unit-api"
+    and #enemyOverflow.enemies == 0 and enemyOverflow.total == 1)
+local updatedNote = presented.Act("set-enemy-note", "Silverleaf|Private follow-up")
+local clearedNote = presented.Act("clear-enemy-note", "Silverleaf")
+check("Enemy tab actions update and clear local notes without changing shared sighting policy",
+    updatedNote and clearedNote and KWCNext.EnemyIntel.Search("silverleaf")[1].privateNote == nil
+        and KWCNext.Storage.GetPreferences().shareEnemySightings == false)
 check("enemy sharing requires both explicit sighting and own-location consent", not KWCNext.EnemyIntel.ShareSight(dossier,
     { at = KWCNext.Native.EpochTime(), zone = "The Barrens" }))
 KWCNext.Storage.SetPreference("shareEnemySightings", true)

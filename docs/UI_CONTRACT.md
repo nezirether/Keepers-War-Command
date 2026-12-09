@@ -10,7 +10,9 @@ ns.UI.Refresh()          -- redraw if the window is open (cheap; call on any sta
 ns.UI.Notify(call)       -- urgent alert; only calls with urgent=true and status open/responding interrupt
 ```
 
-## `source.Snapshot()` → table
+## `source.Snapshot(options?)` → table
+
+The optional query is `{ enemyQuery="name/class/race/zone", watchlisted=boolean, limit=1..100, offset=0..1500 }`. It controls only the bounded Enemies result page; other tab data remains bounded independently.
 ```lua
 { ready=true, preview=false, note="shown in the header strip when not ready",
   calls = { { id="stable string", kind="backup|death|sighting", title="Thrall was slain",
@@ -20,8 +22,12 @@ ns.UI.Notify(call)       -- urgent alert; only calls with urgent=true and status
       enemyCount=nil,            -- leave nil when unknown; the UI says "enemy count unknown"
       responders={coming=3,total=9}, myStatus=nil|"coming"|"maybe"|"busy",
       canAccept=true, canLocate=false } },
-  bounties = { { id, target, race="Undead", class="Rogue", sex=2|3|nil, level, reward="50g",
+  enemies = { query, offset, limit, total, hasMore, enemies={ { id, name, realm, faction, race, class, level, sex, pvpRank, age, lastSeenAt, lastZone, lastEvidence, nativeIdentity={race,class,level,sex,zone,observedAt,evidence="native-unit-api"}|nil, watchlisted, privateNote, encounters={ {at, zone, evidence} } } } },
+  bounties = { { id, target, race="Undead", class="Rogue", targetIdentity={race,class,level,sex,zone,observedAt,evidence}, reward="50g",
       zone, seenAge (seconds), status="active", mine=false, evidence } },
+  settings = { shareOwnLocation=false, shareDeathAlerts=false, shareEnemySightings=false,
+      streamerMode=false, quietMode=false, urgentSound=false, deferNonUrgentDuringCombat=true,
+      allKillsAlerts=true, honorableKillsOnly=false },
   rank = { available=true, reason="shown when unavailable",
       weekly={hk=142, position=3, of=24}, lifetime={hk=1980, position=5, of=24},
       honorRank=8, honorTitle=nil,   -- actual native rank; no guessed title
@@ -85,11 +91,13 @@ The engine service is `ns.Engine.EnemyIntel`; it does not create frames or touch
 ```lua
 EnemyIntel.Observe(identity, evidence, zone, source, observedAt?) -> dossier|nil, reason
 EnemyIntel.ObserveUnit(unitToken) -> dossier|nil, reason
-EnemyIntel.Search(query, { watchlisted=false, limit=100 }) -> dossier[]
+EnemyIntel.Search(query, { watchlisted=false, limit=100, offset=0 }) -> dossier[], total
+EnemyIntel.Snapshot(query, { watchlisted=false, limit=25, offset=0 }) -> page
 EnemyIntel.GetWatchlist() -> { { name, addedAt } }[]
 EnemyIntel.AddWatch(name) -> true|false, reason
 EnemyIntel.RemoveWatch(name) -> boolean
 EnemyIntel.SetPrivateNote(name, note) -> true|false, reason
+EnemyIntel.ClearPrivateNote(name) -> true|false, reason
 EnemyIntel.ShareSight(dossier, encounter) -> sent|false, reason
 ```
 
@@ -110,7 +118,20 @@ Snapshots expose the existing UI bounty fields (`id`, `target`, optional `race`/
 Pledges are promises only. Payout status `REPORTED_PAID`, claimant status `RECIPIENT_REPORTED_RECEIVED`, and `DISPUTED` are explicitly user-reported ledger states. `receiptVerified` remains false: this client has no verified gold transfer API or trade proof. No automatic payment, split policy, transfer, or gold claim is performed. Guild messages are roster/scope/replay/time validated; active recovery snapshots are served only by a bounty owner or configured officer and are marked reported. Old clients ignore the new `BOUNTY_UPDATE` message kind while older message types continue to parse.
 
 ## `source.Act(action, id)` → `true` or `false, "reason shown to the player"`
-Actions: `accept`, `maybe`, `busy`, `locate`, `resolve`, `backup` (player-initiated only), `claim-bounty`, `dismiss`, `mute`. The UI sends nothing else. `accept`/`locate` are single clicks; `locate` is only enabled when `canLocate`. Unsupported action → return `false, reason`, never raise. `claim-bounty` uses the newest eligible local World honorable-kill ledger entry and is refused when none matches.
+Actions: `accept`, `maybe`, `busy`, `locate`, `resolve`, `backup` (player-initiated only), `claim-bounty`, `dismiss`, `mute`, `watch-enemy`, `unwatch-enemy`, `set-enemy-note` (`name|note`), `clear-enemy-note`, and `set-preference` (`key=on|off`). The UI sends nothing else. `accept`/`locate` are single clicks; `locate` is only enabled when `canLocate`. Unsupported action → return `false, reason`, never raise. `claim-bounty` uses the newest eligible local World honorable-kill ledger entry and is refused when none matches.
+
+## Approved tab contract map
+
+| Tab | Raw engine data | Query/order | Available actions / current limits |
+|---|---|---|---|
+| Bounties | `bounties` rows from `Bounties.Snapshot(limit)`; exact reward and reported contribution/payment states | Active by default; backend list filter accepts status. No offset parameter yet. | UI bridge supports `claim-bounty(id)`. Create/pledge/withdraw/close/payout/receipt/dispute are engine APIs and slash commands, not yet named Presenter actions.
+| Enemies | `enemies` page from `EnemyIntel.Snapshot(query, options)`; dossiers, encounters, watchlist and private note | Search name/class/race/zone; newest sighting first; `limit`/`offset` page with total and `hasMore`; watchlist filter. | `watch-enemy`, `unwatch-enemy`, `set-enemy-note` (`name|note`), `clear-enemy-note`. Never expose GUID. Redact names, zones, and notes in streamer mode.
+| Calls | `calls` from `RapidResponse`; `operations` from `Operations.Snapshot(limit)` | Recent calls, newest-first; operations bounded to 100. No general offset yet. | accept/maybe/busy/locate/resolve/backup plus engine CTA response/start/complete APIs. Accept and Locate validate state/consent. Outcomes require player confirmation.
+| Ranks | `rank` plus `Rankings.Leaderboard(view, limit, faction)` | Views weekly/lifetime/alltime/battleground; deterministic count-descending/name-ascending ties. | Read-only; no cross-context mixing. Presenter currently forwards personal `rank` only.
+| Guild | `guild`, `guildAddonPeers`, `recruitment`, `tactical`, `deathBoard` | Native roster capped at 500; peer sightings 100; recruitment 100; death board 25; tactical zone filter. | Recruitment APIs and permission guards; consented calls only expose their own coordinates. These raw fields await Presenter validation.
+| You | `personalCombat`, `combatStats`, `settings` | Combat events newest-first (bounded 100); settings are local preferences. | Settings changes use `set-preference`; personal combat has no user-edit action. Presenter currently validates only a subset.
+
+The presentation must virtualize/recycle rows and keep details on demand; these engine pages contain no widget or frame state. Empty arrays mean “no matching local data”, while unavailable API/time/scope is represented by a reason or `ready=false`; do not replace unknown fields with fabricated values.
 
 ## `source.Redact(value, kind)` → string
 `kind` is `"name"` or `"location"`. Called at render time for player names and zones in the window, tooltips and alerts. Return the value unchanged when streamer redaction is off. Canonical data stays untouched.

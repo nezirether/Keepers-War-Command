@@ -219,6 +219,18 @@ function E.SetPrivateNote(name, note)
     return true
 end
 
+function E.ClearPrivateNote(name)
+    name = clean(name, 64)
+    if not name then return false, "player name required" end
+    local enemies, aliases = stores()
+    local key = aliases[string.lower(name)] or aliases[exactAlias(name)]
+    local record = key and enemies[key]
+    if not record then return false, "observe the player before clearing a note" end
+    record.privateNote = nil
+    K.Emit("ENEMY_CHANGED", record)
+    return true
+end
+
 function E.Search(query, options)
     query = string.lower(clean(query or "", 64) or "")
     options = type(options) == "table" and options or {}
@@ -234,10 +246,64 @@ function E.Search(query, options)
             result[#result + 1] = record
         end
     end
-    table.sort(result, function(a, b) return (a.lastSeenAt or 0) > (b.lastSeenAt or 0) end)
+    table.sort(result, function(a, b)
+        local atA, atB = a.lastSeenAt or 0, b.lastSeenAt or 0
+        if atA ~= atB then return atA > atB end
+        local nameA, nameB = string.lower(a.name or ""), string.lower(b.name or "")
+        if nameA ~= nameB then return nameA < nameB end
+        local realmA, realmB = string.lower(a.realm or ""), string.lower(b.realm or "")
+        if realmA ~= realmB then return realmA < realmB end
+        return tostring(a.key or "") < tostring(b.key or "")
+    end)
     local limit = math.max(1, math.min(tonumber(options.limit) or MAX_SEARCH, MAX_SEARCH))
-    while #result > limit do result[#result] = nil end
-    return result
+    local total = #result
+    local offset = math.max(0, math.min(tonumber(options.offset) or 0, 1500))
+    local page = {}
+    for index = offset + 1, math.min(total, offset + limit) do page[#page + 1] = result[index] end
+    return page, total
+end
+
+function E.Snapshot(query, options)
+    options = type(options) == "table" and options or {}
+    local rows, total = E.Search(query, { watchlisted = options.watchlisted == true,
+        limit = options.limit, offset = options.offset })
+    local current, result = now(), {}
+    for _, record in ipairs(rows) do
+        local name, realm = record.name or "Unknown", record.realm
+        local encounters = type(record.encounters) == "table" and record.encounters or {}
+        local encounterRows = {}
+        for index = math.max(1, #encounters - MAX_ENCOUNTERS + 1), #encounters do
+            local encounter = encounters[index]
+            if type(encounter) == "table" then encounterRows[#encounterRows + 1] = {
+                at = encounter.at, zone = encounter.zone, evidence = encounter.evidence }
+            end
+        end
+        local nativeIdentity
+        if type(record.nativeIdentity) == "table" and record.nativeIdentity.evidence == "native-unit-api" then
+            local native = record.nativeIdentity
+            nativeIdentity = { race = clean(native.race, 32), class = clean(native.class, 32),
+                level = type(native.level) == "number" and native.level >= 1 and native.level <= 100 and native.level or nil,
+                sex = (native.sex == 2 or native.sex == 3) and native.sex or nil,
+                zone = clean(native.zone, 80),
+                observedAt = type(native.observedAt) == "number" and native.observedAt == math.floor(native.observedAt)
+                    and native.observedAt > 0 and native.observedAt or nil,
+                evidence = "native-unit-api" }
+        end
+        result[#result + 1] = {
+            id = string.lower(name .. "@" .. (realm or "unknown")), name = name, realm = realm,
+            faction = record.faction, race = record.race, class = record.class, level = record.level,
+            sex = record.sex, pvpRank = record.pvpRank, lastSeenAt = record.lastSeenAt,
+            age = record.lastSeenAt and current and math.max(0, current - record.lastSeenAt) or nil,
+            lastZone = record.lastZone, lastEvidence = record.lastEvidence,
+            watchlisted = record.watchlisted == true, privateNote = record.privateNote,
+            encounters = encounterRows, nativeIdentity = nativeIdentity,
+            evidence = record.lastEvidence or "unknown"
+        }
+    end
+    local limit = math.max(1, math.min(tonumber(options.limit) or 25, MAX_SEARCH))
+    local offset = math.max(0, math.min(tonumber(options.offset) or 0, 1500))
+    return { query = clean(query or "", 64) or "", offset = offset, limit = limit,
+        total = total, hasMore = offset + #result < total, enemies = result }
 end
 
 function E.GetWatchlist()
