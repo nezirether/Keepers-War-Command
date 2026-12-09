@@ -65,7 +65,6 @@ Status key:
 | Guild roster and addon version tracking | Partial | Native roster/rank lookup plus bounded per-guild persisted HELLO sightings for addon-active peers, reported build, accepted wire protocol and last-seen age. No roster-wide no-addon inventory, offline inference, minimum-build compatibility policy or dedicated validated presenter fields. |
 | Recruitment contact cooldown and shared permanent DNC | Partial; native/two-client recovery required | Officers can record contact, the engine enforces a 72-hour shared cooldown, and officer-added DNC persists in the guild partition with leader-only removal tombstones. Live updates are sender/scope/permission checked. Recovery is bounded to four DNC and four recent contacts per officer response; larger-list paging/convergence and Presenter integration remain open. No automated chat or invite. |
 | Configurable officer permissions | Partial | Guild leader can set rank threshold; no per-feature permissions matrix. |
-| Recruitment, 72-hour contact cooldown, DNC | Missing | No recruitment contact flow or permanent guild-wide DNC storage. |
 | Guild switching | Implemented (simulated) | Current guild store selection and stale queued packet drop; native switching verification required. |
 
 ## M4 — Allied operations and final engineering
@@ -75,7 +74,7 @@ Status key:
 | Officer-approved allied guild relationships and scoped communications | Missing | No pact, expiration, revocation, or cross-guild transport. |
 | Patrol and escort operations | Partial | Bounded operation records support scheduled PATROL/ESCORT variants, self-reported responses, start/close, and active recovery under guild officer controls. Route/escort-specific semantics, presenter integration, old-peer display, and native multiplayer validation remain outstanding. |
 | Performance optimization | Partial | Bounded caches, lists, packets and event histories in current modules; no profiling or full-guild performance measurement. |
-| First-use defaults/configuration | Partial | Defaults are privacy-safe; slash commands exist. Settings screen and complete preset configuration are not implemented. |
+| First-use defaults/configuration | Partial | Defaults are privacy-safe; slash commands and a validated settings snapshot/action are available for Claude's presentation integration. No setup wizard or searchable Settings screen is implemented. |
 | Complete UI integration contract | Partial | Calls/combat, dossiers/watchlist, bounty ledger, World ranks, death board, peer version sightings and CTA operations are documented. Guild roster/recruitment, map, settings, and the remaining accepted tab actions still need contracts. |
 | Full public test ZIP and reproducible checksum | Partial | Packaging script validates TOC and ZIP integrity in a local smoke test; no final M0–M4 acceptance ZIP has been created. |
 | Focused/external QA and live multiplayer acceptance | Missing | Simulated tests only. No Forever native test, two-client protocol check, or extended multiplayer gate has run. |

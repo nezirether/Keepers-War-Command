@@ -19,6 +19,18 @@ local function isMine(call)
         and string.lower(identity.name) == string.lower(call.openedBy) or false
 end
 
+local settingsKeys = {
+    shareOwnLocation = true, shareDeathAlerts = true, shareEnemySightings = true,
+    streamerMode = true, quietMode = true, urgentSound = true,
+    deferNonUrgentDuringCombat = true, allKillsAlerts = true, honorableKillsOnly = true
+}
+
+local function settingsSnapshot()
+    local preferences, result = K.Storage.GetPreferences() or {}, {}
+    for name in pairs(settingsKeys) do result[name] = preferences[name] == true end
+    return result
+end
+
 function B.CallSnapshot(call)
     local now = K.Native.EpochTime()
     local identity = K.Native.PlayerIdentity()
@@ -78,6 +90,7 @@ function B.Snapshot()
         ready = K.state.ready and K.Storage.IsReady(),
         preview = false,
         note = K.state.readOnly and "Saved data is read-only." or nil,
+        settings = settingsSnapshot(),
         calls = calls,
         personalCombat = K.Combat.GetRecent(30),
         combatStats = K.Combat.Statistics(),
@@ -106,7 +119,14 @@ end
 
 function B.Act(action, id)
     if type(action) ~= "string" then return false, "Unknown action." end
-    if action == "backup" then
+    if action == "set-preference" then
+        if type(id) ~= "string" then return false, "Use a named preference with on or off." end
+        local name, value = id:match("^([%a][%w]*)=(%a+)$")
+        if not name or not settingsKeys[name] then return false, "Unknown preference." end
+        if value ~= "on" and value ~= "off" then return false, "Preference value must be on or off." end
+        local ok = K.Storage.SetPreference(name, value == "on")
+        return ok, ok and nil or "Preference is unavailable."
+    elseif action == "backup" then
         local call, err = K.Response.CreateCall("Guild assistance requested")
         if not call then return false, err end
         if call.syncState == "local" then return false, "Call saved locally; guild delivery is unavailable." end

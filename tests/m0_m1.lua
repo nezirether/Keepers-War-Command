@@ -104,6 +104,14 @@ check("engine installs Claude's one-way presenter contract", presented ~= nil an
     and presented.Act ~= nil and presented.Redact ~= nil)
 check("rank and bounty placeholders stay explicitly unavailable", presented
     and presented.Snapshot().rank.available == false and #presented.Snapshot().bounties == 0)
+check("UI contract exposes persisted settings with privacy-safe defaults", presented
+    and presented.Snapshot().settings.shareOwnLocation == false and presented.Snapshot().settings.streamerMode == false
+    and presented.Snapshot().settings.quietMode == false)
+local settingApplied = presented and presented.Act("set-preference", "streamerMode=on")
+local settingRejected = presented and presented.Act("set-preference", "unknownToggle=on")
+check("named settings action persists allowed values and rejects unknown names", settingApplied
+    and presented.Snapshot().settings.streamerMode == true and not settingRejected)
+presented.Act("set-preference", "streamerMode=off")
 local peerHello = "N1|HELLO|teldrassil%7Ciron%20wolves|peer-hello-v1|1796760000|build=0.0.2-dev&faction=Horde"
 check("guild HELLO persists sender-bound addon build and accepted wire protocol",
     KWCNext.Transport.Receive("KWCNEXT", peerHello, "GUILD", "Ash Ember")
