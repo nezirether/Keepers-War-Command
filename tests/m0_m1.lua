@@ -67,6 +67,7 @@ loadEngine("EnemyIntel")
 loadEngine("RapidResponse")
 loadEngine("Bounties")
 loadEngine("Rankings")
+loadEngine("DeathBoard")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
 assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
@@ -87,7 +88,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 3 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 4 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -129,7 +130,7 @@ check("foreign channel and unknown sender are rejected", not KWCNext.Transport.R
     and not KWCNext.Transport.Receive("KWCNEXT", wire, "GUILD", "Stranger"))
 local syncRequest = "N1|STATE_REQUEST|teldrassil%7Ciron%20wolves|peer-sync-1|1796760100|request=active-calls"
 check("validated guild recovery request returns a bounded active-call snapshot", KWCNext.Transport.Receive("KWCNEXT", syncRequest, "GUILD", "Grom Warcry"))
-for i = 1, 3 do
+for i = 1, 40 do
     now = now + 1
     frames[2].scripts.OnUpdate(frames[2], 1)
 end
@@ -252,7 +253,7 @@ check("World death resets current but preserves best kill streak", KWCNext.Comba
 KWCNext.Storage.SetPreference("shareDeathAlerts", true)
 now = now + 10
 fire("PLAYER_DEAD")
-for i = 1, 3 do
+for i = 1, 6 do
     now = now + 1
     frames[2].scripts.OnUpdate(frames[2], 1)
 end
@@ -261,6 +262,31 @@ for i = 1, #sent do
     if sent[i].message:find("|DEATH_ALERT|", 1, true) then deathAlerts = deathAlerts + 1 end
 end
 check("opted-in death alert is transmitted once", deathAlerts == 1)
+local worldDeathPackets = 0
+local worldDeathPacket
+for i = 1, #sent do
+    if sent[i].message:find("|WORLD_DEATH|", 1, true) then worldDeathPackets = worldDeathPackets + 1; worldDeathPacket = sent[i].message end
+end
+check("consented World death publishes a guild death-board event without location", worldDeathPackets == 1
+    and worldDeathPacket:find("|WORLD_DEATH|", 1, true) ~= nil
+    and not worldDeathPacket:find("zone=", 1, true) and not worldDeathPacket:find("opponent=", 1, true))
+local worldDeathAt = tostring(KWCNext.Native.EpochTime())
+local peerDeathAccepted = KWCNext.DeathBoard.ReceivePacket("Grom Warcry", { id = "grom-death-1",
+    member = "Grom Warcry", faction = "Horde", at = worldDeathAt })
+local peerDeathReplay = KWCNext.DeathBoard.ReceivePacket("Grom Warcry", { id = "grom-death-1",
+    member = "Grom Warcry", faction = "Horde", at = worldDeathAt })
+check("guild World death board accepts sender-bound records once", peerDeathAccepted and not peerDeathReplay
+    and KWCNext.DeathBoard.List(10)[1].sender == "Grom Warcry"
+    and KWCNext.DeathBoard.List(10)[1].opponent == nil and KWCNext.DeathBoard.List(10)[1].zone == nil)
+local spoofDeathAccepted = KWCNext.DeathBoard.ReceivePacket("Grom Warcry", { id = "spoof-death-1",
+    member = "Ash Ember", faction = "Horde", at = worldDeathAt })
+check("guild death board refuses a packet assigning another member as victim", not spoofDeathAccepted)
+local deathWireAt = tostring(KWCNext.Native.EpochTime())
+local deathWire = "N1|WORLD_DEATH|teldrassil%7Ciron%20wolves|ash-world-death-wire-1|1796760000|at="
+    .. deathWireAt .. "&faction=Horde&id=ash-wire-death&member=Ash%20Ember"
+check("World death protocol packet passes guild scope and sender validation", KWCNext.Transport.Receive(
+    "KWCNEXT", deathWire, "GUILD", "Ash Ember")
+    and KWCNext.Storage.GetWorldDeaths(10)[1].id == "ash-wire-death")
 
 local previousGuild = currentGuild
 currentGuild = nil
@@ -411,15 +437,17 @@ local migrated = { schema = 1, profiles = {
     ["guid:Player-1-00000001"] = { identity = { name = "Ash Ember", realm = "Teldrassil" }, preferences = {},
         combat = { kills = { { id = "old-kill", opponent = "Old Rival" },
             { id = "legacy-world-hk", opponent = "Verified Rival", honorObserved = true, context = "WORLD", observedAt = legacyHKAt } }, deaths = {} }, metadata = { nextId = 9 } }
-}, guilds = { ["teldrassil|iron wolves"] = { scope = "teldrassil|iron wolves", calls = {}, deaths = {},
+}, guilds = { ["teldrassil|iron wolves"] = { scope = "teldrassil|iron wolves", calls = {},
+    deaths = { { id = "legacy-revenge-death", sender = "Grom Warcry", opponent = "Rival", context = "WORLD" } },
     permissions = { officerRankMax = 2 }, metadata = { nextCallId = 3 } } }, metadata = { nextId = 1 } }
 KWCNextDB = migrated
 KWCNext.state.readOnly = false
 local migrationReady = KWCNext.Storage.Initialize()
 check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
-    and migrated.schema == 3 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and migrated.schema == 4 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
-    and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1)
+    and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1
+    and #KWCNext.Storage.GetGuildData(false).deaths == 1 and #KWCNext.Storage.GetWorldDeaths() == 0)
 
 local futureData = { schema = 99, keep = "untouched" }
 KWCNextDB = futureData

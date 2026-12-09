@@ -22,7 +22,7 @@ local MAX_GUILD_BOUNTIES = 200
 local MAX_GUILD_RANK_EVENTS = 5000
 local MAX_ENEMY_DOSSIERS = 1500
 local MAX_GUILD_SIGHTINGS = 500
-local CURRENT_SCHEMA = 3
+local CURRENT_SCHEMA = 4
 
 local function weekKey(epoch)
     -- KWC uses a deterministic UTC Monday week; this is not Blizzard's reset clock.
@@ -213,6 +213,7 @@ function S.SelectGuild(scope)
             scope = guildScope,
             calls = {},
             deaths = {},
+            worldDeaths = {},
             enemySightings = {},
             bounties = {},
             rankEvents = {},
@@ -228,7 +229,9 @@ function S.SelectGuild(scope)
         K.state.diagnostics[#K.state.diagnostics + 1] = "Guild partition is malformed; it was left untouched."
         return nil
     end
+    if partition.worldDeaths == nil then partition.worldDeaths = {} end
     if not validContainer(partition, "calls") or not validContainer(partition, "deaths")
+        or not validContainer(partition, "worldDeaths")
         or not validContainer(partition, "enemySightings") or not validContainer(partition, "bounties")
         or not validContainer(partition, "rankEvents") or not validContainer(partition, "rankSeen")
         or not validContainer(partition, "rankStats")
@@ -512,12 +515,53 @@ function S.AppendGuildDeath(record)
     local data = S.GetGuildData()
     if not data or type(record) ~= "table" then return false end
     if record.sender and record.event then
+        local senderKey = K.Native.NormalizeName(record.sender)
         for i = #data.deaths, 1, -1 do
             local existing = data.deaths[i]
-            if existing.sender == record.sender and existing.event == record.event then return false end
+            if existing.event == record.event and K.Native.NormalizeName(existing.sender) == senderKey then return false end
         end
     end
     data.deaths[#data.deaths + 1] = record
     trim(data.deaths, 500)
     return true
+end
+
+function S.GetGuildDeaths(limit)
+    local data = S.GetGuildData(false)
+    local rows = {}
+    if not data then return rows end
+    for _, record in ipairs(data.deaths) do
+        if type(record) == "table" and record.kind == "death" and record.context == "WORLD" then
+            rows[#rows + 1] = record
+        end
+    end
+    table.sort(rows, function(a, b) return (a.observedAt or 0) > (b.observedAt or 0) end)
+    limit = math.max(0, math.min(tonumber(limit) or 25, 100))
+    while #rows > limit do rows[#rows] = nil end
+    return rows
+end
+
+function S.AppendWorldDeath(record)
+    local data = S.GetGuildData()
+    if not data or type(record) ~= "table" or type(record.id) ~= "string"
+        or type(record.sender) ~= "string" or type(record.observedAt) ~= "number" then return false end
+    local senderKey = K.Native.NormalizeName(record.sender)
+    if not senderKey then return false end
+    for _, existing in ipairs(data.worldDeaths) do
+        if existing.id == record.id and K.Native.NormalizeName(existing.sender) == senderKey then return false end
+    end
+    data.worldDeaths[#data.worldDeaths + 1] = record
+    trim(data.worldDeaths, 500)
+    return true
+end
+
+function S.GetWorldDeaths(limit)
+    local data = S.GetGuildData(false)
+    local rows = {}
+    if not data then return rows end
+    for _, record in ipairs(data.worldDeaths or {}) do rows[#rows + 1] = record end
+    table.sort(rows, function(a, b) return (a.observedAt or 0) > (b.observedAt or 0) end)
+    limit = math.max(0, math.min(tonumber(limit) or 25, 100))
+    while #rows > limit do rows[#rows] = nil end
+    return rows
 end

@@ -12,7 +12,7 @@ T.MAX_SEEN = 256
 local kinds = {
     HELLO = true, STATE_REQUEST = true, CALL_OPEN = true, CALL_SNAPSHOT = true, CALL_RESPONSE = true,
     CALL_CLOSE = true, DEATH_ALERT = true, GUILD_POLICY = true, ENEMY_SIGHTING = true,
-    BOUNTY_UPDATE = true, WORLD_HK = true, WORLD_RANK_SNAPSHOT = true
+    BOUNTY_UPDATE = true, WORLD_HK = true, WORLD_RANK_SNAPSHOT = true, WORLD_DEATH = true
 }
 local fieldsByKind = {
     HELLO = { build = true, faction = true },
@@ -29,7 +29,8 @@ local fieldsByKind = {
         state = true, member = true, owner = true },
     WORLD_HK = { id = true, member = true, faction = true, at = true },
     WORLD_RANK_SNAPSHOT = { member = true, faction = true, lifetime = true, week = true,
-        weekly = true, highwater = true, updated = true }
+        weekly = true, highwater = true, updated = true },
+    WORLD_DEATH = { id = true, member = true, faction = true, at = true }
 }
 
 local sequence = 0

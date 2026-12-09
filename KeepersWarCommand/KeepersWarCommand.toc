@@ -12,6 +12,7 @@ EnemyIntel.lua
 RapidResponse.lua
 Bounties.lua
 Rankings.lua
+DeathBoard.lua
 UIBridge.lua
 UI/Kit.lua
 UI/Presenter.lua
