@@ -11,7 +11,8 @@ T.MAX_SEEN = 256
 
 local kinds = {
     HELLO = true, STATE_REQUEST = true, CALL_OPEN = true, CALL_SNAPSHOT = true, CALL_RESPONSE = true,
-    CALL_CLOSE = true, DEATH_ALERT = true, GUILD_POLICY = true, ENEMY_SIGHTING = true
+    CALL_CLOSE = true, DEATH_ALERT = true, GUILD_POLICY = true, ENEMY_SIGHTING = true,
+    BOUNTY_UPDATE = true
 }
 local fieldsByKind = {
     HELLO = { build = true, faction = true },
@@ -22,7 +23,10 @@ local fieldsByKind = {
     CALL_CLOSE = { callId = true, outcome = true, report = true, closed = true },
     DEATH_ALERT = { event = true },
     GUILD_POLICY = { officerRankMax = true },
-    ENEMY_SIGHTING = { id = true, name = true, realm = true, faction = true, class = true, race = true, zone = true, seen = true }
+    ENEMY_SIGHTING = { id = true, name = true, realm = true, faction = true, class = true, race = true, zone = true, seen = true },
+    BOUNTY_UPDATE = { action = true, id = true, target = true, realm = true, reward = true,
+        created = true, expires = true, amount = true, at = true, claim = true, kill = true,
+        state = true, member = true }
 }
 
 local sequence = 0
@@ -225,6 +229,7 @@ function T.Initialize()
         T.Send("HELLO", { build = K.version, faction = identity.faction or "unknown" })
         if pendingStateRequest then T.RequestState() end
     end
+    K.Emit("TRANSPORT_READY")
 end
 
 K.On("NATIVE_EVENT", function(event, ...)

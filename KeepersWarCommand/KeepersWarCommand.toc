@@ -10,6 +10,7 @@ Transport.lua
 Combat.lua
 EnemyIntel.lua
 RapidResponse.lua
+Bounties.lua
 UIBridge.lua
 UI/Kit.lua
 UI/Presenter.lua

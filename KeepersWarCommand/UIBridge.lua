@@ -81,7 +81,7 @@ function B.Snapshot()
         calls = calls,
         personalCombat = K.Combat.GetRecent(30),
         combatStats = K.Combat.Statistics(),
-        bounties = {},
+        bounties = K.Bounties and K.Bounties.Snapshot(25) or {},
         rank = { available = false, reason = "World PvP rankings are not available in this milestone." }
     }
 end
@@ -112,6 +112,10 @@ function B.Act(action, id)
         return K.Response.SetResponderStatus(id, "MAYBE")
     elseif action == "busy" then
         return K.Response.SetResponderStatus(id, "WITHDRAWN")
+    elseif action == "claim-bounty" then
+        if not K.Bounties then return false, "Bounty ledger is unavailable." end
+        local ok, err = K.Bounties.Claim(id)
+        return ok == true, ok and nil or err
     elseif action == "locate" then
         return locate(K.Response.GetCall(id))
     elseif action == "resolve" then
@@ -157,6 +161,9 @@ K.On("CALL_CHANGED", function(call, reason)
     if reason == "remote-create" and call and call.urgent and ns.UI and ns.UI.Notify then
         ns.UI.Notify(B.CallSnapshot(call))
     end
+end)
+K.On("BOUNTY_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("OPEN_HOME", function()
     if ns.UI and ns.UI.Toggle then ns.UI.Toggle() end

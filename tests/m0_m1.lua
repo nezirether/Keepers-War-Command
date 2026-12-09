@@ -65,6 +65,7 @@ loadEngine("Transport")
 loadEngine("Combat")
 loadEngine("EnemyIntel")
 loadEngine("RapidResponse")
+loadEngine("Bounties")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
 assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
@@ -297,6 +298,44 @@ local receivedSight = "N1|ENEMY_SIGHTING|teldrassil%7Ciron%20wolves|peer-sight-1
 check("guild member sighting is stored in the current guild partition", KWCNext.Transport.Receive("KWCNEXT", receivedSight, "GUILD", "Grom Warcry")
     and KWCNext.Storage.GetGuildEnemySightings()[1].sender == "Grom Warcry")
 unitFixture = nil
+
+local bounty = KWCNext.Bounties.Create("Warden", 60000, 3600)
+local duplicateBounty = KWCNext.Bounties.Create("Warden", 40000, 3600)
+KWCNext.Bounties.Pledge(bounty.id, 5000)
+now = now + 2
+local bountyKill = KWCNext.Combat.OnHonorMessage("You have slain Warden!")
+local bountyClaimed = bountyKill and KWCNext.Bounties.Claim(bounty.id, bountyKill.id)
+check("bounty claims require a matching post-dated World honorable-kill record", bounty and duplicateBounty and bountyClaimed
+    and bounty.status == "CLAIM_REPORTED" and bounty.claimId ~= nil)
+check("one World kill record cannot be claimed against two bounties", not KWCNext.Bounties.Claim(duplicateBounty.id, bountyKill.id))
+local payoutClaim = bounty.claims[bounty.claimId]
+local tooMuch = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65001)
+local reportedPayout = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65000)
+local duplicatePayout = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65000)
+local receipt = KWCNext.Bounties.AcknowledgeReceipt(bounty.id, payoutClaim.id)
+check("payout ledger caps amounts, blocks duplicate payment records and labels receipt as reported", not tooMuch
+    and reportedPayout and not duplicatePayout and receipt
+    and bounty.payouts[payoutClaim.id].status == "RECIPIENT_REPORTED_RECEIVED"
+    and bounty.payouts[payoutClaim.id].receiptVerified == false)
+local bountyPresented
+for _, item in ipairs(presented.Snapshot().bounties) do if item.id == bounty.id then bountyPresented = item end end
+check("bounty snapshot reaches the presenter with exact money formatting", bountyPresented
+    and bountyPresented.target == "Warden" and bountyPresented.reward == "6g 00s 00c")
+
+local bountyScope = "teldrassil%7Ciron%20wolves"
+local peerBountyAt = tostring(KWCNext.Native.EpochTime())
+local peerOpen = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-open-1|1796760000|action=open&created=" .. peerBountyAt
+    .. "&expires=" .. tostring(tonumber(peerBountyAt) + 3600) .. "&id=peer-bounty-1&realm=Teldrassil&reward=50000&target=Scout"
+local peerPledge = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-pledge-1|1796760000|action=pledge&amount=15000&at=" .. peerBountyAt .. "&id=peer-bounty-1&member=Grom%20Warcry"
+local peerClaim = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-claim-1|1796760000|action=claim&at=" .. peerBountyAt .. "&claim=peer-claim-1&id=peer-bounty-1&kill=peer-kill-1"
+check("guild bounty open, pledge and claim converge as member-reported records", KWCNext.Transport.Receive("KWCNEXT", peerOpen, "GUILD", "Grom Warcry")
+    and KWCNext.Transport.Receive("KWCNEXT", peerPledge, "GUILD", "Grom Warcry")
+    and KWCNext.Transport.Receive("KWCNEXT", peerClaim, "GUILD", "Grom Warcry")
+    and KWCNext.Storage.FindBounty("peer-bounty-1").claims["peer-claim-1"].evidence == "guild-reported")
+local peerPayout = "N1|BOUNTY_UPDATE|" .. bountyScope .. "|peer-bounty-payout-1|1796760000|action=payout&amount=65000&at=" .. peerBountyAt .. "&claim=peer-claim-1&id=peer-bounty-1"
+check("bounty owner payout sync remains explicitly unverified", KWCNext.Transport.Receive("KWCNEXT", peerPayout, "GUILD", "Grom Warcry")
+    and KWCNext.Storage.FindBounty("peer-bounty-1").payouts["peer-claim-1"].status == "REPORTED_PAID"
+    and not KWCNext.Storage.FindBounty("peer-bounty-1").payouts["peer-claim-1"].receiptVerified)
 
 local unauthorized = KWCNext.Storage.SetOfficerRankMax(2)
 check("non-leader cannot change the guild's officer mapping", not unauthorized

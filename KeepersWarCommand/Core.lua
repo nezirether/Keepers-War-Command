@@ -81,8 +81,37 @@ local function command(message)
         if value ~= "on" and value ~= "off" then report("Use /kwc quiet on|off."); return end
         local ok = K.Storage.SetPreference("quietMode", value == "on")
         report(ok and ("Quiet mode " .. (value == "on" and "enabled." or "disabled.")) or "Preference unavailable.")
+    elseif action == "bounty" then
+        local operation, args = rest:match("^(%S+)%s*(.-)%s*$")
+        operation = string.lower(operation or "")
+        local ok, detail, bounty
+        if operation == "post" then
+            local target, copper = args:match("^(.-)%s+(%d+)$")
+            bounty, detail = K.Bounties.Create(target, tonumber(copper))
+            ok = bounty ~= nil
+        elseif operation == "pledge" then
+            local id, copper = args:match("^(%S+)%s+(%d+)$")
+            ok, detail = K.Bounties.Pledge(id, tonumber(copper))
+        elseif operation == "claim" then
+            ok, detail = K.Bounties.Claim(args:match("^(%S+)"))
+        elseif operation == "payout" then
+            local id, claim, copper = args:match("^(%S+)%s+(%S+)%s+(%d+)$")
+            ok, detail = K.Bounties.ReportPayout(id, claim, tonumber(copper))
+        elseif operation == "received" or operation == "dispute" then
+            local id, claim = args:match("^(%S+)%s+(%S+)$")
+            if operation == "received" then ok, detail = K.Bounties.AcknowledgeReceipt(id, claim)
+            else ok, detail = K.Bounties.DisputePayout(id, claim) end
+        elseif operation == "close" then
+            local id, state = args:match("^(%S+)%s+(%S+)$")
+            ok, detail = K.Bounties.Close(id, string.upper(state or ""))
+        else
+            report("Use /kwc bounty post <target> <reward-copper>, pledge <id> <copper>, claim <id>, payout <id> <claim-id> <copper>, received|dispute <id> <claim-id>, or close <id> CLOSED|CANCELLED.")
+            return
+        end
+        if ok then report(detail or (bounty and "Bounty posted to guild." or "Bounty ledger updated."))
+        else report(detail or "Bounty action could not be completed.") end
     elseif action == "help" then
-        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, share-location on|off, share-deaths on|off, streamer on|off, quiet on|off")
+        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, streamer on|off, quiet on|off")
     else
         report("Unknown command. Use /kwc help.")
     end

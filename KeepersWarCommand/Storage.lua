@@ -18,6 +18,7 @@ local PROFILE_DEFAULTS = {
 }
 local MAX_COMBAT_RECORDS = 2000
 local MAX_GUILD_CALLS = 200
+local MAX_GUILD_BOUNTIES = 200
 local MAX_ENEMY_DOSSIERS = 1500
 local MAX_GUILD_SIGHTINGS = 500
 local CURRENT_SCHEMA = 2
@@ -355,6 +356,41 @@ end
 function S.FindCall(id)
     local data = S.GetGuildData(false)
     return data and data.calls[id] or nil
+end
+
+function S.GetBounties()
+    local data = S.GetGuildData(false)
+    local result = {}
+    if not data then return result end
+    for _, bounty in pairs(data.bounties) do if type(bounty) == "table" then result[#result + 1] = bounty end end
+    table.sort(result, function(a, b) return (a.createdAt or 0) > (b.createdAt or 0) end)
+    return result
+end
+
+function S.FindBounty(id)
+    local data = S.GetGuildData(false)
+    return data and data.bounties[id] or nil
+end
+
+function S.PutBounty(bounty)
+    local data = S.GetGuildData()
+    if not data or type(bounty) ~= "table" or type(bounty.id) ~= "string" or #bounty.id > 96 then return false end
+    if data.bounties[bounty.id] == nil then
+        local count, oldestId, oldestAt = 0, nil, nil
+        for id, existing in pairs(data.bounties) do
+            count = count + 1
+            if type(existing) == "table" and (existing.status == "CLOSED" or existing.status == "CANCELLED")
+                and (oldestAt == nil or (existing.createdAt or 0) < oldestAt) then
+                oldestId, oldestAt = id, existing.createdAt or 0
+            end
+        end
+        if count >= MAX_GUILD_BOUNTIES then
+            if not oldestId then return false end
+            data.bounties[oldestId] = nil
+        end
+    end
+    data.bounties[bounty.id] = bounty
+    return true
 end
 
 function S.AppendGuildDeath(record)
