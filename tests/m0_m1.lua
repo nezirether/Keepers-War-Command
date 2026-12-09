@@ -118,6 +118,11 @@ check("guild HELLO persists sender-bound addon build and accepted wire protocol"
         and KWCNext.Transport.GuildPeers(10)[1].member == "Ash Ember"
         and KWCNext.Transport.GuildPeers(10)[1].build == "0.0.2-dev"
         and KWCNext.Transport.GuildPeers(10)[1].protocol == 1)
+local guildSnapshot = KWCNext.Transport.GuildSnapshot(10)
+local unknownPeer = guildSnapshot.members[2]
+check("guild roster reports native ranks and honestly marks unseen addon peers",
+    guildSnapshot.count == 2 and unknownPeer.name == "Grom Warcry" and unknownPeer.rank == 2
+        and unknownPeer.addon.status == "not-observed" and guildSnapshot.note:find("does not mean", 1, true) ~= nil)
 local ctaStart = KWCNext.Native.EpochTime() + 1200
 local scheduledCTA = KWCNext.Operations.Schedule("Ashenvale Rally", "Ashenvale", ctaStart, 1800)
 check("officer can schedule a bounded guild Call to Arms", scheduledCTA

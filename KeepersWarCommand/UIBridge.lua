@@ -97,6 +97,7 @@ function B.Snapshot()
         bounties = K.Bounties and K.Bounties.Snapshot(25) or {},
         deathBoard = K.DeathBoard and K.DeathBoard.List(25) or {},
         guildAddonPeers = K.Transport and K.Transport.GuildPeers(100) or {},
+        guild = K.Transport and K.Transport.GuildSnapshot(100) or { members = {}, count = 0, evidence = "unavailable" },
         operations = K.Operations and K.Operations.Snapshot(25) or {},
         recruitment = K.Recruitment and K.Recruitment.Snapshot() or { cooldownSeconds = 259200, contacts = {}, dnc = {} },
         tactical = K.TacticalMap and K.TacticalMap.Snapshot() or { mode = "receive-only", callPins = {}, sightings = {} },

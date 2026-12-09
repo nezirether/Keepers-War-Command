@@ -63,6 +63,27 @@ function T.GuildPeers(limit)
     return result
 end
 
+function T.GuildSnapshot(limit)
+    local members, peerByName = K.Native.GuildRoster(500), {}
+    for _, peer in ipairs(T.GuildPeers(500)) do
+        peerByName[K.Native.NormalizeName(peer.member)] = peer
+    end
+    for _, member in ipairs(members) do
+        local peer = peerByName[K.Native.NormalizeName(member.name)]
+        if peer then
+            member.addon = { status = peer.freshness == "recent" and "seen-recently" or "seen-stale",
+                build = peer.build, protocol = peer.protocol, faction = peer.faction, age = peer.age,
+                lastSeenAt = peer.seenAt, evidence = peer.evidence }
+        else
+            member.addon = { status = "not-observed", evidence = "no-hello-seen" }
+        end
+    end
+    limit = math.max(0, math.min(tonumber(limit) or 100, 500))
+    while #members > limit do members[#members] = nil end
+    return { scope = K.Storage.GetGuildScope(), members = members, count = #members,
+        evidence = "native-guild-roster", note = "Not observed does not mean the member lacks the addon." }
+end
+
 local function escape(value)
     return tostring(value):gsub("([^%w%-%._~])", function(char)
         return string.format("%%%02X", string.byte(char))

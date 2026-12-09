@@ -206,6 +206,19 @@ function N.GuildMember(name)
     return nil
 end
 
+function N.GuildRoster(limit)
+    if not player.guildScope then return {} end
+    local rows = {}
+    for _, member in pairs(roster) do
+        rows[#rows + 1] = { name = member.name, rankName = member.rankName,
+            rank = member.rank, level = member.level, class = member.class }
+    end
+    table.sort(rows, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+    limit = math.max(0, math.min(tonumber(limit) or 100, 500))
+    while #rows > limit do rows[#rows] = nil end
+    return rows
+end
+
 function N.IsGuildMember(name)
     return N.GuildMember(name) ~= nil
 end
