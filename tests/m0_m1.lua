@@ -151,7 +151,7 @@ check("permanent guild DNC blocks contact independently of cooldown", dncAdded a
     and dncReason == "candidate is on the guild Do Not Contact list")
 check("officer cannot remove permanent DNC without guild leader authority",
     not KWCNext.Recruitment.RemoveDNC("Do Not Contact Candidate"))
-for index = 1, 3 do
+for index = 1, 5 do
     KWCNext.Storage.RecordRecruitContact({ target = "Paging Contact " .. index, at = KWCNext.Native.EpochTime() - index,
         member = "Ash Ember", evidence = "officer-reported" })
     KWCNext.Storage.SetRecruitDNC({ target = "Paging DNC " .. index, at = KWCNext.Native.EpochTime() - index,
@@ -161,11 +161,11 @@ local recruitmentPage1 = uiNamespace.EngineBridge.Snapshot({ recruitmentLimit = 
 local recruitmentPage2 = uiNamespace.EngineBridge.Snapshot({ recruitmentLimit = 2,
     contactOffset = 2.8, dncOffset = 2.8 }).recruitment
 check("recruitment snapshots page all bounded contacts and DNC with stable totals",
-    recruitmentPage1.contactsPage.total == 4 and recruitmentPage1.contactsPage.hasMore
+    recruitmentPage1.contactsPage.total == 6 and recruitmentPage1.contactsPage.hasMore
         and #recruitmentPage1.contacts == 2 and recruitmentPage2.contactsPage.offset == 2
         and recruitmentPage2.contactsPage.total == recruitmentPage1.contactsPage.total
         and recruitmentPage1.contacts[1].target ~= recruitmentPage2.contacts[1].target
-        and recruitmentPage1.dncPage.total == 4 and recruitmentPage2.dncPage.offset == 2
+        and recruitmentPage1.dncPage.total == 6 and recruitmentPage2.dncPage.offset == 2
         and #recruitmentPage2.dnc == 2 and recruitmentPage2.dnc[1].target ~= recruitmentPage1.dnc[1].target)
 
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
@@ -602,6 +602,49 @@ local authorizedDNC = unauthorizedDNC:gsub("peer%-recruitment%-noofficer%-1", "p
 KWCNext.Transport.Receive("KWCNEXT", authorizedDNC, "GUILD", "Grom Warcry")
 local authorizedDNCOk = KWCNext.Recruitment.CanContact("Restricted Candidate")
 check("configured guild officer can sync a permanent DNC entry", not authorizedDNCOk)
+now = now + 20
+local sentBeforeRecruitmentRecovery = #sent
+local recruitmentRecoveryRequest = "N1|STATE_REQUEST|" .. scope .. "|peer-recruitment-page-1|1796760000|request=active-recruitment"
+KWCNext.Transport.Receive("KWCNEXT", recruitmentRecoveryRequest, "GUILD", "Grom Warcry")
+for i = 1, 12 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local dncSyncCount, contactSyncCount, recruitmentMoreMarker = 0, 0, nil
+for i = sentBeforeRecruitmentRecovery + 1, #sent do
+    local message = sent[i].message
+    if message:find("|RECRUITMENT_UPDATE|", 1, true) then
+        if message:find("action=sync%-dnc%-", 1) then dncSyncCount = dncSyncCount + 1 end
+        if message:find("action=sync%-contact", 1) then contactSyncCount = contactSyncCount + 1 end
+        if message:find("action=syncdone%-more", 1) then recruitmentMoreMarker = message end
+    end
+end
+check("recruitment recovery preserves its legacy first page and reports continuation", dncSyncCount == 4
+    and contactSyncCount == 4 and recruitmentMoreMarker
+    and recruitmentMoreMarker:find("member=active%-recruitment", 1))
+local sentBeforeRecruitmentPage2 = #sent
+local recruitmentPageRequest = "N1|STATE_REQUEST|" .. scope .. "|peer-recruitment-page-2|1796760000|request=active-recruitment:4:4"
+KWCNext.Transport.Receive("KWCNEXT", recruitmentPageRequest, "GUILD", "Grom Warcry")
+for i = 1, 12 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local dncPage2Count, contactPage2Count, recruitmentEndMarker = 0, 0, nil
+for i = sentBeforeRecruitmentPage2 + 1, #sent do
+    local message = sent[i].message
+    if message:find("|RECRUITMENT_UPDATE|", 1, true) then
+        if message:find("action=sync%-dnc%-", 1) then dncPage2Count = dncPage2Count + 1 end
+        if message:find("action=sync%-contact", 1) then contactPage2Count = contactPage2Count + 1 end
+        if message:find("action=syncdone%-end", 1) then recruitmentEndMarker = message end
+    end
+end
+check("recruitment recovery sends the remaining records and an end marker", dncPage2Count >= 1
+    and contactPage2Count >= 1 and recruitmentEndMarker)
+now = now + 31
+KWCNext.Recruitment.RequestSync()
+for i = 1, 2 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local sentBeforeRecruitmentMarker = #sent
+KWCNext.Emit("PACKET", "RECRUITMENT_UPDATE", "Grom Warcry", { action = "syncdone-more",
+    target = "both", member = "active-recruitment", at = "4:4" })
+local recruitmentRequesterAdvanced = false
+for i = sentBeforeRecruitmentMarker + 1, #sent do
+    if sent[i].message:find("request=active%-recruitment%%3A4%%3A4", 1) then recruitmentRequesterAdvanced = true end
+end
+check("recruitment requester automatically advances after a trusted page marker", recruitmentRequesterAdvanced)
 local remoteCTANow = KWCNext.Native.EpochTime()
 local remoteCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-open-1|1796760000|action=open&at=" .. remoteCTANow
     .. "&ends=" .. tostring(remoteCTANow + 3600) .. "&id=peer-cta-1&owner=Grom%20Warcry&start="
@@ -672,7 +715,7 @@ check("CTA recovery requester automatically asks for the next cursor page", requ
 local leaderRemovedDNC = KWCNext.Recruitment.RemoveDNC("Restricted Candidate")
 local afterDNCRemoval = KWCNext.Recruitment.CanContact("Restricted Candidate")
 check("guild leader can remove a permanent DNC using a retained tombstone", leaderRemovedDNC and afterDNCRemoval
-    and #KWCNext.Recruitment.ListDNC(false) == 4)
+    and #KWCNext.Recruitment.ListDNC(false) == 6)
 
 local legacyHKAt = KWCNext.Native.EpochTime() - 10
 local migrated = { schema = 1, profiles = {

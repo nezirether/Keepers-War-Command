@@ -10,6 +10,7 @@ local MAX_SYNC_PER_KIND = 4
 local MAX_RECORDS = 1000
 local replies = {}
 local lastSyncRequest = -100
+local pendingSync
 
 local function clean(value, limit)
     if type(value) ~= "string" then return nil end
@@ -148,7 +149,51 @@ function R.RequestSync()
     if not K.Storage.GetGuildScope() then return false, "guild unavailable" end
     if clock - lastSyncRequest < 30 then return false, "recruitment sync is already recent" end
     lastSyncRequest = clock
-    return K.Transport.Send("STATE_REQUEST", { request = "active-recruitment" })
+    pendingSync = { scope = K.Storage.GetGuildScope(), contactOffset = 0, dncOffset = 0,
+        pages = 0, request = "active-recruitment", at = clock }
+    local sent, detail = K.Transport.Send("STATE_REQUEST", { request = pendingSync.request })
+    if not sent then pendingSync = nil end
+    return sent, detail
+end
+
+local function requestSyncPage()
+    if not pendingSync or pendingSync.scope ~= K.Storage.GetGuildScope() then pendingSync = nil; return false end
+    pendingSync.request = "active-recruitment:" .. tostring(pendingSync.dncOffset)
+        .. ":" .. tostring(pendingSync.contactOffset)
+    pendingSync.at = K.Native.MonotonicTime()
+    local sent = K.Transport.Send("STATE_REQUEST", { request = pendingSync.request })
+    if not sent then pendingSync = nil end
+    return sent
+end
+
+local function receiveSyncMarker(sender, fields)
+    local pending, clock = pendingSync, K.Native.MonotonicTime()
+    if not pending or pending.scope ~= K.Storage.GetGuildScope() or not clock
+        or clock - pending.at > 120 or fields.member ~= pending.request or fields.target ~= "both"
+        or not K.Native.IsOfficer(sender) then return end
+    if fields.action == "syncdone-end" then pendingSync = nil; return end
+    if type(fields.at) ~= "string" then pendingSync = nil; return end
+    local nextDNC, nextContacts = fields.at:match("^(%d+):(%d+)$")
+    nextDNC, nextContacts = tonumber(nextDNC), tonumber(nextContacts)
+    if fields.action ~= "syncdone-more" or not nextDNC or not nextContacts
+        or nextDNC > MAX_RECORDS or nextContacts > MAX_RECORDS
+        or nextDNC < pending.dncOffset or nextContacts < pending.contactOffset
+        or nextDNC == pending.dncOffset and nextContacts == pending.contactOffset or pending.pages >= 250 then
+        pendingSync = nil
+        return
+    end
+    pending.dncOffset, pending.contactOffset = nextDNC, nextContacts
+    pending.pages, pending.at = pending.pages + 1, clock
+    requestSyncPage()
+end
+
+local function recoveryPage(request)
+    if request == "active-recruitment" then return 0, 0 end
+    if type(request) ~= "string" then return nil end
+    local dncOffset, contactOffset = request:match("^active%-recruitment:(%d+):(%d+)$")
+    dncOffset, contactOffset = tonumber(dncOffset), tonumber(contactOffset)
+    if not dncOffset or not contactOffset or dncOffset > MAX_RECORDS or contactOffset > MAX_RECORDS then return nil end
+    return dncOffset, contactOffset
 end
 
 local function saveRemote(action, sender, fields, snapshot)
@@ -181,38 +226,56 @@ end
 
 K.On("PACKET", function(kind, sender, fields)
     if kind == "RECRUITMENT_UPDATE" then
-        saveRemote(fields.action, sender, fields, false)
-    elseif kind == "STATE_REQUEST" and fields.request == "active-recruitment" then
+        if fields.action == "syncdone-more" or fields.action == "syncdone-end" then
+            receiveSyncMarker(sender, fields)
+        else
+            saveRemote(fields.action, sender, fields, false)
+        end
+    elseif kind == "STATE_REQUEST" then
+        local dncOffset, contactOffset = recoveryPage(fields.request)
         local requester, clock = key(sender), K.Native.MonotonicTime()
-        if not requester or not K.Native.IsOfficer(K.Native.PlayerIdentity().name)
-            or replies[requester] and clock - replies[requester] < 60 then return end
-        replies[requester] = clock
-        local dncSent = 0
-        for _, record in ipairs(R.ListDNC(false, 500)) do
-            if dncSent >= MAX_SYNC_PER_KIND then break end
-            if send("sync-dnc-add", record.target, record.at, record.member) then dncSent = dncSent + 1 end
+        if dncOffset == nil or contactOffset == nil or not requester or not clock
+            or not K.Native.IsOfficer(K.Native.PlayerIdentity().name) then return end
+        local requestToken = fields.request == "active-recruitment" and fields.request
+            or "active-recruitment:" .. tostring(dncOffset) .. ":" .. tostring(contactOffset)
+        local previous = replies[requester]
+        if previous and (clock - previous.at < 5
+            or previous.request == requestToken and clock - previous.at < 120) then return end
+        local dncRows = R.ListDNC(true, MAX_RECORDS)
+        local allContacts, recentContacts = R.ListContacts(MAX_RECORDS), {}
+        local serverNow = current()
+        for _, record in ipairs(allContacts) do
+            if serverNow and record.at >= serverNow - COOLDOWN then recentContacts[#recentContacts + 1] = record end
         end
-        if dncSent < MAX_SYNC_PER_KIND then
-            for _, record in ipairs(R.ListDNC(true, 500)) do
-                if dncSent >= MAX_SYNC_PER_KIND then break end
-                if record.status == "REMOVED" and send("sync-dnc-remove", record.target, record.at, record.member) then
-                    dncSent = dncSent + 1
-                end
+        local dncPage, contactPage = {}, {}
+        for index = dncOffset + 1, math.min(#dncRows, dncOffset + MAX_SYNC_PER_KIND) do
+            dncPage[#dncPage + 1] = dncRows[index]
+        end
+        for index = contactOffset + 1, math.min(#recentContacts, contactOffset + MAX_SYNC_PER_KIND) do
+            contactPage[#contactPage + 1] = recentContacts[index]
+        end
+        local allSent = true
+        for _, record in ipairs(dncPage) do
+            local action = record.status == "REMOVED" and "sync-dnc-remove" or "sync-dnc-add"
+            if not send(action, record.target, record.at, record.member) then allSent = false; break end
+        end
+        if allSent then
+            for _, record in ipairs(contactPage) do
+                if not send("sync-contact", record.target, record.at, record.member) then allSent = false; break end
             end
         end
-        local now = current()
-        local contactsSent = 0
-        for _, record in ipairs(R.ListContacts(1000)) do
-            if contactsSent >= MAX_SYNC_PER_KIND then break end
-            if now and record.at >= now - COOLDOWN and send("sync-contact", record.target, record.at, record.member) then
-                contactsSent = contactsSent + 1
-            end
+        if allSent then
+            local nextDNC, nextContacts = dncOffset + #dncPage, contactOffset + #contactPage
+            local more = nextDNC < #dncRows or nextContacts < #recentContacts
+            local action = more and "syncdone-more" or "syncdone-end"
+            local markerSent = send(action, "both", nextDNC .. ":" .. nextContacts, requestToken)
+            if markerSent then replies[requester] = { request = requestToken, at = clock } end
         end
     end
 end)
 K.On("TRANSPORT_READY", function() R.RequestSync() end)
 K.On("GUILD_CONTEXT_CHANGED", function(_, newScope)
-    replies, lastSyncRequest = {}, -100
+    replies, lastSyncRequest, pendingSync = {}, -100, nil
     if newScope then R.RequestSync() end
 end)
 
