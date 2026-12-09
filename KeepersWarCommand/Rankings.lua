@@ -6,6 +6,11 @@ local R = {}
 K.Rankings = R
 local snapshotReplies = {}
 local MAX_RANK_ROWS = 500
+local function boundedInteger(value, default, minimum, maximum)
+    value = tonumber(value)
+    if not value or value ~= value or value == math.huge or value == -math.huge then return default end
+    return math.max(minimum, math.min(math.floor(value), maximum))
+end
 
 local function weekKey(epoch)
     -- KWC's deterministic period begins Monday 00:00 UTC; not Blizzard reset time.
@@ -52,8 +57,8 @@ function R.RequestSync()
     return K.Transport.Send("STATE_REQUEST", { request = "world-ranks" })
 end
 
-function R.Leaderboard(period, limit, faction)
-    if period ~= "weekly" and period ~= "lifetime" and period ~= "alltime" and period ~= "battleground" then return {} end
+function R.Leaderboard(period, limit, faction, offset)
+    if period ~= "weekly" and period ~= "lifetime" and period ~= "alltime" and period ~= "battleground" then return {}, 0 end
     local rows, currentWeek = {}, weekKey(K.Native.EpochTime() or 0)
     local stats = K.Storage.GetGuildWorldRanks()
     for key, entry in pairs(stats) do
@@ -73,15 +78,19 @@ function R.Leaderboard(period, limit, faction)
         if a.hk ~= b.hk then return a.hk > b.hk end
         return string.lower(a.member) < string.lower(b.member)
     end)
-    limit = math.max(0, math.min(tonumber(limit) or 25, MAX_RANK_ROWS))
-    while #rows > limit do rows[#rows] = nil end
-    for index, row in ipairs(rows) do
-        row.position = index
+    local total = #rows
+    limit = boundedInteger(limit, 25, 0, MAX_RANK_ROWS)
+    offset = boundedInteger(offset, 0, 0, MAX_RANK_ROWS)
+    local page = {}
+    for index = offset + 1, math.min(total, offset + limit) do page[#page + 1] = rows[index] end
+    for index, row in ipairs(page) do
+        local position = offset + index
+        row.position = position
         if period == "weekly" or period == "lifetime" then
-            row.prestigeTier = index <= 5 and ("R" .. tostring(15 - index)) or nil
+            row.prestigeTier = position <= 5 and ("R" .. tostring(15 - position)) or nil
         end
     end
-    return rows
+    return page, total
 end
 
 local function ownPosition(rows, ownName)

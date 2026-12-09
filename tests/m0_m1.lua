@@ -367,11 +367,13 @@ check("watchlist and private notes persist in the character profile", KWCNext.En
     and KWCNext.EnemyIntel.Search("silverleaf", { watchlisted = true })[1].privateNote == "Met near the road")
 local enemyPage = uiNamespace.EngineBridge.Snapshot({ enemyQuery = "silverleaf", limit = 1, offset = 0 }).enemies
 local enemyOverflow = uiNamespace.EngineBridge.Snapshot({ enemyQuery = "silverleaf", limit = 1, offset = 1 }).enemies
+local enemyFraction = uiNamespace.EngineBridge.Snapshot({ enemyQuery = "silverleaf", limit = 1.8, offset = 0.6 }).enemies
 check("Enemies snapshot is searchable, paginated, and omits private GUIDs", #enemyPage.enemies == 1
     and enemyPage.total == 1 and enemyPage.enemies[1].privateNote == "Met near the road"
     and enemyPage.enemies[1].guid == nil and enemyPage.enemies[1].nativeIdentity
     and enemyPage.enemies[1].nativeIdentity.evidence == "native-unit-api"
-    and #enemyOverflow.enemies == 0 and enemyOverflow.total == 1)
+    and #enemyOverflow.enemies == 0 and enemyOverflow.total == 1
+    and #enemyFraction.enemies == 1 and enemyFraction.offset == 0 and enemyFraction.limit == 1)
 local updatedNote = presented.Act("set-enemy-note", "Silverleaf|Private follow-up")
 local clearedNote = presented.Act("clear-enemy-note", "Silverleaf")
 check("Enemy tab actions update and clear local notes without changing shared sighting policy",
@@ -511,6 +513,11 @@ for _, row in ipairs(tiedRows) do
     if row.member == "Zug Zog" then zugPosition = row.position end
 end
 check("equal World HK totals use deterministic alphabetical tie order", ashPosition and zugPosition and ashPosition < zugPosition)
+local rankPage, rankTotal = KWCNext.Rankings.Leaderboard("lifetime", 1, nil, 1)
+local rankBridgePage = uiNamespace.EngineBridge.Snapshot({ rankPeriod = "lifetime", rankLimit = 1, rankOffset = 1.5 }).rankings
+check("Ranks bridge exposes deterministic paged standings with absolute positions",
+    rankTotal == #tiedRows and rankPage[1] and rankPage[1].position == 2
+        and rankBridgePage.total == rankTotal and rankBridgePage.rows[1].position == 2)
 local bountyRequest = "N1|STATE_REQUEST|" .. bountyScope .. "|peer-bounty-sync-request|1796760000|request=active-bounties"
 KWCNext.Transport.Receive("KWCNEXT", bountyRequest, "GUILD", "Grom Warcry")
 for i = 1, 40 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end

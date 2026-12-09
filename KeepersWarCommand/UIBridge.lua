@@ -44,6 +44,12 @@ local function actionFields(value, minimum, maximum)
     return fields
 end
 
+local function boundedInteger(value, default, minimum, maximum)
+    value = tonumber(value)
+    if not value or value ~= value or value == math.huge or value == -math.huge then return default end
+    return math.max(minimum, math.min(math.floor(value), maximum))
+end
+
 function B.CallSnapshot(call)
     local now = K.Native.EpochTime()
     local identity = K.Native.PlayerIdentity()
@@ -100,6 +106,15 @@ function B.Snapshot(options)
     local enemyQuery = type(options.enemyQuery) == "string" and options.enemyQuery or ""
     local enemyPage = K.EnemyIntel and K.EnemyIntel.Snapshot(enemyQuery, {
         watchlisted = options.watchlisted == true, limit = options.limit, offset = options.offset })
+    local rankPeriod = options.rankPeriod
+    if rankPeriod ~= "weekly" and rankPeriod ~= "lifetime" and rankPeriod ~= "alltime" and rankPeriod ~= "battleground" then
+        rankPeriod = "weekly"
+    end
+    local rankLimit = boundedInteger(options.rankLimit, 25, 1, 100)
+    local rankOffset = boundedInteger(options.rankOffset, 0, 0, 500)
+    local rankFaction
+    if options.rankFaction == "Horde" or options.rankFaction == "Alliance" then rankFaction = options.rankFaction end
+    local rankRows, rankTotal = K.Rankings.Leaderboard(rankPeriod, rankLimit, rankFaction, rankOffset)
     local active = K.Response.ListRecentCalls(25)
     local calls = {}
     for index = 1, math.min(#active, 25) do calls[#calls + 1] = B.CallSnapshot(active[index]) end
@@ -119,7 +134,9 @@ function B.Snapshot(options)
         operations = K.Operations and K.Operations.Snapshot(25) or {},
         recruitment = K.Recruitment and K.Recruitment.Snapshot() or { cooldownSeconds = 259200, contacts = {}, dnc = {} },
         tactical = K.TacticalMap and K.TacticalMap.Snapshot() or { mode = "receive-only", callPins = {}, sightings = {} },
-        rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." }
+        rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." },
+        rankings = { period = rankPeriod, faction = rankFaction, limit = rankLimit,
+            offset = rankOffset, total = rankTotal, hasMore = rankOffset + #rankRows < rankTotal, rows = rankRows }
     }
 end
 

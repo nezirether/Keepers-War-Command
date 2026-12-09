@@ -9,6 +9,11 @@ local MAX_WATCHLIST = 100
 local MAX_ENCOUNTERS = 20
 local MAX_SEARCH = 100
 local lastShared = {}
+local function boundedInteger(value, default, minimum, maximum)
+    value = tonumber(value)
+    if not value or value ~= value or value == math.huge or value == -math.huge then return default end
+    return math.max(minimum, math.min(math.floor(value), maximum))
+end
 local function clean(value, limit)
     if type(value) ~= "string" then return nil end
     value = value:gsub("[%c|]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
@@ -255,9 +260,9 @@ function E.Search(query, options)
         if realmA ~= realmB then return realmA < realmB end
         return tostring(a.key or "") < tostring(b.key or "")
     end)
-    local limit = math.max(1, math.min(tonumber(options.limit) or MAX_SEARCH, MAX_SEARCH))
+    local limit = boundedInteger(options.limit, MAX_SEARCH, 1, MAX_SEARCH)
     local total = #result
-    local offset = math.max(0, math.min(tonumber(options.offset) or 0, 1500))
+    local offset = boundedInteger(options.offset, 0, 0, 1500)
     local page = {}
     for index = offset + 1, math.min(total, offset + limit) do page[#page + 1] = result[index] end
     return page, total
@@ -300,8 +305,8 @@ function E.Snapshot(query, options)
             evidence = record.lastEvidence or "unknown"
         }
     end
-    local limit = math.max(1, math.min(tonumber(options.limit) or 25, MAX_SEARCH))
-    local offset = math.max(0, math.min(tonumber(options.offset) or 0, 1500))
+    local limit = boundedInteger(options.limit, 25, 1, MAX_SEARCH)
+    local offset = boundedInteger(options.offset, 0, 0, 1500)
     return { query = clean(query or "", 64) or "", offset = offset, limit = limit,
         total = total, hasMore = offset + #result < total, enemies = result }
 end
