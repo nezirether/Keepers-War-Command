@@ -73,7 +73,7 @@ Status key:
 | Requirement | Status | Evidence / remaining work |
 |---|---|---|
 | Officer-approved allied guild relationships and scoped communications | Missing | No pact, expiration, revocation, or cross-guild transport. |
-| Patrol and escort operations | Missing | No operations state model. |
+| Patrol and escort operations | Partial | Bounded operation records support scheduled PATROL/ESCORT variants, self-reported responses, start/close, and active recovery under guild officer controls. Route/escort-specific semantics, presenter integration, old-peer display, and native multiplayer validation remain outstanding. |
 | Performance optimization | Partial | Bounded caches, lists, packets and event histories in current modules; no profiling or full-guild performance measurement. |
 | First-use defaults/configuration | Partial | Defaults are privacy-safe; slash commands exist. Settings screen and complete preset configuration are not implemented. |
 | Complete UI integration contract | Partial | Calls/combat, dossiers/watchlist, bounty ledger, World ranks, death board, peer version sightings and CTA operations are documented. Guild roster/recruitment, map, settings, and the remaining accepted tab actions still need contracts. |

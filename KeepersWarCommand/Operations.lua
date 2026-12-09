@@ -7,6 +7,7 @@ K.Operations = O
 
 local MAX_DURATION = 24 * 60 * 60
 local MAX_FUTURE = 30 * 24 * 60 * 60
+local VALID_KIND = { CTA = true, PATROL = true, ESCORT = true }
 local recoveryReplies = {}
 
 local function clean(value, limit)
@@ -36,24 +37,28 @@ local function validWindow(startAt, endsAt, createdAt, current)
 end
 
 local function openFields(operation, action)
+    local kind = operation.kind or "CTA"
+    if kind ~= "CTA" then action = action .. "-" .. string.lower(kind) end
     return { action = action, id = operation.id, title = operation.title, zone = operation.zone,
         owner = operation.owner, start = tostring(operation.startAt), ends = tostring(operation.endsAt),
-        at = tostring(operation.createdAt), status = operation.status,
+        at = tostring(operation.createdAt),
         started = operation.startedAt and tostring(operation.startedAt) or nil }
 end
 
-function O.Schedule(title, zone, startAt, durationSeconds)
+function O.Schedule(title, zone, startAt, durationSeconds, operationKind)
     if not K.Storage.IsReady() or not K.Storage.GetGuildScope() then return nil, "guild storage is unavailable" end
     local identity, current = K.Native.PlayerIdentity(), now()
     if not identity.name or not K.Native.IsOfficer(identity.name) then return nil, "only a configured guild officer can schedule a Call to Arms" end
     title, zone = clean(title, 32), clean(zone, 32)
+    operationKind = type(operationKind) == "string" and string.upper(operationKind) or "CTA"
+    if not VALID_KIND[operationKind] then return nil, "operation kind must be CTA, PATROL, or ESCORT" end
     startAt, durationSeconds = tonumber(startAt), tonumber(durationSeconds)
     if not title or not zone or not startAt or not durationSeconds or startAt ~= math.floor(startAt)
         or durationSeconds ~= math.floor(durationSeconds) or durationSeconds < 900 or durationSeconds > MAX_DURATION
         or not current or startAt < current - 300 or startAt > current + MAX_FUTURE then
         return nil, "title, zone, supported start time, and 15-minute to 24-hour duration are required"
     end
-    local operation = { id = K.Storage.NextId("cta"), title = title, zone = zone, owner = identity.name,
+    local operation = { id = K.Storage.NextId("cta"), kind = operationKind, title = title, zone = zone, owner = identity.name,
         createdAt = current, startAt = startAt, endsAt = startAt + durationSeconds,
         status = "SCHEDULED", responses = {}, evidence = "guild-officer-scheduled" }
     if not operation.id or not K.Storage.PutOperation(operation) then return nil, "operation history is full" end
@@ -129,7 +134,7 @@ function O.Snapshot(limit)
         local key = memberKey(identity.name)
         local response = key and operation.responses and operation.responses[key]
         result[#result + 1] = { id = operation.id, title = operation.title, zone = operation.zone,
-            startAt = operation.startAt, endsAt = operation.endsAt,
+            kind = operation.kind or "CTA", startAt = operation.startAt, endsAt = operation.endsAt,
             startsIn = current and math.max(0, operation.startAt - current) or nil,
             status = operation.status, result = operation.result, summary = operation.summary,
             owner = operation.owner, mine = key == memberKey(operation.owner),
@@ -152,19 +157,26 @@ local function receive(sender, fields)
     local action, id = fields.action, clean(fields.id, 96)
     if not id then return end
     local current, operation = now(), K.Storage.FindOperation(id)
-    if action == "open" or action == "syncopen" then
+    local operationKind = "CTA"
+    if action == "open-patrol" or action == "syncopen-patrol" or action == "syncactive-patrol" then
+        operationKind, action = "PATROL", action:gsub("%-patrol$", "")
+    elseif action == "open-escort" or action == "syncopen-escort" or action == "syncactive-escort" then
+        operationKind, action = "ESCORT", action:gsub("%-escort$", "")
+    end
+    if action == "open" or action == "syncopen" or action == "syncactive" then
         if operation then return end
         local title, zone, owner = clean(fields.title, 32), clean(fields.zone, 32), clean(fields.owner, 64)
         local startAt, endsAt, createdAt = tonumber(fields.start), tonumber(fields.ends), tonumber(fields.at)
-        local status = fields.status or "SCHEDULED"
-        local authorized = action == "open" and status == "SCHEDULED" and owner and memberKey(owner) == memberKey(sender)
+        local status = (action == "syncactive" or action == "syncopen" and fields.status == "ACTIVE")
+            and "ACTIVE" or "SCHEDULED"
+        local authorized = action == "open" and owner and memberKey(owner) == memberKey(sender)
             and K.Native.IsOfficer(sender)
-            or action == "syncopen" and owner and K.Native.IsGuildMember(owner) and K.Native.IsOfficer(sender)
-        if not (authorized and (status == "SCHEDULED" or status == "ACTIVE") and title and zone
+            or (action == "syncopen" or action == "syncactive") and owner and K.Native.IsGuildMember(owner) and K.Native.IsOfficer(sender)
+        if not (authorized and title and zone
             and validWindow(startAt, endsAt, createdAt, current)) then return end
         local startedAt = tonumber(fields.started)
         if status == "ACTIVE" and (not startedAt or startedAt < startAt - 3600 or startedAt > current + 300) then return end
-        operation = { id = id, title = title, zone = zone, owner = owner, createdAt = createdAt,
+        operation = { id = id, kind = operationKind, title = title, zone = zone, owner = owner, createdAt = createdAt,
             startAt = startAt, endsAt = endsAt, status = status, startedAt = startedAt, responses = {},
             evidence = action == "open" and "guild-officer-scheduled" or "guild-snapshot" }
         if K.Storage.PutOperation(operation) then K.Emit("OPERATION_CHANGED", operation, "received") end
@@ -208,7 +220,8 @@ K.On("PACKET", function(kind, sender, fields)
         local sent = 0
         for _, operation in ipairs(O.List()) do
             if (operation.status == "SCHEDULED" or operation.status == "ACTIVE") and sent < 4 then
-                if send(openFields(operation, "syncopen")) then sent = sent + 1 end
+                local action = operation.status == "ACTIVE" and "syncactive" or "syncopen"
+                if send(openFields(operation, action)) then sent = sent + 1 end
             end
         end
     end

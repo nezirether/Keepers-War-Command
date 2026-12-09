@@ -114,6 +114,10 @@ local ctaStart = KWCNext.Native.EpochTime() + 1200
 local scheduledCTA = KWCNext.Operations.Schedule("Ashenvale Rally", "Ashenvale", ctaStart, 1800)
 check("officer can schedule a bounded guild Call to Arms", scheduledCTA
     and scheduledCTA.status == "SCHEDULED" and scheduledCTA.startAt == ctaStart)
+local scheduledPatrol = KWCNext.Operations.Schedule("Northwatch Patrol", "Ashenvale", ctaStart, 1800, "PATROL")
+local rejectedOperationKind = KWCNext.Operations.Schedule("Invalid", "Ashenvale", ctaStart, 1800, "RAID")
+check("scheduled patrol retains its typed operation kind and rejects unsupported kinds",
+    scheduledPatrol and scheduledPatrol.kind == "PATROL" and not rejectedOperationKind)
 local ctaResponded = scheduledCTA and KWCNext.Operations.Respond(scheduledCTA.id, "JOINED")
 local ctaStarted = scheduledCTA and KWCNext.Operations.Start(scheduledCTA.id)
 local ctaCompleted = scheduledCTA and KWCNext.Operations.Complete(scheduledCTA.id, "NO_CONTACT", "No target observed")
@@ -514,12 +518,19 @@ local remoteCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-open-1|1796760000|acti
 check("guild receives a scheduled CTA only from its configured officer", KWCNext.Transport.Receive(
     "KWCNEXT", remoteCTA, "GUILD", "Grom Warcry")
     and KWCNext.Operations.Find("peer-cta-1").owner == "Grom Warcry")
+local remotePatrol = "N1|CTA_UPDATE|" .. scope .. "|peer-patrol-open-1|1796760000|action=open-patrol&at=" .. remoteCTANow
+    .. "&ends=" .. tostring(remoteCTANow + 3600) .. "&id=peer-patrol-1&owner=Grom%20Warcry&start="
+    .. tostring(remoteCTANow + 900) .. "&title=Northwatch&zone=Ashenvale"
+check("guild receives typed patrol operations without extending packet fields", KWCNext.Transport.Receive(
+    "KWCNEXT", remotePatrol, "GUILD", "Grom Warcry")
+    and KWCNext.Operations.Find("peer-patrol-1").kind == "PATROL")
 local operationSyncRequest = "N1|STATE_REQUEST|" .. scope .. "|peer-cta-sync-1|1796760000|request=active-operations"
 KWCNext.Transport.Receive("KWCNEXT", operationSyncRequest, "GUILD", "Grom Warcry")
 for i = 1, 5 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
 local operationSnapshotPacket
 for i = #sent, 1, -1 do
-    if sent[i].message:find("action=syncopen", 1, true) then operationSnapshotPacket = sent[i].message; break end
+    if sent[i].message:find("action=syncopen", 1, true)
+        and sent[i].message:find("owner=Grom%20Warcry", 1, true) then operationSnapshotPacket = sent[i].message; break end
 end
 check("CTA recovery snapshot is bounded and retains the scheduled owner", operationSnapshotPacket
     and operationSnapshotPacket:find("owner=Grom%20Warcry", 1, true) ~= nil)
