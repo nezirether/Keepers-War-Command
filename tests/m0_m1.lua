@@ -68,6 +68,7 @@ loadEngine("RapidResponse")
 loadEngine("Bounties")
 loadEngine("Rankings")
 loadEngine("DeathBoard")
+loadEngine("Operations")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
 assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
@@ -88,7 +89,7 @@ end
 
 fire("PLAYER_LOGIN")
 fire("GUILD_ROSTER_UPDATE")
-check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 6 and KeepersWarCommandDB == nil)
+check("fresh profile initializes without legacy SavedVariables", KWCNext.state.ready and KWCNextDB.schema == 7 and KeepersWarCommandDB == nil)
 check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerIdentity().name == "Ash Ember"
     and KWCNext.Native.PlayerIdentity().faction == "Horde" and KWCNext.Native.PlayerIdentity().class == "WARRIOR"
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
@@ -107,6 +108,18 @@ check("guild HELLO persists sender-bound addon build and accepted wire protocol"
         and KWCNext.Transport.GuildPeers(10)[1].member == "Ash Ember"
         and KWCNext.Transport.GuildPeers(10)[1].build == "0.0.2-dev"
         and KWCNext.Transport.GuildPeers(10)[1].protocol == 1)
+local ctaStart = KWCNext.Native.EpochTime() + 1200
+local scheduledCTA = KWCNext.Operations.Schedule("Ashenvale Rally", "Ashenvale", ctaStart, 1800)
+check("officer can schedule a bounded guild Call to Arms", scheduledCTA
+    and scheduledCTA.status == "SCHEDULED" and scheduledCTA.startAt == ctaStart)
+local ctaResponded = scheduledCTA and KWCNext.Operations.Respond(scheduledCTA.id, "JOINED")
+local ctaStarted = scheduledCTA and KWCNext.Operations.Start(scheduledCTA.id)
+local ctaCompleted = scheduledCTA and KWCNext.Operations.Complete(scheduledCTA.id, "NO_CONTACT", "No target observed")
+check("Call to Arms records self-reported response and explicit after-action result", ctaResponded
+    and ctaStarted and ctaCompleted and scheduledCTA.status == "CLOSED"
+    and scheduledCTA.result == "NO_CONTACT" and scheduledCTA.outcomeEvidence == "guild-player-confirmed")
+check("CTA summary never manufactures victory or attendee evidence", scheduledCTA and scheduledCTA.responses["ash ember"]
+    and scheduledCTA.responses["ash ember"].status == "JOINED" and scheduledCTA.outcomeEvidence == "guild-player-confirmed")
 
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
@@ -263,7 +276,7 @@ check("World death resets current but preserves best kill streak", KWCNext.Comba
 KWCNext.Storage.SetPreference("shareDeathAlerts", true)
 now = now + 10
 fire("PLAYER_DEAD")
-for i = 1, 6 do
+for i = 1, 40 do
     now = now + 1
     frames[2].scripts.OnUpdate(frames[2], 1)
 end
@@ -447,6 +460,29 @@ KWCNext.Transport.Receive("KWCNEXT", memberPolicy, "GUILD", "Grom Warcry")
 check("guild member cannot override leader policy", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2)
 KWCNext.Transport.Receive("KWCNEXT", leaderPolicy, "GUILD", "Ash Ember")
 check("verified guild leader policy converges by guild", KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 0)
+local unauthorizedCTAAt = KWCNext.Native.EpochTime()
+local unauthorizedCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-unauthorized-1|1796760000|action=open&at=" .. unauthorizedCTAAt
+    .. "&ends=" .. tostring(unauthorizedCTAAt + 3600) .. "&id=peer-cta-unauthorized&owner=Grom%20Warcry&start="
+    .. tostring(unauthorizedCTAAt + 900) .. "&status=SCHEDULED&title=Unauthorized&zone=Ashenvale"
+KWCNext.Transport.Receive("KWCNEXT", unauthorizedCTA, "GUILD", "Grom Warcry")
+check("ordinary guild member cannot schedule a Call to Arms", KWCNext.Operations.Find("peer-cta-unauthorized") == nil)
+KWCNext.Storage.SetOfficerRankMax(2)
+local remoteCTANow = KWCNext.Native.EpochTime()
+local remoteCTA = "N1|CTA_UPDATE|" .. scope .. "|peer-cta-open-1|1796760000|action=open&at=" .. remoteCTANow
+    .. "&ends=" .. tostring(remoteCTANow + 3600) .. "&id=peer-cta-1&owner=Grom%20Warcry&start="
+    .. tostring(remoteCTANow + 900) .. "&status=SCHEDULED&title=Ashenvale%20Defense&zone=Ashenvale"
+check("guild receives a scheduled CTA only from its configured officer", KWCNext.Transport.Receive(
+    "KWCNEXT", remoteCTA, "GUILD", "Grom Warcry")
+    and KWCNext.Operations.Find("peer-cta-1").owner == "Grom Warcry")
+local operationSyncRequest = "N1|STATE_REQUEST|" .. scope .. "|peer-cta-sync-1|1796760000|request=active-operations"
+KWCNext.Transport.Receive("KWCNEXT", operationSyncRequest, "GUILD", "Grom Warcry")
+for i = 1, 5 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+local operationSnapshotPacket
+for i = #sent, 1, -1 do
+    if sent[i].message:find("action=syncopen", 1, true) then operationSnapshotPacket = sent[i].message; break end
+end
+check("CTA recovery snapshot is bounded and retains the scheduled owner", operationSnapshotPacket
+    and operationSnapshotPacket:find("owner=Grom%20Warcry", 1, true) ~= nil)
 
 local legacyHKAt = KWCNext.Native.EpochTime() - 10
 local migrated = { schema = 1, profiles = {
@@ -460,7 +496,7 @@ KWCNextDB = migrated
 KWCNext.state.readOnly = false
 local migrationReady = KWCNext.Storage.Initialize()
 check("schema-1 upgrade adds dossier stores without dropping historical combat or guild data", migrationReady
-    and migrated.schema == 6 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
+    and migrated.schema == 7 and KWCNext.Storage.GetCombatRecords("kill")[1].id == "old-kill"
     and KWCNext.Storage.GetGuildData(false).permissions.officerRankMax == 2
     and KWCNext.Storage.GetEnemyStores() ~= nil and KWCNext.Storage.GetLocalWorldRank().lifetime == 1
     and KWCNext.Storage.GetLocalWorldRank().allTimeHonor == 1

@@ -115,8 +115,36 @@ local function command(message)
         end
         if ok then report(detail or (bounty and "Bounty posted to guild." or "Bounty ledger updated."))
         else report(detail or "Bounty action could not be completed.") end
+    elseif action == "cta" then
+        if not K.Operations then report("Calls to Arms are unavailable."); return end
+        local operation, args = rest:match("^(%S+)%s*(.-)%s*$")
+        operation = string.lower(operation or "")
+        local ok, detail, cta
+        if operation == "schedule" then
+            local startAt, duration, zone, title = args:match("^(%d+)%s+(%d+)%s+([^|]+)|(.+)$")
+            cta, detail = K.Operations.Schedule(title, zone, tonumber(startAt), tonumber(duration))
+            ok = cta ~= nil
+        elseif operation == "respond" then
+            local id, status = args:match("^(%S+)%s+(%S+)$")
+            ok, detail = K.Operations.Respond(id, status)
+        elseif operation == "start" then
+            ok, detail = K.Operations.Start(args:match("^(%S+)"))
+        elseif operation == "complete" then
+            local id, result, summary = args:match("^(%S+)%s+(%S+)%s*(.-)%s*$")
+            ok, detail = K.Operations.Complete(id, result, summary)
+        elseif operation == "list" then
+            local rows = K.Operations.Snapshot(10)
+            report(#rows == 0 and "No scheduled Calls to Arms." or ("Calls to Arms: " .. #rows .. " stored operation(s)."))
+            for _, row in ipairs(rows) do report(row.id .. " " .. row.status .. " " .. row.title .. " — " .. row.zone) end
+            return
+        else
+            report("Use /kwc cta schedule <start-epoch> <duration-seconds> <zone>|<title>, respond <id> <JOINED|MAYBE|DECLINED>, start <id>, complete <id> <COMPLETED|NO_CONTACT|CANCELLED> [summary], or list.")
+            return
+        end
+        report(ok and (detail or (cta and "Call to Arms scheduled." or "Call to Arms updated."))
+            or (detail or "Call to Arms action failed."))
     elseif action == "help" then
-        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, share-enemy-sightings on|off, streamer on|off, quiet on|off")
+        report("/kwc home, emergency [reason], accept <id>, status <id> <status>, close <id> <outcome>, cta <schedule|respond|start|complete|list>, bounty <post|pledge|claim|payout|received|dispute|close>, share-location on|off, share-deaths on|off, share-enemy-sightings on|off, streamer on|off, quiet on|off")
     else
         report("Unknown command. Use /kwc help.")
     end

@@ -13,6 +13,7 @@ RapidResponse.lua
 Bounties.lua
 Rankings.lua
 DeathBoard.lua
+Operations.lua
 UIBridge.lua
 UI/Kit.lua
 UI/Presenter.lua

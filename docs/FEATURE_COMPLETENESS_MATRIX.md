@@ -17,7 +17,7 @@ Status key:
 | Forever 1.60.1 adapter, guarded optional API calls | Partial; native verification required | `Runtime.lua` wraps available API calls and records API availability. Actual API/event availability has not been checked in the game client. |
 | Character name, realm, faction, class, race, level, GUID, honor rank | Implemented (simulated); native verification required | Player adapter reads the 1.60.1-era globals when present. Unavailable values remain nil. |
 | Opposing-player identity from target/mouseover/nameplate | Partial; native verification required | Target/mouseover and conditionally registered nameplate events call guarded `UnitIsPlayer`, `UnitFactionGroup`, `UnitGUID`, `UnitRace`, `UnitClass`, etc. Nameplate event support and native returned values still need client verification. |
-| Versioned SavedVariables and first-use profile | Implemented (simulated) | New root `KWCNextDB`; schemas 1–5 migrate to schema 6 with dossier, rank aggregates, a separate guild World death feed, and persisted peer HELLO sightings without deleting combat, revenge, or guild data. Unsupported future schemas open read-only. |
+| Versioned SavedVariables and first-use profile | Implemented (simulated) | New root `KWCNextDB`; schemas 1–6 migrate to schema 7 with dossier, rank aggregates, a separate guild World death feed, persisted peer HELLO sightings, and scheduled operations without deleting combat, revenge, or guild data. Unsupported future schemas open read-only. |
 | Guild partition isolation and switch recovery | Implemented (simulated) | Partitions key by realm+guild; pending outgoing packets are dropped on guild switch. Focused test covers switch isolation and stale-queue drop. |
 | Bounded, sender-validated communication | Partial | 235-byte packets, strict field schemas, GUILD-only, roster-member validation, per-sender rate cap, send queue cap, event replay cache 256 and send throttle. Calls, active bounty snapshots, consented sightings, and own-member rank aggregates synchronize; this is not a complete guild state ledger. |
 | Mixed-version handling | Partial; native verification required | New message kinds are rejected by older code while existing protocol messages keep their version; live cross-version clients have not been tested. |
@@ -35,7 +35,7 @@ Status key:
 | Assists | Unavailable evidence/API | No verified supported 1.60.1 assist attribution source found; no assists are inferred. |
 | Persistent World honor kill streaks | Implemented (simulated) | Only WORLD honor messages advance; WORLD death resets current while retaining best. Historical ambiguous streaks are not reconstructed. |
 | Emergency backup request and responder states | Implemented (simulated); native verification required | Create/accept/status/close, owner/officer checks, manual outcome, bounded call recovery. Actual guild client convergence and invite APIs unverified. |
-| Calls to Arms operations | Missing | No CTA scheduling/completion model. |
+| Calls to Arms operations | Partial; native guild verification required | Added a separate bounded scheduled-operation model, officer scheduling/closure, self-reported responses, explicit after-action outcome, guild transport and active-operation recovery. Recovery is capped at four active/scheduled entries per requester and does not restore response lists or closed history; Presenter still drops the additive operations field. No native multiplayer validation. |
 | Smart Mode, configurable sound, combat deferral/digest | Partial | Quiet mode and limited urgent alert behavior exist. Smart Mode, sound policy, after-combat digest and alert position settings remain incomplete. |
 | Streamer redaction and opt-in location/death sharing | Partial | Local display redaction and explicit location/death flags exist. Privacy policy and native display review remain open. |
 
@@ -75,7 +75,7 @@ Status key:
 | Patrol and escort operations | Missing | No operations state model. |
 | Performance optimization | Partial | Bounded caches, lists, packets and event histories in current modules; no profiling or full-guild performance measurement. |
 | First-use defaults/configuration | Partial | Defaults are privacy-safe; slash commands exist. Settings screen and complete preset configuration are not implemented. |
-| Complete UI integration contract | Partial | Calls/combat, dossiers/watchlist, bounty ledger and World ranks are documented. Guild roster/recruitment, map, operations, settings, and the remaining accepted tab actions still need contracts. |
+| Complete UI integration contract | Partial | Calls/combat, dossiers/watchlist, bounty ledger, World ranks, death board, peer version sightings and CTA operations are documented. Guild roster/recruitment, map, settings, and the remaining accepted tab actions still need contracts. |
 | Full public test ZIP and reproducible checksum | Partial | Packaging script validates TOC and ZIP integrity in a local smoke test; no final M0–M4 acceptance ZIP has been created. |
 | Focused/external QA and live multiplayer acceptance | Missing | Simulated tests only. No Forever native test, two-client protocol check, or extended multiplayer gate has run. |
 | Final engineering handoff | Missing | Pending completion, exact-head QA, Claude UI integration and Dot acceptance. |
