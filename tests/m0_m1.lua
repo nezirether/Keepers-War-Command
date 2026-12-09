@@ -70,6 +70,7 @@ loadEngine("Rankings")
 loadEngine("DeathBoard")
 loadEngine("Operations")
 loadEngine("Recruitment")
+loadEngine("TacticalMap")
 local KWCNext = uiNamespace.Engine
 local presented, notifications = nil, {}
 assert(loadfile("KeepersWarCommand/UI/Presenter.lua"))("KeepersWarCommand", uiNamespace)
@@ -137,6 +138,8 @@ check("officer cannot remove permanent DNC without guild leader authority",
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
     and call.zone == nil and #sent > 0 and sent[1].prefix == "KWCNEXT" and sent[1].channel == "GUILD")
+check("tactical feed is receive-only and exposes no coordinates without call consent",
+    KWCNext.TacticalMap.Snapshot().mode == "receive-only" and #KWCNext.TacticalMap.GetCallPins() == 0)
 for i = 1, 40 do
     now = now + 1
     frames[2].scripts.OnUpdate(frames[2], 1)
@@ -365,6 +368,15 @@ local receivedSight = "N1|ENEMY_SIGHTING|teldrassil%7Ciron%20wolves|peer-sight-1
     .. sightAt .. "&zone=Ashenvale"
 check("guild member sighting is stored in the current guild partition", KWCNext.Transport.Receive("KWCNEXT", receivedSight, "GUILD", "Grom Warcry")
     and KWCNext.Storage.GetGuildEnemySightings()[1].sender == "Grom Warcry")
+local zoneIntel = KWCNext.TacticalMap.GetZoneSightings("Ashenvale", 10)
+check("tactical sighting feed preserves age and source without inventing map coordinates", #zoneIntel == 1
+    and zoneIntel[1].name == "Scout" and zoneIntel[1].source == "Grom Warcry"
+    and zoneIntel[1].coordinates == nil and zoneIntel[1].age ~= nil)
+local ownPositionCall = KWCNext.Response.CreateCall("Consented location test")
+local callPins = KWCNext.TacticalMap.GetCallPins("The Barrens", 10)
+check("consented guild call exposes only its own zone-relative coordinate pin", ownPositionCall
+    and ownPositionCall.locationConsent == true and #callPins == 1
+    and callPins[1].x == 0.25 and callPins[1].y == 0.75 and callPins[1].zone == "The Barrens")
 unitFixture = nil
 
 local bounty = KWCNext.Bounties.Create("Warden", 60000, 3600)

@@ -15,6 +15,7 @@ Rankings.lua
 DeathBoard.lua
 Operations.lua
 Recruitment.lua
+TacticalMap.lua
 UIBridge.lua
 UI/Kit.lua
 UI/Presenter.lua

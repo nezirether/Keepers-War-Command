@@ -59,9 +59,9 @@ Status key:
 
 | Requirement | Status | Evidence / remaining work |
 |---|---|---|
-| Native map/minimap integration | Missing; native API availability required | No pins or map integration. |
-| Receive-only/opt-in position sharing | Partial | Own-location sharing is opt-in for calls and required before sharing enemy zones. No received map pins. |
-| Threat intelligence | Partial | Dossiers and time-stamped zone sightings exist; no threat scoring, danger zones or visualization. |
+| Native map/minimap integration | Partial; native API availability required | Added a read-only tactical data source. It returns zone-relative coordinates only for explicitly consented guild calls and zone-only enemy sightings with source/age; it creates no Blizzard map/minimap frames or navigation. Native map ID semantics and pin rendering remain unverified. |
+| Receive-only/opt-in position sharing | Partial | Own-location sharing is opt-in for calls and required before sharing enemy zones. Tactical reads do not relay peers' data. Calls provide only their original zone-relative coordinate; received sightings have no coordinates. |
+| Threat intelligence | Partial | Dossiers and time-stamped zone sightings exist; the tactical source filters by zone and keeps evidence/source/age. Threat scoring, danger zones and native visualization remain missing. |
 | Guild roster and addon version tracking | Partial | Native roster/rank lookup plus bounded per-guild persisted HELLO sightings for addon-active peers, reported build, accepted wire protocol and last-seen age. No roster-wide no-addon inventory, offline inference, minimum-build compatibility policy or dedicated validated presenter fields. |
 | Recruitment contact cooldown and shared permanent DNC | Partial; native/two-client recovery required | Officers can record contact, the engine enforces a 72-hour shared cooldown, and officer-added DNC persists in the guild partition with leader-only removal tombstones. Live updates are sender/scope/permission checked. Recovery is bounded to four DNC and four recent contacts per officer response; larger-list paging/convergence and Presenter integration remain open. No automated chat or invite. |
 | Configurable officer permissions | Partial | Guild leader can set rank threshold; no per-feature permissions matrix. |
