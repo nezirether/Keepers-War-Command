@@ -115,6 +115,21 @@ function B.Snapshot(options)
     local rankFaction
     if options.rankFaction == "Horde" or options.rankFaction == "Alliance" then rankFaction = options.rankFaction end
     local rankRows, rankTotal = K.Rankings.Leaderboard(rankPeriod, rankLimit, rankFaction, rankOffset)
+    local bountyView = options.bountyView
+    if bountyView ~= "mine" and bountyView ~= "history" and bountyView ~= "all" then bountyView = "active" end
+    local bountyLimit = boundedInteger(options.bountyLimit, 25, 1, 100)
+    local bountyOffset = boundedInteger(options.bountyOffset, 0, 0, 200)
+    local bountyQuery = type(options.bountyQuery) == "string"
+        and options.bountyQuery:gsub("[%c|]", " "):sub(1, 64) or ""
+    local bountyStatus = type(options.bountyStatus) == "string" and string.upper(options.bountyStatus) or nil
+    local bountyStatuses = { ACTIVE = true, CLAIM_REPORTED = true, CLOSED = true, CANCELLED = true, EXPIRED = true }
+    if bountyStatus and not bountyStatuses[bountyStatus] then bountyStatus = nil end
+    local bountyRows, bountyTotal = {}, 0
+    if K.Bounties then
+        bountyRows, bountyTotal = K.Bounties.Snapshot(bountyLimit, { view = bountyView,
+            query = bountyQuery, status = bountyStatus,
+            mineOnly = options.bountyMineOnly == true, offset = bountyOffset })
+    end
     local active = K.Response.ListRecentCalls(25)
     local calls = {}
     for index = 1, math.min(#active, 25) do calls[#calls + 1] = B.CallSnapshot(active[index]) end
@@ -127,7 +142,10 @@ function B.Snapshot(options)
         calls = calls,
         personalCombat = K.Combat.GetRecent(30),
         combatStats = K.Combat.Statistics(),
-        bounties = K.Bounties and K.Bounties.Snapshot(25) or {},
+        bounties = bountyRows,
+        bountyPage = { view = bountyView, query = bountyQuery,
+            status = bountyStatus, limit = bountyLimit, offset = bountyOffset,
+            total = bountyTotal, hasMore = bountyOffset + #bountyRows < bountyTotal, rows = bountyRows },
         deathBoard = K.DeathBoard and K.DeathBoard.List(25) or {},
         guildAddonPeers = K.Transport and K.Transport.GuildPeers(100) or {},
         guild = K.Transport and K.Transport.GuildSnapshot(100) or { members = {}, count = 0, evidence = "unavailable" },

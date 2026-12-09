@@ -441,6 +441,16 @@ local bountyKill = KWCNext.Combat.OnHonorMessage("You have slain Warden!")
 local bountyClaimed = bountyKill and KWCNext.Bounties.Claim(bounty.id, bountyKill.id)
 check("bounty claims require a matching post-dated World honorable-kill record", bounty and duplicateBounty and bountyClaimed
     and bounty.status == "CLAIM_REPORTED" and bounty.claimId ~= nil)
+local bountyPageSnapshot = uiNamespace.EngineBridge.Snapshot({ bountyView = "all", bountyQuery = "ward",
+    bountyLimit = 1, bountyOffset = 1.8 })
+local bountyHistorySnapshot = uiNamespace.EngineBridge.Snapshot({ bountyView = "history", bountyQuery = "ward",
+    bountyLimit = 10, bountyOffset = 0 })
+local malformedBountyQuery = uiNamespace.EngineBridge.Snapshot({ bountyQuery = {}, bountyStatus = {} }).bountyPage
+check("Bounties bridge supports target search, history filtering, and stable pages",
+    bountyPageSnapshot.bountyPage.total == 2 and bountyPageSnapshot.bountyPage.offset == 1
+        and #bountyPageSnapshot.bounties == 1 and not bountyPageSnapshot.bountyPage.hasMore
+        and bountyHistorySnapshot.bountyPage.total == 1 and bountyHistorySnapshot.bounties[1].status == "claim_reported"
+        and malformedBountyQuery.query == "" and malformedBountyQuery.status == nil)
 check("one World kill record cannot be claimed against two bounties", not KWCNext.Bounties.Claim(duplicateBounty.id, bountyKill.id))
 local payoutClaim = bounty.claims[bounty.claimId]
 local tooMuch = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65001)

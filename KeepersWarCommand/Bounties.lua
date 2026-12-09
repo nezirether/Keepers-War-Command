@@ -7,6 +7,11 @@ K.Bounties = B
 
 local MAX_COPPER = 1000000000
 local MAX_REWARD_SECONDS = 30 * 86400
+local function boundedInteger(value, default, minimum, maximum)
+    value = tonumber(value)
+    if not value or value ~= value or value == math.huge or value == -math.huge then return default end
+    return math.max(minimum, math.min(math.floor(value), maximum))
+end
 local function clean(value, limit)
     if type(value) ~= "string" then return nil end
     value = value:gsub("[%c|]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
@@ -25,34 +30,43 @@ local function totalPledged(bounty)
     return total
 end
 
-local function targetIdentity(target)
+local function targetIdentityResolver()
     if not K.Storage or type(K.Storage.GetEnemies) ~= "function" then return nil end
-    local name, realm = target:match("^([^-]+)%-(.+)$")
-    if not name then name = target end
-    local wanted = string.lower(name)
-    local wantedRealm = realm and string.lower(realm) or nil
-    local match, count = nil, 0
+    local names = {}
     for _, dossier in ipairs(K.Storage.GetEnemies()) do
-        if string.lower(dossier.name or "") == wanted
-            and (not wantedRealm or string.lower(dossier.realm or "") == wantedRealm) then
-            count = count + 1
-            match = dossier
+        local key = type(dossier.name) == "string" and string.lower(dossier.name)
+        if key then
+            names[key] = names[key] or {}
+            names[key][#names[key] + 1] = dossier
         end
     end
-    if count ~= 1 or type(match.nativeIdentity) ~= "table"
-        or match.nativeIdentity.evidence ~= "native-unit-api" then return nil end
-    local native = match.nativeIdentity
-    local result = {
-        race = clean(native.race, 32), class = clean(native.class, 32),
-        level = type(native.level) == "number" and native.level >= 1 and native.level <= 100 and native.level or nil,
-        sex = (native.sex == 2 or native.sex == 3) and native.sex or nil,
-        zone = clean(native.zone, 80),
-        observedAt = type(native.observedAt) == "number" and native.observedAt == math.floor(native.observedAt)
-            and native.observedAt > 0 and native.observedAt or nil,
-        evidence = "native-unit-api"
-    }
-    if not (result.race or result.class or result.level or result.sex) then return nil end
-    return result
+    return function(target)
+        if type(target) ~= "string" then return nil end
+        local name, realm = target:match("^([^-]+)%-(.+)$")
+        if not name then name = target end
+        local candidates, match, count = names[string.lower(name)] or {}, nil, 0
+        local wantedRealm = realm and string.lower(realm) or nil
+        for _, dossier in ipairs(candidates) do
+            if not wantedRealm or string.lower(dossier.realm or "") == wantedRealm then
+                count = count + 1
+                match = dossier
+            end
+        end
+        if count ~= 1 or type(match.nativeIdentity) ~= "table"
+            or match.nativeIdentity.evidence ~= "native-unit-api" then return nil end
+        local native = match.nativeIdentity
+        local result = {
+            race = clean(native.race, 32), class = clean(native.class, 32),
+            level = type(native.level) == "number" and native.level >= 1 and native.level <= 100 and native.level or nil,
+            sex = (native.sex == 2 or native.sex == 3) and native.sex or nil,
+            zone = clean(native.zone, 80),
+            observedAt = type(native.observedAt) == "number" and native.observedAt == math.floor(native.observedAt)
+                and native.observedAt > 0 and native.observedAt or nil,
+            evidence = "native-unit-api"
+        }
+        if not (result.race or result.class or result.level or result.sex) then return nil end
+        return result
+    end
 end
 local function canManage(name, bounty)
     return memberKey(name) == memberKey(bounty.owner) or K.Native.IsOfficer(name)
@@ -267,27 +281,53 @@ function B.List(status)
     return result
 end
 
-function B.Snapshot(limit)
+function B.Snapshot(limit, options)
+    if type(limit) == "table" then options, limit = limit, limit.limit end
+    options = type(options) == "table" and options or {}
     local result, now = {}, currentTime()
     local identity = K.Native.PlayerIdentity()
+    local resolver = targetIdentityResolver()
+    local view = options.view
+    if view ~= "mine" and view ~= "history" and view ~= "all" then view = "active" end
+    local query = string.lower(clean(options.query or "", 64) or "")
+    local statusFilter = type(options.status) == "string" and string.upper(options.status) or nil
+    local validStatus = { ACTIVE = true, CLAIM_REPORTED = true, CLOSED = true, CANCELLED = true, EXPIRED = true }
+    if statusFilter and not validStatus[statusFilter] then statusFilter = "__INVALID__" end
+    local mineOnly = options.mineOnly == true or view == "mine"
     for _, bounty in ipairs(B.List()) do
-        if bounty.status ~= "CLOSED" and bounty.status ~= "CANCELLED" and bounty.status ~= "EXPIRED" then result[#result + 1] = {
+        local final = bounty.status == "CLOSED" or bounty.status == "CANCELLED" or bounty.status == "EXPIRED"
+        local viewMatch = view == "all" or view == "mine" and memberKey(bounty.owner) == memberKey(identity.name)
+            or view == "history" and bounty.status ~= "ACTIVE"
+            or view == "active" and not final
+        local mine = memberKey(bounty.owner) == memberKey(identity.name)
+        if viewMatch and (not mineOnly or mine) and (not statusFilter or bounty.status == statusFilter)
+            and (query == "" or string.lower(bounty.target or ""):find(query, 1, true)) then
+            result[#result + 1] = {
             id = bounty.id, target = bounty.target, race = bounty.race, class = bounty.class,
-            targetIdentity = targetIdentity(bounty.target),
+            targetIdentity = resolver and resolver(bounty.target) or nil,
             reward = string.format("%dg %02ds %02dc", math.floor((bounty.rewardCopper or 0) / 10000),
                 math.floor((bounty.rewardCopper or 0) % 10000 / 100), (bounty.rewardCopper or 0) % 100),
-            zone = bounty.lastZone, seenAge = bounty.lastSeenAt and now and now - bounty.lastSeenAt or nil,
+            zone = bounty.lastZone, seenAge = bounty.lastSeenAt and now and math.max(0, now - bounty.lastSeenAt) or nil,
+            createdAt = bounty.createdAt, expiresAt = bounty.expiresAt,
             status = bounty.status == "ACTIVE" and "active" or string.lower(bounty.status),
-            mine = memberKey(bounty.owner) == memberKey(identity.name), evidence = bounty.evidence == "owner-posted" and "reported" or "observed",
+            mine = mine, evidence = bounty.evidence == "owner-posted" and "reported" or "observed",
             totalPledgedCopper = totalPledged(bounty), owner = bounty.owner,
             claimStatus = bounty.claimId and bounty.claims[bounty.claimId] and bounty.claims[bounty.claimId].status or nil,
             claimant = bounty.claimId and bounty.claims[bounty.claimId] and bounty.claims[bounty.claimId].claimant or nil,
             payoutStatus = bounty.claimId and bounty.claims[bounty.claimId] and bounty.claims[bounty.claimId].payoutStatus or nil
-        } end
+            }
+        end
     end
-    limit = math.max(0, math.min(tonumber(limit) or 25, 100))
-    while #result > limit do result[#result] = nil end
-    return result
+    table.sort(result, function(a, b)
+        if (a.createdAt or 0) ~= (b.createdAt or 0) then return (a.createdAt or 0) > (b.createdAt or 0) end
+        return tostring(a.id) < tostring(b.id)
+    end)
+    local total = #result
+    limit = boundedInteger(limit, 25, 0, 100)
+    local offset = boundedInteger(options.offset, 0, 0, 200)
+    local page = {}
+    for index = offset + 1, math.min(total, offset + limit) do page[#page + 1] = result[index] end
+    return page, total
 end
 
 function B.RequestSync()
