@@ -22,7 +22,14 @@ UI/Kit.lua
 UI/Presenter.lua
 UI/Portrait.lua
 UI/List.lua
+UI/Companion.lua
 UI/WarRoom.lua
+UI/Tabs/Bounties.lua
+UI/Tabs/Enemies.lua
+UI/Tabs/Calls.lua
+UI/Tabs/Ranks.lua
+UI/Tabs/Guild.lua
+UI/Tabs/You.lua
 UI/Alert.lua
 UI/Fixtures.lua
 UI/Commands.lua

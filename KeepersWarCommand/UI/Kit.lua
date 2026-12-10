@@ -142,9 +142,12 @@ function Kit.Button(skin, parent, label, w, h, onClick, style)
         local pal = self.pal
         if not pal then return end
         local key = self.style == "primary" and (self.hot and "primaryHover" or "primary") or (self.hot and "hover" or "row")
+        if self.selected then key = "inset" end
         paint(self.bg, pal[key], 1)
         self.label:SetAlpha(self.enabled and 1 or 0.45)
+        if self.mark then self.mark:SetShown(self.selected == true) end
     end
+    function b:SetSelected(on) self.selected = on and true or false; self:Refresh() end
     function b:SetLabel(t) self.label:SetText(t) end
     function b:SetEnabledState(on, why)
         self.enabled = on and true or false
@@ -153,4 +156,36 @@ function Kit.Button(skin, parent, label, w, h, onClick, style)
     end
     b:SetScript("OnShow", function(self) self:Refresh() end)
     return b
+end
+
+-- Single-line text input. onEnter(text) fires on Enter; Escape clears focus only.
+function Kit.Input(skin, parent, w, h, hint, onEnter, maxLetters)
+    local e = CreateFrame("EditBox", nil, parent)
+    e:SetSize(w, h)
+    e.bg = Kit.Fill(skin, e, "BACKGROUND", "surface"); e.bg:SetAllPoints(e)
+    Kit.Edge(skin, e, "trim", 1)
+    e:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
+    e:SetAutoFocus(false); e:SetMaxLetters(maxLetters or 40)
+    e:SetTextInsets(8, 8, 0, 0)
+    e.hint = Kit.Text(skin, e, 12, "muted"); e.hint:SetPoint("LEFT", e, "LEFT", 8, 0); e.hint:SetText(hint or "")
+    local function sync(self) self.hint:SetShown((self:GetText() or "") == "" and not self.focused) end
+    e:SetScript("OnEditFocusGained", function(self) self.focused = true; sync(self) end)
+    e:SetScript("OnEditFocusLost", function(self) self.focused = false; sync(self) end)
+    e:SetScript("OnTextChanged", function(self, user) sync(self); if user and self.onChange then self.onChange(self:GetText()) end end)
+    e:SetScript("OnEnterPressed", function(self) self:ClearFocus(); if onEnter then onEnter(self:GetText()) end end)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    function e:Reset() self:SetText(""); self.focused = false; sync(self) end
+    return e
+end
+
+-- Whole-copper amount as "12g 5s 3c" (largest units only); nil for non-numbers.
+function Kit.Money(copper)
+    if type(copper) ~= "number" then return nil end
+    copper = math.floor(copper)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local t = {}
+    if g > 0 then t[#t + 1] = g .. "g" end
+    if s > 0 then t[#t + 1] = s .. "s" end
+    if c > 0 or #t == 0 then t[#t + 1] = c .. "c" end
+    return table.concat(t, " ")
 end

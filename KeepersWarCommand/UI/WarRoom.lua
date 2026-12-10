@@ -1,165 +1,142 @@
--- The War Room: one window, three panels (Active Calls, Live Bounties, My World PvP Rank),
--- faction palettes, full and compact layouts chosen from the real viewport on every show.
+-- War Command window shell: one compact frame, a rail of six tabs (Bounties, Enemies, Calls,
+-- Ranks, Guild, You) and a permanent Blood Trials companion tab. Same geometry for both
+-- factions; only the palette changes. Tabs live in UI/Tabs and register themselves here.
 local _, ns = ...
-local Kit, P, List, Portrait = ns.Kit, ns.Presenter, ns.List, ns.Portrait
+local Kit, P, List, Companion = ns.Kit, ns.Presenter, ns.List, ns.Companion
 local W = {}
 ns.WarRoom = W
 
 local G = {
-    full = { w = 960, h = 620 }, compact = { w = 700, h = 500 }, margin = 24,
-    bar = 52, inset = 14, head = 30, gap = 12, tabs = 30,
-    callRow = 62, bountyRow = 48, rankH = 168,
+    w = 820, h = 560, margin = 24, bar = 52, inset = 14, rail = 112, gap = 12,
+    railTab = 38, railGap = 4, companionH = 54, footer = 22,
 }
+G.contentX = G.inset + G.rail + G.gap
+G.contentY = G.bar + G.inset
+G.contentW = G.w - G.contentX - G.inset
+G.contentH = G.h - G.contentY - G.footer - 8
 W.geometry = G
 
-local state = { mode = "full", tab = "calls", selected = nil }
+W.order = { "bounties", "enemies", "calls", "ranks", "guild", "you" }
+local LABELS = { bounties = "Bounties", enemies = "Enemies", calls = "Calls", ranks = "Ranks", guild = "Guild", you = "You" }
+W.labels = LABELS
+
+local state = { tab = "calls", selected = nil }
 W.state = state
 local skin = Kit.NewSkin()
-local frame, panels, calls, bounties, rank, snap
+W.skin = skin
+W.tabs = {}
+local frame, snap, rail = nil, nil, {}
 
--- Normal size only when both dimensions fit with a margin; an unknown viewport is compact.
-function W.ResolveMode(vw, vh)
+-- Scale to fit the real viewport (margin each side); never enlarges; unknown viewport is a safe 0.85.
+function W.Scale(vw, vh)
     if not vw then vw, vh = UIParent and UIParent:GetWidth() or 0, UIParent and UIParent:GetHeight() or 0 end
-    if (vw or 0) >= G.full.w + 2 * G.margin and (vh or 0) >= G.full.h + 2 * G.margin then return "full" end
-    return "compact"
+    if (vw or 0) <= 0 or (vh or 0) <= 0 then return 0.85 end
+    local s = math.min(1, (vw - 2 * G.margin) / G.w, (vh - 2 * G.margin) / G.h)
+    return math.max(0.6, math.floor(s * 100) / 100)
 end
 
--- Pure layout from constants (GetHeight is 0 before layout, so never measured).
-function W.Layout(mode)
-    local size = G[mode] or G.full
-    local L = { mode = mode, w = size.w, h = size.h }
-    L.bodyX, L.bodyY = G.inset, G.bar + G.inset
-    L.bodyW = L.w - 2 * G.inset
-    L.bodyH = L.h - L.bodyY - G.inset
-    if mode == "full" then
-        L.callsW = math.floor((L.bodyW - G.gap) * 0.58)
-        L.rightW = L.bodyW - G.gap - L.callsW
-        L.callsH = L.bodyH
-        L.rankH = G.rankH
-        L.bountiesH = L.bodyH - G.gap - G.rankH
-    else
-        L.tabY = L.bodyY
-        L.panelY = L.bodyY + G.tabs + 8
-        L.callsW, L.rightW = L.bodyW, L.bodyW
-        L.callsH = L.h - L.panelY - G.inset
-        L.bountiesH, L.rankH = L.callsH, L.callsH
-    end
-    L.callRows = math.max(1, math.floor((L.callsH - G.head + 2) / (G.callRow + 2)))
-    L.bountyRows = math.max(1, math.floor((L.bountiesH - G.head + 2) / (G.bountyRow + 2)))
-    return L
-end
+function W.RegisterTab(def) W.tabs[def.key] = def end
 
-local TONE_BY_EVIDENCE = { observed = "good", confirmed = "good", inferred = "warn", reported = "info" }
-local EVIDENCE_LABEL = { observed = "OBSERVED", confirmed = "CONFIRMED", inferred = "INFERRED", reported = "REPORTED" }
+local function who(v) return P.Redact(v, "name") end
+local function where(v) return P.Redact(v, "location") end
+W.who, W.where = who, where
 
-local function who(name) return P.Redact(name, "name") end
-local function where(zone) return P.Redact(zone, "location") end
-
--- ------------------------------------------------------------------ panels
-local function panel(parent, title)
+-- ------------------------------------------------------------------ shared widgets for tabs
+function W.Panel(parent, x, y, w, h)
     local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(w, h); f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
     f.bg = Kit.Fill(skin, f, "BACKGROUND", "surface"); f.bg:SetAllPoints(f)
     Kit.Edge(skin, f, "trim", 1)
-    f.title = Kit.Text(skin, f, 12, "accent"); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -9); f.title:SetText(title)
-    f.count = Kit.Text(skin, f, 11, "muted", "RIGHT"); f.count:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -10)
-    f.rule = Kit.Fill(skin, f, "ARTWORK", "trim", 0.5)
-    f.rule:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -G.head); f.rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -G.head); f.rule:SetHeight(1)
     f.empty = Kit.Text(skin, f, 13, "muted", "CENTER"); f.empty:SetWordWrap(true)
+    f.empty:SetPoint("CENTER", f, "CENTER", 0, 0); f.empty:SetWidth(w - 60)
     return f
 end
 
-local function buildCall(row)
-    row.bg = Kit.Fill(skin, row, "BACKGROUND", "row"); row.bg:SetAllPoints(row)
-    row.sel = Kit.Fill(skin, row, "BORDER", "inset", 0.8); row.sel:SetAllPoints(row); row.sel:Hide()
-    row.stripe = Kit.Fill(skin, row, "OVERLAY", "danger"); row.stripe:SetPoint("TOPLEFT"); row.stripe:SetPoint("BOTTOMLEFT"); row.stripe:SetWidth(3)
-    row.title = Kit.Text(skin, row, 14, "text"); row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -10)
-    row.line2 = Kit.Text(skin, row, 11, "muted"); row.line2:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -32)
-    row.tag = Kit.Text(skin, row, 10, "muted", "LEFT"); row.tag:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -46)
-    row.accept = Kit.Button(skin, row, "Accept", 76, 28, function(self)
-        local c = row.item; if not c then return end
-        local ok, why = P.Act("accept", c.id)
-        if not ok and why then W.Notice(why) end
-        W.Refresh()
-    end, "primary")
-    row.locate = Kit.Button(skin, row, "Locate", 64, 28, function()
-        local c = row.item; if not c then return end
-        local ok, why = P.Act("locate", c.id)
-        if not ok and why then W.Notice(why) end
-    end)
-    row.locate:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-    row.accept:SetPoint("RIGHT", row.locate, "LEFT", -6, 0)
-    row:SetScript("OnClick", function(self) if self.item then state.selected = self.item.id; W.RenderCalls() end end)
-    Kit.Tip(row, function(self)
-        local c = self.item; if not c then return nil end
-        local t = { who(c.title) }
-        if c.zone then t[#t + 1] = tostring(where(c.zone)) .. (c.coords and ("  " .. tostring(where(c.coords))) or "") end
-        t[#t + 1] = "Evidence: " .. (EVIDENCE_LABEL[c.evidence] or "REPORTED"):lower()
-        t[#t + 1] = c.enemyCount and (c.enemyCount .. " enemies reported") or "Enemy count unknown"
-        if c.expiresIn then t[#t + 1] = "Expires in " .. Kit.Age(c.expiresIn) end
-        return t
-    end)
+-- A row of toggle chips. defs = { {key,label,width?}, ... }; returns { Select(key), buttons }.
+function W.Chips(parent, x, y, defs, onPick)
+    local c = { buttons = {} }
+    local cx = x
+    for _, d in ipairs(defs) do
+        local b = Kit.Button(skin, parent, d[2], d[3] or 84, 26, function() c:Select(d[1]); if onPick then onPick(d[1]) end end)
+        b:SetPoint("TOPLEFT", parent, "TOPLEFT", cx, -y); b.key = d[1]
+        c.buttons[#c.buttons + 1] = b; cx = cx + (d[3] or 84) + 4
+    end
+    function c:Select(key) self.value = key; for _, b in ipairs(self.buttons) do b:SetSelected(b.key == key) end end
+    return c
 end
 
-local function fillCall(row, c)
-    local tone = c.status == "resolved" and "good" or (c.status == "expired" and "faint") or (c.urgent and "danger" or "warn")
-    Kit.Paint(row.stripe, Kit.tones[tone], 1)
-    row.sel:SetShown(state.selected == c.id)
-    local nameW = row:GetWidth() - 14 - 160 - 10
-    Kit.Fit(row.title, who(c.title), nameW)
-    local bits = {}
-    if c.zone then bits[#bits + 1] = tostring(where(c.zone)) .. (c.coords and ("  " .. tostring(where(c.coords))) or "") end
-    if c.age then bits[#bits + 1] = Kit.Age(c.age) .. " ago" end
-    if c.responders then bits[#bits + 1] = c.responders.coming .. " coming" .. (c.responders.total and (" of " .. c.responders.total) or "") end
-    Kit.Fit(row.line2, table.concat(bits, "  -  "), nameW)
-    local status = c.status ~= "open" and (c.status == "responding" and "RESPONDING" or c.status:upper()) or (c.urgent and "URGENT" or "")
-    local enemy = c.enemyCount and (c.enemyCount .. " ENEMIES") or "ENEMY COUNT UNKNOWN"
-    row.tag:SetText((status ~= "" and (status .. "  -  ") or "") .. (EVIDENCE_LABEL[c.evidence] or "REPORTED") .. "  -  " .. enemy)
-    local live = c.status == "open" or c.status == "responding"
-    local label = c.myStatus == "coming" and "Coming" or c.myStatus == "maybe" and "Maybe" or c.myStatus == "busy" and "Busy" or "Accept"
-    row.accept:SetLabel(label)
-    row.accept:SetEnabledState(live and c.canAccept, live and nil or "This call is closed.")
-    row.locate:SetEnabledState(live and c.canLocate, c.canLocate and nil or "No location was shared for this call.")
+-- Prev/Next pager bound to a { offset, limit, total, hasMore } page.
+function W.Pager(parent, x, y, onPage)
+    local p = CreateFrame("Frame", nil, parent)
+    p:SetSize(200, 24); p:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 5)
+    p.prev = Kit.Button(skin, p, "<", 28, 22, function() if p.page then onPage(math.max(0, p.page.offset - p.page.limit)) end end)
+    p.next = Kit.Button(skin, p, ">", 28, 22, function() if p.page then onPage(p.page.offset + p.page.limit) end end)
+    p.next:SetPoint("RIGHT", p, "RIGHT", 0, 0); p.prev:SetPoint("RIGHT", p.next, "LEFT", -4, 0)
+    p.label = Kit.Text(skin, p, 11, "muted", "RIGHT"); p.label:SetPoint("RIGHT", p.prev, "LEFT", -8, 0)
+    function p:Set(page, shown)
+        self.page = page
+        local from = page.total > 0 and (page.offset + 1) or 0
+        self.label:SetText(page.total > 0 and (from .. "-" .. math.min(page.total, page.offset + (shown or page.limit)) .. " of " .. page.total) or "")
+        self.prev:SetEnabledState(page.offset > 0); self.next:SetEnabledState(page.hasMore)
+    end
+    return p
 end
 
-local function buildBounty(row)
-    row.bg = Kit.Fill(skin, row, "BACKGROUND", "row"); row.bg:SetAllPoints(row)
-    row.face = Portrait.Build(skin, row, 34, Kit); row.face:SetPoint("LEFT", row, "LEFT", 8, 0)
-    row.name = Kit.Text(skin, row, 14, "text"); row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 50, -7)
-    row.sub = Kit.Text(skin, row, 11, "muted"); row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 50, -27)
-    row.reward = Kit.Text(skin, row, 13, "accent", "RIGHT"); row.reward:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -8)
-    row.mine = Kit.Text(skin, row, 10, "muted", "RIGHT"); row.mine:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -10, 7)
-    Kit.Tip(row, function(self)
-        local b = self.item; if not b then return nil end
-        return { who(b.target), (EVIDENCE_LABEL[b.evidence] or "REPORTED"):lower() .. " sighting", b.zone and tostring(where(b.zone)) or "No sighting yet" }
-    end)
+-- Runs a named action, surfaces the player-facing reason on refusal, and redraws.
+function W.Do(action, id, okMessage)
+    local ok, why = P.Act(action, id)
+    if ok then if okMessage then W.Notice(okMessage) end
+    else W.Notice(why or "That did not work.") end
+    W.Refresh()
+    return ok
 end
 
-local function fillBounty(row, b)
-    local sw = P.HasSource and true
-    row.face:Set(b.race, b.class, b.sex, b.target, P.Redact("x", "name") ~= "x")
-    local nameW = row:GetWidth() - 50 - 90
-    Kit.Fit(row.name, who(b.target), nameW)
-    local bits = {}
-    if b.level then bits[#bits + 1] = "Lv " .. b.level end
-    if b.class then bits[#bits + 1] = b.class end
-    if b.zone then bits[#bits + 1] = tostring(where(b.zone)) end
-    if b.seenAge then bits[#bits + 1] = Kit.Age(b.seenAge) .. " ago" end
-    Kit.Fit(row.sub, #bits > 0 and table.concat(bits, "  -  ") or "No sighting yet", nameW)
-    row.reward:SetText(b.reward or "")
-    row.mine:SetText(b.mine and "YOUR BOUNTY" or (b.status ~= "active" and b.status:upper() or ""))
-end
+function W.Notice(text) if frame then frame.notice:SetText(text or ""); W.noticeAt = time and time() or 0 end end
 
 -- ------------------------------------------------------------------ build
-local function rankCard(f)
-    f.badge = Kit.Fill(skin, f, "ARTWORK", "inset")
-    f.badge:SetSize(72, 72); f.badge:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -G.head - 14)
-    f.badgeText = Kit.Text(skin, f, 22, "text", "CENTER"); f.badgeText:SetAllPoints(f.badge)
-    f.badgeText:ClearAllPoints(); f.badgeText:SetPoint("CENTER", f.badge, "CENTER")
-    f.big = Kit.Text(skin, f, 20, "text"); f.big:SetPoint("TOPLEFT", f, "TOPLEFT", 100, -G.head - 12)
-    f.l1 = Kit.Text(skin, f, 12, "muted"); f.l1:SetPoint("TOPLEFT", f, "TOPLEFT", 100, -G.head - 40)
-    f.l2 = Kit.Text(skin, f, 12, "muted"); f.l2:SetPoint("TOPLEFT", f, "TOPLEFT", 100, -G.head - 58)
-    f.l3 = Kit.Text(skin, f, 11, "muted"); f.l3:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -G.head - 96)
-    f.l4 = Kit.Text(skin, f, 11, "muted"); f.l4:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -G.head - 114)
+local function buildRail()
+    local y = G.contentY
+    for i, key in ipairs(W.order) do
+        local b = Kit.Button(skin, frame, LABELS[key], G.rail, G.railTab, function() W.OpenTab(key) end)
+        b:SetPoint("TOPLEFT", frame, "TOPLEFT", G.inset, -(y + (i - 1) * (G.railTab + G.railGap)))
+        b.label:ClearAllPoints(); b.label:SetPoint("LEFT", b, "LEFT", 14, 0); b.label:SetJustifyH("LEFT")
+        b.mark = Kit.Fill(skin, b, "OVERLAY", "accent"); b.mark:SetPoint("TOPLEFT"); b.mark:SetPoint("BOTTOMLEFT"); b.mark:SetWidth(3)
+        b.badge = Kit.Text(skin, b, 11, "accent", "RIGHT"); b.badge:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+        b.key = key; rail[key] = b
+    end
+    -- Permanent companion tab: its own block under a rule, same visual language as the rail.
+    local top = G.h - G.footer - 8 - G.companionH
+    frame.rule = Kit.Fill(skin, frame, "ARTWORK", "trim", 0.6)
+    frame.rule:SetPoint("TOPLEFT", frame, "TOPLEFT", G.inset, -(top - 8)); frame.rule:SetSize(G.rail, 1)
+    local c = Kit.Button(skin, frame, "", G.rail, G.companionH, function()
+        local ok, why = Companion.Open()
+        if ok then W.Hide() else W.Notice(why or "Blood Trials did not open.") end
+    end)
+    c:SetPoint("TOPLEFT", frame, "TOPLEFT", G.inset, -top)
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(30, 30); c.icon:SetPoint("LEFT", c, "LEFT", 10, 0)
+    c.icon:SetTexture(Companion.fallbackIcon); c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    c.label:ClearAllPoints(); c.label:SetPoint("LEFT", c, "LEFT", 48, 7); c.label:SetJustifyH("LEFT"); c.label:SetText("Blood")
+    c.sub = Kit.Text(skin, c, 13, "text", "LEFT"); c.sub:SetPoint("LEFT", c, "LEFT", 48, -8); c.sub:SetText("Trials")
+    c.frameIcon = Kit.Fill(skin, c, "OVERLAY", "trim", 0.9)
+    c.frameIcon:SetPoint("TOPLEFT", c.icon, "TOPLEFT", -1, 1); c.frameIcon:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 1, -1)
+    c.frameIcon:Hide()
+    Kit.Tip(c, function()
+        local s = Companion.Status()
+        return { "Blood Trials", s.reason or "", s.enabled and "Closes War Command after it opens." or "Companion navigation is off. Both addons work on their own." }
+    end)
+    frame.companion = c
+end
+
+local function refreshCompanion()
+    local c = frame.companion
+    local s = Companion.Status()
+    c.status = s
+    c.icon:SetTexture(s.icon or Companion.fallbackIcon)
+    if c.icon.SetDesaturated then c.icon:SetDesaturated(not s.enabled) end
+    c.icon:SetAlpha(s.enabled and 1 or 0.45)
+    c.label:SetAlpha(s.enabled and 1 or 0.5); c.sub:SetAlpha(s.enabled and 1 or 0.5)
+    c:SetEnabledState(s.enabled, s.reason)
+    c.label:SetAlpha(s.enabled and 1 or 0.5)
 end
 
 local function build()
@@ -167,7 +144,7 @@ local function build()
     frame = CreateFrame("Frame", "KWCWarRoom", UIParent)
     frame:SetFrameStrata("DIALOG"); frame:SetToplevel(true)
     frame:SetMovable(true); frame:EnableMouse(true); frame:SetClampedToScreen(true)
-    frame:SetPoint("CENTER"); frame:Hide()
+    frame:SetSize(G.w, G.h); frame:SetPoint("CENTER"); frame:Hide()
     if UISpecialFrames then table.insert(UISpecialFrames, "KWCWarRoom") end
 
     frame.shadow = Kit.Fill(skin, frame, "BACKGROUND", "shadow")
@@ -193,23 +170,21 @@ local function build()
         W.Refresh()
     end, "primary")
     frame.backup:SetPoint("RIGHT", frame.close, "LEFT", -10, 0)
+    frame.preview = Kit.Text(skin, frame.bar, 12, "warn", "RIGHT"); frame.preview:SetPoint("RIGHT", frame.backup, "LEFT", -14, 0)
 
-    frame.strip = Kit.Text(skin, frame, 12, "warn", "LEFT")
     frame.notice = Kit.Text(skin, frame, 12, "muted", "LEFT")
+    frame.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", G.inset, 6); frame.notice:SetWidth(G.w - 2 * G.inset)
 
-    panels = { calls = panel(frame, "ACTIVE CALLS"), bounties = panel(frame, "LIVE BOUNTIES"), rank = panel(frame, "MY WORLD PVP RANK") }
-    rankCard(panels.rank)
-    frame.tabs = {}
-    for i, def in ipairs({ { "calls", "Active Calls" }, { "bounties", "Live Bounties" }, { "rank", "My Rank" } }) do
-        local b = Kit.Button(skin, frame, def[2], 150, G.tabs, function() state.tab = def[1]; W.Refresh() end)
-        b.key = def[1]; frame.tabs[i] = b
+    buildRail()
+    frame.panes = {}
+    for _, key in ipairs(W.order) do
+        local pane = CreateFrame("Frame", nil, frame)
+        pane:SetSize(G.contentW, G.contentH); pane:SetPoint("TOPLEFT", frame, "TOPLEFT", G.contentX, -G.contentY)
+        pane:Hide(); frame.panes[key] = pane
+        local def = W.tabs[key]
+        if def and def.build then def.build(pane, W) end
     end
 
-    calls = List.New(skin, panels.calls, Kit, { rowH = G.callRow, gap = 2, build = buildCall, fill = fillCall })
-    bounties = List.New(skin, panels.bounties, Kit, { rowH = G.bountyRow, gap = 2, build = buildBounty, fill = fillBounty })
-    W.calls, W.bounties = calls, bounties
-
-    -- Ages stay honest while open; engine pushes call W.Refresh through ns.UI.Refresh.
     frame.elapsed = 0
     frame:SetScript("OnUpdate", function(self, dt)
         self.elapsed = self.elapsed + (dt or 0)
@@ -217,116 +192,65 @@ local function build()
     end)
     frame:SetScript("OnShow", function() W.Refresh() end)
 
-    -- Keyboard: Up/Down select a call, Enter accepts it. Anything else passes straight to the game
-    -- so movement and abilities keep working while the window is open.
+    -- Keyboard: Up/Down/Enter on Calls; Tab cycles tabs. Everything else passes straight to the
+    -- game so movement and abilities keep working while the window is open.
     if frame.EnableKeyboard and frame.SetPropagateKeyboardInput then
         frame:EnableKeyboard(true)
         frame:SetScript("OnKeyDown", function(self, key)
             local handled = false
-            if snap and #snap.calls > 0 and state.tab ~= "rank" then
-                local idx
-                for i, c in ipairs(snap.calls) do if c.id == state.selected then idx = i end end
-                if key == "DOWN" then state.selected = snap.calls[math.min(#snap.calls, (idx or 0) + 1)].id; handled = true
-                elseif key == "UP" then state.selected = snap.calls[math.max(1, (idx or 2) - 1)].id; handled = true
-                elseif key == "ENTER" and state.selected then P.Act("accept", state.selected); handled = true end
-                if handled then W.RenderCalls(); W.Refresh() end
-            end
+            local def = W.tabs[state.tab]
+            if def and def.key and def.onKey then handled = def.onKey(key) == true end
             self:SetPropagateKeyboardInput(not handled)
         end)
     end
     return frame
 end
 
--- ------------------------------------------------------------------ arrange + render
-local function place(f, x, y, w, h)
-    f:ClearAllPoints(); f:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y); f:SetSize(w, h)
-end
-
-local function arrange(L)
-    frame:SetSize(L.w, L.h)
-    frame.strip:ClearAllPoints(); frame.strip:SetPoint("TOPLEFT", frame, "TOPLEFT", G.inset, -(G.bar + 3))
-    for _, b in ipairs(frame.tabs) do b:SetShown(L.mode == "compact") end
-    if L.mode == "full" then
-        place(panels.calls, L.bodyX, L.bodyY, L.callsW, L.callsH)
-        place(panels.bounties, L.bodyX + L.callsW + G.gap, L.bodyY, L.rightW, L.bountiesH)
-        place(panels.rank, L.bodyX + L.callsW + G.gap, L.bodyY + L.bountiesH + G.gap, L.rightW, L.rankH)
-        for _, p in pairs(panels) do p:Show() end
-    else
-        local x = L.bodyX
-        for i, b in ipairs(frame.tabs) do
-            b:SetWidth(math.floor((L.bodyW - 12) / 3)); b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -L.tabY); x = x + math.floor((L.bodyW - 12) / 3) + 6
-        end
-        for key, p in pairs(panels) do
-            place(p, L.bodyX, L.panelY, L.callsW, L.callsH)
-            p:SetShown(state.tab == key)
-        end
+-- ------------------------------------------------------------------ query + render
+function W.Query()
+    local q = {}
+    for _, key in ipairs(W.order) do
+        local def = W.tabs[key]
+        if def and def.query then for k, v in pairs(def.query()) do q[k] = v end end
     end
-    calls:ClearAllPoints(); calls:SetPoint("TOPLEFT", panels.calls, "TOPLEFT", 6, -(G.head + 6))
-    calls:SetWidth(L.callsW - 12); calls:SetViewHeight(L.callRows * (G.callRow + 2))
-    bounties:ClearAllPoints(); bounties:SetPoint("TOPLEFT", panels.bounties, "TOPLEFT", 6, -(G.head + 6))
-    bounties:SetWidth(L.rightW - 12); bounties:SetViewHeight(L.bountyRows * (G.bountyRow + 2))
-    for _, p in pairs(panels) do p.empty:ClearAllPoints(); p.empty:SetPoint("CENTER", p, "CENTER", 0, -10) end
-    panels.calls.empty:SetWidth(L.callsW - 60); panels.bounties.empty:SetWidth(L.rightW - 60)
+    return q
 end
-
-function W.RenderCalls()
-    if not (snap and calls) then return end
-    calls:SetItems(snap.calls)
-end
-
-local function renderRank(r, f)
-    f = panels.rank
-    local pal = Kit.Faction()
-    if not r or r.available == false then
-        f.badgeText:SetText("-")
-        f.big:SetText("Rank unavailable")
-        f.l1:SetText(r and r.reason or "No World PvP stats yet.")
-        f.l2:SetText(""); f.l3:SetText("Battlegrounds are never counted here."); f.l4:SetText("")
-        return
-    end
-    local wk, lt = r.weekly, r.lifetime
-    f.badgeText:SetText(wk and wk.position and ("#" .. wk.position) or "-")
-    f.big:SetText(wk and wk.position and ("Weekly #" .. wk.position .. (wk.of and (" of " .. wk.of) or "")) or "Not ranked this week")
-    f.l1:SetText(wk and wk.hk and (wk.hk .. " World PvP honorable kills this week") or "No weekly kills recorded")
-    f.l2:SetText(lt and lt.hk and (lt.hk .. " lifetime" .. (lt.position and ("  -  #" .. lt.position .. (lt.of and (" of " .. lt.of) or "")) or "")) or "")
-    f.l3:SetText("World PvP only. Battlegrounds are excluded." .. (r.stale and "  Last known values." or ""))
-    f.l4:SetText(r.honorTitle and ("Game honor rank: " .. r.honorTitle .. " (separate from this standing)") or "Addon standing, not your in-game honor rank.")
-end
-
-function W.Notice(text) if frame then frame.notice:SetText(text or ""); W.noticeAt = time and time() or 0 end end
 
 function W.Refresh()
     if not frame or not frame:IsShown() then return end
     local pal, fname = Kit.Faction()
     ns.faction = fname
     Kit.Apply(skin, pal)
-    state.mode = W.ResolveMode()
-    local L = W.Layout(state.mode)
-    arrange(L)
-    snap = P.Snapshot()
-    frame.strip:SetText(snap.preview and "PREVIEW DATA - not live" or (snap.note or ""))
-    frame.notice:ClearAllPoints(); frame.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", G.inset, 4)
+    frame:SetScale(W.Scale())
+    snap = P.Snapshot(W.Query())
+    frame.preview:SetText(snap.preview and "PREVIEW DATA - not live" or (snap.note or ""))
     if W.noticeAt and time and time() - W.noticeAt > 6 then frame.notice:SetText("") end
-    calls:SetItems(snap.calls); bounties:SetItems(snap.bounties)
-    local live = 0
-    for _, c in ipairs(snap.calls) do if c.status == "open" or c.status == "responding" then live = live + 1 end end
-    panels.calls.count:SetText(#snap.calls > 0 and (live .. " live") or "")
-    panels.bounties.count:SetText(#snap.bounties > 0 and (#snap.bounties .. "") or "")
-    panels.calls.empty:SetText(snap.ready and "No active calls.\nWhen a guildmate falls or asks for backup it appears here." or (snap.note or "Waiting for the engine."))
-    panels.calls.empty:SetShown(#snap.calls == 0)
-    panels.bounties.empty:SetText(snap.ready and "No live bounties.\nBounties on enemies seen in the field appear here." or "")
-    panels.bounties.empty:SetShown(#snap.bounties == 0)
-    renderRank(snap.rank)
-    for _, b in ipairs(frame.tabs) do b.bg:SetAlpha(state.tab == b.key and 1 or 0.6) end
-    local canBackup = P.HasSource() and snap.ready
-    frame.backup:SetEnabledState(canBackup, canBackup and nil or "Backup needs the engine.")
+    for _, key in ipairs(W.order) do
+        local def, pane = W.tabs[key], frame.panes[key]
+        pane:SetShown(key == state.tab)
+        local b = rail[key]
+        b:SetSelected(key == state.tab)
+        b.badge:SetText(def and def.badge and def.badge(snap) or "")
+        if key == state.tab and def and def.render then def.render(snap) end
+    end
+    local canBackup = P.HasSource() and snap.ready and not snap.preview
+    frame.backup:SetEnabledState(canBackup, canBackup and nil or (snap.preview and "Preview data only." or "Backup needs the engine."))
+    refreshCompanion()
     frame.faction = fname
 end
 
-function W.Show() build(); frame:Show(); W.Refresh() end
+function W.OpenTab(key)
+    if not W.tabs[key] then key = "calls" end
+    state.tab = key
+    if frame and frame:IsShown() then W.Refresh() end
+end
+
+function W.Show(key) build(); if key then state.tab = W.tabs[key] and key or state.tab end; frame:Show(); W.Refresh() end
+-- Direct navigation from an alert: opens Calls with that call selected.
+function W.OpenCall(id) build(); state.tab = "calls"; state.selected = id; state.subview = "calls"; frame:Show(); W.Refresh() end
 function W.Hide() if frame then frame:Hide() end end
 function W.IsShown() return frame and frame:IsShown() or false end
 function W.Toggle() if W.IsShown() then W.Hide() else W.Show() end end
 function W.Frame() build(); return frame end
 function W.Snapshot() return snap end
+function W.Rail() return rail end

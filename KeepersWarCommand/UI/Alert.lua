@@ -27,20 +27,26 @@ local function build()
     frame.title = Kit.Text(skin, frame, 16, "text"); frame.title:SetPoint("TOPLEFT", 18, -28)
     frame.detail = Kit.Text(skin, frame, 12, "muted"); frame.detail:SetPoint("TOPLEFT", 18, -50)
     frame.timer = Kit.Fill(skin, frame, "ARTWORK", "danger"); frame.timer:SetPoint("BOTTOMLEFT", 5, 0); frame.timer:SetHeight(3)
-    frame.accept = Kit.Button(skin, frame, "Accept", 92, 28, function()
+    frame.accept = Kit.Button(skin, frame, "Accept", 76, 28, function()
         local c = frame.call; if c then P.Act("accept", c.id) end
         A.Hide()
     end, "primary")
-    frame.locate = Kit.Button(skin, frame, "Locate", 80, 28, function()
+    frame.locate = Kit.Button(skin, frame, "Locate", 68, 28, function()
         local c = frame.call; if c then P.Act("locate", c.id) end
     end)
-    frame.dismiss = Kit.Button(skin, frame, "Dismiss", 80, 28, function()
+    frame.view = Kit.Button(skin, frame, "View", 60, 28, function()
+        local c = frame.call
+        A.Hide()
+        if c and ns.WarRoom and ns.WarRoom.OpenCall then ns.WarRoom.OpenCall(c.id) end
+    end)
+    frame.dismiss = Kit.Button(skin, frame, "Dismiss", 72, 28, function()
         local c = frame.call; if c then P.Act("dismiss", c.id) end
         A.Hide()
     end)
     frame.dismiss:SetPoint("BOTTOMRIGHT", -12, 12)
     frame.locate:SetPoint("RIGHT", frame.dismiss, "LEFT", -6, 0)
     frame.accept:SetPoint("RIGHT", frame.locate, "LEFT", -6, 0)
+    frame.view:SetPoint("RIGHT", frame.accept, "LEFT", -6, 0)
     frame:SetScript("OnUpdate", function(self, dt)
         if not self.left then return end
         self.left = self.left - (dt or 0)
