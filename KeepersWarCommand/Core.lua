@@ -6,7 +6,7 @@ local K = {}
 ns.Engine = K
 K.version = "0.0.2-dev"
 K.protocol = 1
-K.state = { ready = false, readOnly = false, events = {}, diagnostics = {} }
+K.state = { ready = false, readOnly = false, worldReady = false, inCombat = nil, events = {}, diagnostics = {} }
 K.handlers = {}
 
 function K.On(name, callback)
@@ -183,7 +183,8 @@ local events = {
     "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
     "CHAT_MSG_COMBAT_HONOR_GAIN", "CHAT_MSG_ADDON", "GUILD_ROSTER_UPDATE",
     "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
-    "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED"
+    "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "PLAYER_LEAVING_WORLD",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"
 }
 
 local frame = CreateFrame("Frame")
@@ -212,9 +213,15 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if K.Transport then K.Transport.RequestState() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
         if K.Native then K.Native.RefreshIdentity() end
+        if event == "PLAYER_ENTERING_WORLD" then K.state.worldReady = true end
         K.Emit("CONTEXT_CHANGED", event)
-    elseif event == "PLAYER_LOGOUT" then
-        K.Emit("LOGOUT")
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        K.state.inCombat = true
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        K.state.inCombat = false
+    elseif event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_LOGOUT" then
+        K.state.worldReady = false
+        if event == "PLAYER_LOGOUT" then K.Emit("LOGOUT") end
     end
     K.Emit("NATIVE_EVENT", event, ...)
 end)

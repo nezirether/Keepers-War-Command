@@ -157,6 +157,13 @@ function N.MonotonicTime()
     return type(value) == "number" and value or 0
 end
 
+function N.InCombat()
+    local value = call("UnitAffectingCombat", "player")
+    if value == true or value == 1 then return true end
+    if value == false or value == 0 then return false end
+    return nil
+end
+
 function N.Context()
     local isInstance, instanceType = call("IsInInstance")
     if type(isInstance) ~= "boolean" then
@@ -305,7 +312,7 @@ function N.APIAvailability()
     local names = { "UnitName", "GetRealmName", "UnitFactionGroup", "UnitClass", "UnitRace",
         "UnitLevel", "UnitGUID", "UnitSex", "UnitIsPlayer", "UnitExists", "GetGuildInfo", "UnitPVPRank", "GetServerTime",
         "GetTime", "GetInstanceInfo", "IsInInstance", "GetRealZoneText",
-        "GetPlayerMapPosition", "GetNumGuildMembers", "GetGuildRosterInfo", "GuildRoster",
+        "GetPlayerMapPosition", "UnitAffectingCombat", "GetNumGuildMembers", "GetGuildRosterInfo", "GuildRoster",
         "RegisterAddonMessagePrefix", "SendAddonMessage", "PlaySound" }
     for i = 1, #names do result[names[i]] = type(_G[names[i]]) == "function" end
     return result

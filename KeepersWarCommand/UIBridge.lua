@@ -309,7 +309,8 @@ end
 K.On("READY", B.Install)
 local function showUrgent(call)
     local preferences = K.Storage.GetPreferences() or {}
-    if preferences.quietMode == true or not call or call.urgent ~= true
+    if not K.state.worldReady or K.Native.Context() ~= "WORLD"
+        or preferences.quietMode == true or not call or call.urgent ~= true
         or not ns.UI or type(ns.UI.Notify) ~= "function" then return false end
     local shown = ns.UI.Notify(B.CallSnapshot(call)) == true
     if shown and preferences.urgentSound == true and K.Native.PlayUrgentSound then
@@ -321,6 +322,106 @@ end
 K.On("CALL_CHANGED", function(call, reason)
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
     if reason == "remote-create" and call and call.urgent then showUrgent(call) end
+end)
+
+-- Personal combat notices use the ordinary chat frame: they never create a popup,
+-- steal focus, or replace the urgent-call alert. Only persisted observations reach
+-- this listener, so unknown killers and unobserved non-honor kills stay unknown.
+local seenNoticeIds, seenNoticeOrder = {}, {}
+local MAX_SEEN_NOTICES, MAX_DEFERRED_EVENTS = 128, 100
+local deferred = { kills = 0, deaths = 0 }
+
+local function rememberNotice(record)
+    if type(record) ~= "table" or (record.kind ~= "kill" and record.kind ~= "death")
+        or type(record.id) ~= "string" or record.id == "" then return false end
+    local key = record.kind .. ":" .. record.id
+    if seenNoticeIds[key] then return false end
+    seenNoticeIds[key] = true
+    seenNoticeOrder[#seenNoticeOrder + 1] = key
+    if #seenNoticeOrder > MAX_SEEN_NOTICES then
+        local old = table.remove(seenNoticeOrder, 1)
+        seenNoticeIds[old] = nil
+    end
+    return true
+end
+
+local function addNotice(message)
+    if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+        DEFAULT_CHAT_FRAME:AddMessage("KWC: " .. message)
+        return true
+    end
+    return false
+end
+
+local function canNotify()
+    local prefs = K.Storage.GetPreferences() or {}
+    return K.state.ready and K.state.worldReady and K.Native.Context() == "WORLD"
+        and prefs.quietMode ~= true, prefs
+end
+
+local function deliverDigest()
+    local ok, prefs = canNotify()
+    if not ok then deferred.kills, deferred.deaths = 0, 0; return false end
+    if deferred.kills == 0 and deferred.deaths == 0 then return false end
+    local combat = K.state.inCombat
+    if combat == nil and K.Native.InCombat then combat = K.Native.InCombat() end
+    if prefs.deferNonUrgentDuringCombat == true and combat ~= false then return false end
+    local message = "After combat: " .. tostring(deferred.kills) .. " World PvP kill(s), "
+        .. tostring(deferred.deaths) .. " World PvP death(s) recorded; see You > Recent Combat."
+    deferred.kills, deferred.deaths = 0, 0
+    return addNotice(message)
+end
+
+local function queueOrDeliver(record)
+    if not rememberNotice(record) then return false end
+    local allowed, prefs = canNotify()
+    if not allowed then return false end
+    if record.kind == "kill" then
+        if prefs.honorableKillsOnly == true and record.honorObserved ~= true then return false end
+        if prefs.allKillsAlerts ~= true and prefs.honorableKillsOnly ~= true then return false end
+    elseif record.kind ~= "death" then
+        return false
+    end
+    local combat = K.state.inCombat
+    if combat == nil and K.Native.InCombat then combat = K.Native.InCombat() end
+    if prefs.deferNonUrgentDuringCombat == true and combat ~= false then
+        local count = deferred.kills + deferred.deaths
+        if count < MAX_DEFERRED_EVENTS then
+            if record.kind == "death" then deferred.deaths = deferred.deaths + 1
+            else deferred.kills = deferred.kills + 1 end
+        end
+        return false
+    end
+    if deferred.kills > 0 or deferred.deaths > 0 then deliverDigest() end
+    if record.kind == "kill" then
+        local victim = type(record.opponent) == "string" and record.opponent or nil
+        local label = victim and B.Redact(victim, "name") or "opponent unavailable"
+        return addNotice((record.honorObserved and "World honorable kill recorded: "
+            or "World PvP kill recorded: ") .. label .. ".")
+    end
+    if record.kind == "death" then
+        local killer = type(record.opponent) == "string" and record.opponent or nil
+        local label = killer and B.Redact(killer, "name") or "killer unavailable"
+        return addNotice("World PvP death recorded; " .. label .. ".")
+    end
+    return false
+end
+
+K.On("COMBAT_KILL", function(record)
+    if type(record) == "table" and record.context == "WORLD" then queueOrDeliver(record) end
+end)
+K.On("COMBAT_DEATH", function(record)
+    if type(record) == "table" and record.context == "WORLD" then queueOrDeliver(record) end
+end)
+K.On("NATIVE_EVENT", function(event)
+    if event == "PLAYER_REGEN_ENABLED" then deliverDigest()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- Pending digests are session-local and are discarded by a context change
+        -- or if quiet mode is enabled before delivery.
+        deliverDigest()
+    elseif event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        if K.Native.Context() ~= "WORLD" then deferred.kills, deferred.deaths = 0, 0 end
+    end
 end)
 K.On("BOUNTY_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end

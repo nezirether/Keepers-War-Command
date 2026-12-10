@@ -12,6 +12,7 @@ end
 local sent, frames, now = {}, {}, 100
 local currentGuild = "Iron Wolves"
 local localRank = 1
+combatState = false
 local unitFixture
 local messages = {}
 local playedSounds = {}
@@ -39,6 +40,7 @@ function UnitIsPlayer(unit) return unit == "player" or unitFixture and unit == u
 function UnitSex() return 3 end
 function GetGuildInfo(unit) return currentGuild, localRank == 0 and "Guild Master" or "Officer", localRank end
 function GetTime() return now end
+function UnitAffectingCombat(unit) if unit == "player" then return combatState end end
 function GetServerTime() return 1796760000 + now end
 function IsInInstance() return false, "none" end
 function GetRealZoneText() return "The Barrens" end
@@ -100,6 +102,8 @@ check("verified native identity uses 1.60.1 API adapter", KWCNext.Native.PlayerI
     and KWCNext.Native.PlayerIdentity().race == "ORC" and KWCNext.Native.PlayerIdentity().pvpRank == 6)
 check("guild partition keyed by realm and guild", KWCNext.Storage.GetGuildScope() == "teldrassil|iron wolves")
 check("only supported native events registered", KWCNext.state.events.PLAYER_LOGIN and KWCNext.state.events.CHAT_MSG_ADDON
+    and KWCNext.state.events.PLAYER_REGEN_ENABLED and KWCNext.state.events.PLAYER_REGEN_DISABLED
+    and KWCNext.state.events.PLAYER_LEAVING_WORLD
     and not KWCNext.state.events.PLAYER_FACTION_CHANGED)
 check("location sharing defaults off", KWCNext.Native.OwnLocation() == nil)
 check("enemy sighting sharing also defaults off", KWCNext.Storage.GetPreferences().shareEnemySightings == false)
@@ -115,6 +119,19 @@ local settingRejected = presented and presented.Act("set-preference", "unknownTo
 check("named settings action persists allowed values and rejects unknown names", settingApplied
     and presented.Snapshot().settings.streamerMode == true and not settingRejected)
 presented.Act("set-preference", "streamerMode=off")
+preWorldMessages = #messages
+preWorldUrgent = #notifications
+KWCNext.Emit("COMBAT_DEATH", { id = "pre-world-death", kind = "death", context = "WORLD" })
+KWCNext.Emit("CALL_CHANGED", { id = "pre-world-call", kind = "backup", urgent = true,
+    state = "OPEN", openedBy = "Grom Warcry", responders = {} }, "remote-create")
+check("automatic notices stay suppressed before entering the world", #messages == preWorldMessages
+    and #notifications == preWorldUrgent)
+fire("PLAYER_ENTERING_WORLD")
+fire("PLAYER_LEAVING_WORLD")
+preWorldMessages = #messages
+KWCNext.Emit("COMBAT_DEATH", { id = "leaving-world-death", kind = "death", context = "WORLD" })
+check("world-exit/loading transition suppresses automatic notices", #messages == preWorldMessages)
+fire("PLAYER_ENTERING_WORLD")
 local urgentTestCall = { id = "policy-call", kind = "backup", reason = "Urgent test", urgent = true,
     state = "OPEN", openedBy = "Grom Warcry", createdAt = KWCNext.Native.EpochTime(), responders = {} }
 KWCNext.Storage.SetPreference("urgentSound", true)
@@ -132,6 +149,12 @@ check("quiet mode suppresses the urgent alert and sound",
 KWCNext.Storage.SetPreference("quietMode", false)
 KWCNext.Storage.SetPreference("urgentSound", false)
 notifications, playedSounds = {}, {}
+function IsInInstance() return true, "pvp" end
+preWorldUrgent = #notifications
+KWCNext.Emit("CALL_CHANGED", { id = "instance-call", kind = "backup", urgent = true,
+    state = "OPEN", openedBy = "Grom Warcry", responders = {} }, "remote-create")
+check("automatic urgent popups are suppressed in battlegrounds", #notifications == preWorldUrgent)
+function IsInInstance() return false, "none" end
 local peerHello = "N1|HELLO|teldrassil%7Ciron%20wolves|peer-hello-v1|1796760000|build=0.0.2-dev&faction=Horde"
 check("guild HELLO persists sender-bound addon build and accepted wire protocol",
     KWCNext.Transport.Receive("KWCNEXT", peerHello, "GUILD", "Ash Ember")
@@ -147,6 +170,12 @@ local ctaStart = KWCNext.Native.EpochTime() + 1200
 local scheduledCTA = KWCNext.Operations.Schedule("Ashenvale Rally", "Ashenvale", ctaStart, 1800)
 check("officer can schedule a bounded guild Call to Arms", scheduledCTA
     and scheduledCTA.status == "SCHEDULED" and scheduledCTA.startAt == ctaStart)
+bridgeSchedule = presented.Act("schedule-operation", "Bridge Rally|Ashenvale|" .. tostring(ctaStart + 3600) .. "|900|CTA")
+bridgeOperationFound = false
+for _, bridgeOperationRow in ipairs(KWCNext.Operations.Snapshot(25)) do
+    if bridgeOperationRow.title == "Bridge Rally" then bridgeOperationFound = true end
+end
+check("validated Presenter action reaches the officer-checked operation scheduler", bridgeSchedule and bridgeOperationFound)
 local scheduledPatrol = KWCNext.Operations.Schedule("Northwatch Patrol", "Ashenvale", ctaStart, 1800, "PATROL")
 local rejectedOperationKind = KWCNext.Operations.Schedule("Invalid", "Ashenvale", ctaStart, 1800, "RAID")
 check("scheduled patrol retains its typed operation kind and rejects unsupported kinds",
@@ -191,8 +220,9 @@ check("recruitment snapshots page all bounded contacts and DNC with stable total
 local call = KWCNext.Response.CreateCall("Rival spotted|need help")
 check("player emergency creates a guild call without private location", call and call.state == "OPEN"
     and call.zone == nil and #sent > 0 and sent[1].prefix == "KWCNEXT" and sent[1].channel == "GUILD")
-check("tactical feed is receive-only and exposes no coordinates without call consent",
-    KWCNext.TacticalMap.Snapshot().mode == "receive-only" and #KWCNext.TacticalMap.GetCallPins() == 0)
+check("tactical bridge is receive-only and exposes no coordinates without call consent",
+    uiNamespace.EngineBridge.Snapshot().tactical.mode == "receive-only"
+        and #uiNamespace.EngineBridge.Snapshot().tactical.callPins == 0)
 for i = 1, 40 do
     now = now + 1
     frames[2].scripts.OnUpdate(frames[2], 1)
@@ -276,12 +306,39 @@ KWCNext.Storage.SetPreference("streamerMode", true)
 check("streamer mode conceals names and locations only in presentation", presented.Redact("Grom Warcry", "name") == "Hidden player"
     and presented.Redact("The Barrens", "location") == "Hidden location"
     and KWCNext.Response.GetCall("peer-call-1").openedBy == "Grom Warcry")
+privateNoticeBase = #messages
+KWCNext.Emit("COMBAT_KILL", { id = "streamer-notice", kind = "kill", context = "WORLD",
+    honorObserved = true, opponent = "Streamer Protected Name" })
+check("streamer mode redacts noninterrupting combat notices without mutating records", #messages == privateNoticeBase + 1
+    and messages[#messages]:find("Hidden player", 1, true)
+    and not messages[#messages]:find("Streamer Protected Name", 1, true))
+KWCNext.Storage.SetPreference("streamerMode", false)
 
 now = math.floor(now / 4) * 4 + 3
 local first = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
 now = now + 1
 local duplicate = KWCNext.Combat.OnHonorMessage("You have slain Rival Rogue!")
 check("localized honor evidence deduplicates across fixed time-bucket boundaries", first ~= nil and duplicate == nil)
+check("verified World kill produces one noninterrupting local notice", first ~= nil
+    and messages[#messages]:find("World honorable kill recorded", 1, true)
+    and messages[#messages]:find("Rival Rogue", 1, true))
+noticeCountAfterKill = #messages
+KWCNext.Emit("COMBAT_KILL", first)
+check("replayed combat record does not repeat its local notice", #messages == noticeCountAfterKill)
+preferenceReplayCount = #messages
+KWCNext.Emit("READY", true)
+check("reinstalling the bridge does not replay historical combat notices", #messages == preferenceReplayCount)
+KWCNext.Storage.SetPreference("allKillsAlerts", false)
+KWCNext.Storage.SetPreference("honorableKillsOnly", false)
+KWCNext.Emit("COMBAT_KILL", { id = "alerts-off", kind = "kill", context = "WORLD", honorObserved = true, opponent = "Alerts Off" })
+KWCNext.Storage.SetPreference("honorableKillsOnly", true)
+KWCNext.Emit("COMBAT_KILL", { id = "hk-only-nonhk", kind = "kill", context = "WORLD", honorObserved = false, opponent = "Uncredited Rival" })
+policyBase = #messages
+KWCNext.Emit("COMBAT_KILL", { id = "hk-only-hk", kind = "kill", context = "WORLD", honorObserved = true, opponent = "HK Rival" })
+check("all-kills and honorable-only preferences filter accepted records", #messages == policyBase + 1
+    and messages[#messages]:find("HK Rival", 1, true))
+KWCNext.Storage.SetPreference("allKillsAlerts", true)
+KWCNext.Storage.SetPreference("honorableKillsOnly", false)
 check("eligible World honorable kill advances a persistent streak once", first and KWCNext.Combat.Statistics().currentWorldKillStreak == 1
     and KWCNext.Combat.Statistics().bestWorldKillStreak == 1)
 check("KWC weekly boundaries are deterministic UTC Mondays", KWCNext.Rankings.WeekKey(345600) == 0
@@ -291,9 +348,11 @@ check("guild World honorable-kill ranking records the local member", #ownRankRow
     and ownRankRows[1].member == "Ash Ember" and ownRankRows[1].hk == 1)
 function IsInInstance() return true, "pvp" end
 now = now + 5
+messagesBeforeBG = #messages
 local bg = KWCNext.Combat.OnHonorMessage("You have slain Battleground Rival!")
 check("battleground totals remain separate", bg and bg.context == "BATTLEGROUND"
     and KWCNext.Combat.Statistics().battlegroundKills == 1 and KWCNext.Combat.Statistics().currentWorldKillStreak == 1)
+check("battleground kill does not trigger an automatic KWC notice", #messages == messagesBeforeBG)
 check("all-context and battleground honor counters remain separate from World totals",
     KWCNext.Storage.GetLocalWorldRank().allTimeHonor == KWCNext.Combat.Statistics().honorKills
         and KWCNext.Storage.GetLocalWorldRank().battlegroundHonor == 1
@@ -301,9 +360,11 @@ check("all-context and battleground honor counters remain separate from World to
 function IsInInstance() return nil end
 GetInstanceInfo = nil
 now = now + 5
+messagesBeforeUnknown = #messages
 local unknown = KWCNext.Combat.OnHonorMessage("You have slain Unknown Context Rival!")
 check("unverifiable instance context stays unknown", unknown and unknown.context == "UNKNOWN"
     and KWCNext.Combat.Statistics().unknownContextKills == 1)
+check("unknown context fails closed for automatic combat notices", #messages == messagesBeforeUnknown)
 local personalCombat = KWCNext.Combat.GetRecent(10)
 check("personal combat query exposes observed evidence without inventing an opponent", #personalCombat >= 3
     and personalCombat[1].kind == "kill" and personalCombat[1].opponent == "Unknown Context Rival"
@@ -311,6 +372,53 @@ check("personal combat query exposes observed evidence without inventing an oppo
 
 function IsInInstance() return false, "none" end
 now = now + 10
+combatState = true
+fire("PLAYER_REGEN_DISABLED")
+deferredMessages = #messages
+KWCNext.Emit("COMBAT_KILL", { id = "deferred-kill", kind = "kill", context = "WORLD",
+    honorObserved = true, opponent = "Deferred Rival" })
+KWCNext.Emit("COMBAT_DEATH", { id = "deferred-death", kind = "death", context = "WORLD" })
+check("nonurgent kill/death notices defer during combat without identifying a killer", #messages == deferredMessages)
+combatState = false
+fire("PLAYER_REGEN_ENABLED")
+check("combat deferral emits one bounded privacy-safe digest after combat", #messages == deferredMessages + 1
+    and messages[#messages]:find("After combat: 1 World PvP kill(s), 1 World PvP death(s)", 1, true)
+    and not messages[#messages]:find("Deferred Rival", 1, true)
+    and not messages[#messages]:find("killer", 1, true))
+combatState = true
+fire("PLAYER_REGEN_DISABLED")
+boundedDigestBase = #messages
+for alertIndex = 1, 105 do
+    KWCNext.Emit("COMBAT_KILL", { id = "bounded-digest-" .. alertIndex, kind = "kill", context = "WORLD", honorObserved = true })
+end
+check("deferred combat alert storage is capped and remains noninterrupting", #messages == boundedDigestBase)
+combatState = false
+fire("PLAYER_REGEN_ENABLED")
+check("bounded post-combat digest reports at most the configured 100 events", #messages == boundedDigestBase + 1
+    and messages[#messages]:find("After combat: 100 World PvP kill(s), 0 World PvP death(s)", 1, true))
+combatState = true
+fire("PLAYER_REGEN_DISABLED")
+KWCNext.Storage.SetPreference("deferNonUrgentDuringCombat", false)
+immediateDuringCombat = #messages
+KWCNext.Emit("COMBAT_KILL", { id = "immediate-kill", kind = "kill", context = "WORLD",
+    honorObserved = true, opponent = "Immediate Rival" })
+check("disabling combat deferral allows only the noninterrupting chat notice", #messages == immediateDuringCombat + 1
+    and messages[#messages]:find("Immediate Rival", 1, true))
+KWCNext.Storage.SetPreference("deferNonUrgentDuringCombat", true)
+combatState = false
+fire("PLAYER_REGEN_ENABLED")
+noticesBeforeQuietCombat = #messages
+KWCNext.Storage.SetPreference("quietMode", true)
+KWCNext.Emit("COMBAT_KILL", { id = "quiet-kill", kind = "kill", context = "WORLD",
+    honorObserved = true, opponent = "Quiet Rival" })
+check("quiet mode suppresses local kill/death notices", #messages == noticesBeforeQuietCombat)
+KWCNext.Storage.SetPreference("quietMode", false)
+noticesBeforeInstance = #messages
+function IsInInstance() return true, "raid" end
+KWCNext.Emit("COMBAT_KILL", { id = "instance-kill", kind = "kill", context = "WORLD",
+    honorObserved = true, opponent = "Instance Rival" })
+check("raid/dungeon instance context suppresses automatic notices", #messages == noticesBeforeInstance)
+function IsInInstance() return false, "none" end
 local deathObservedAt = KWCNext.Native.EpochTime() - 30
 local verifiedDeath = { id = "fixture-verified-death", kind = "death", opponent = "Revenge Target",
     opponentEvidence = "combat-log-final-blow", opponentGUID = "Player-2-00000001",
@@ -509,12 +617,16 @@ check("bounty snapshots expose capped member-reported contribution balances",
 check("one World kill record cannot be claimed against two bounties", not KWCNext.Bounties.Claim(duplicateBounty.id, bountyKill.id))
 local payoutClaim = bounty.claims[bounty.claimId]
 local tooMuch = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65001)
-local reportedPayout = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65000)
+local reportedPayout = presented.Act("payout-bounty", bounty.id .. "|" .. payoutClaim.id .. "|65000")
 local duplicatePayout = KWCNext.Bounties.ReportPayout(bounty.id, payoutClaim.id, 65000)
-local receipt = KWCNext.Bounties.AcknowledgeReceipt(bounty.id, payoutClaim.id)
+local receipt = presented.Act("receipt-bounty", bounty.id .. "|" .. payoutClaim.id)
 check("payout ledger caps amounts, blocks duplicate payment records and labels receipt as reported", not tooMuch
     and reportedPayout and not duplicatePayout and receipt
     and bounty.payouts[payoutClaim.id].status == "RECIPIENT_REPORTED_RECEIVED"
+    and bounty.payouts[payoutClaim.id].receiptVerified == false)
+bridgeDispute = presented.Act("dispute-bounty", bounty.id .. "|" .. payoutClaim.id)
+check("validated Presenter action reaches dispute tracking without verifying payment", bridgeDispute
+    and bounty.payouts[payoutClaim.id].status == "DISPUTED"
     and bounty.payouts[payoutClaim.id].receiptVerified == false)
 local bountyPresented
 for _, item in ipairs(presented.Snapshot().bounties) do if item.id == bounty.id then bountyPresented = item end end
