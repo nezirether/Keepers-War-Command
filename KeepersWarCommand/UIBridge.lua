@@ -157,6 +157,7 @@ function B.Snapshot(options)
         guild = K.Transport and K.Transport.GuildSnapshot(100) or { members = {}, count = 0, evidence = "unavailable" },
         operations = K.Operations and K.Operations.Snapshot(25) or {},
         recruitment = recruitment,
+        allied = K.Allied and K.Allied.Snapshot() or { version = 1, status = "unavailable", intents = {} },
         tactical = K.TacticalMap and K.TacticalMap.Snapshot() or { mode = "receive-only", callPins = {}, sightings = {} },
         rank = K.Rankings and K.Rankings.Snapshot() or { available = false, reason = "World PvP rankings are not available yet." },
         rankings = { period = rankPeriod, faction = rankFaction, limit = rankLimit,
@@ -229,12 +230,22 @@ function B.Act(action, id)
         local values = actionFields(id, 2, 2)
         if not values then return false, "Use operation-id|JOINED, MAYBE, or DECLINED." end
         return K.Operations.Respond(values[1], values[2])
+    elseif action == "recover-operation-responses" then
+        return K.Operations.RequestResponses(id)
     elseif action == "start-operation" then
         return K.Operations.Start(id)
     elseif action == "complete-operation" then
         local values = actionFields(id, 2, 3)
         if not values then return false, "Use operation-id|result|summary." end
         return K.Operations.Complete(values[1], values[2], values[3])
+    elseif action == "allied-approve-intent" then
+        local values = actionFields(id, 3, 3)
+        if not values or not K.Allied then return false, "Use guild|scope|duration-seconds." end
+        return K.Allied.ApproveIntent(values[1], values[2], tonumber(values[3]))
+    elseif action == "allied-revoke-intent" then
+        local values = actionFields(id, 2, 2)
+        if not values or not K.Allied then return false, "Use guild|scope." end
+        return K.Allied.RevokeIntent(values[1], values[2])
     elseif action == "recruit-contact" then
         return K.Recruitment.RecordContact(id)
     elseif action == "recruit-dnc-add" then
@@ -324,6 +335,9 @@ K.On("PEER_VERSION_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("OPERATION_CHANGED", function()
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+end)
+K.On("ALLIED_INTENT_CHANGED", function()
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
 end)
 K.On("RECRUITMENT_CHANGED", function()

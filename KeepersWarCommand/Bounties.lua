@@ -159,6 +159,27 @@ function B.Create(target, rewardCopper, durationSeconds)
     return bounty, "bounty saved locally; guild delivery failed: " .. tostring(detail)
 end
 
+local function storePledge(bounty, key, member, amount, at, evidence)
+    bounty.pledges = bounty.pledges or {}
+    bounty.pledgeRevisions = bounty.pledgeRevisions or {}
+    local previous = bounty.pledges[key]
+    local last = bounty.pledgeRevisions[key] or (previous and previous.updatedAt)
+    if last and (at < last or at == last and (amount ~= 0 or not previous)) then
+        return false, "pledge is unchanged or older"
+    end
+    if not bounty.pledgeRevisions[key] then
+        local count = 0
+        for _ in pairs(bounty.pledgeRevisions) do count = count + 1 end
+        if count >= MAX_PLEDGERS then return false, "the bounty contributor history is full" end
+    end
+    if amount > 0 and not previous and pledgeCount(bounty) >= MAX_PLEDGERS then
+        return false, "the bounty contributor list is full"
+    end
+    bounty.pledgeRevisions[key] = at
+    bounty.pledges[key] = amount > 0 and { name = member, copper = amount, updatedAt = at, evidence = evidence } or nil
+    return true
+end
+
 function B.Pledge(id, copper)
     local bounty = K.Storage.FindBounty(id)
     if not active(bounty, currentTime()) then return false, "active bounty not found" end
@@ -167,12 +188,9 @@ function B.Pledge(id, copper)
     local key = identity.name and memberKey(identity.name)
     if not amount or not key then return false, "valid pledge amount and player identity required" end
     local now = currentTime()
-    bounty.pledges = bounty.pledges or {}
-    if amount > 0 and bounty.pledges[key] == nil and pledgeCount(bounty) >= MAX_PLEDGERS then
-        return false, "the bounty contributor list is full"
-    end
-    if amount == 0 then bounty.pledges[key] = nil
-    else bounty.pledges[key] = { name = identity.name, copper = amount, updatedAt = now, evidence = "member-pledged" } end
+    if not now then return false, "server time is unavailable" end
+    local stored, reason = storePledge(bounty, key, identity.name, amount, now, "member-pledged")
+    if not stored then return false, reason end
     changed(bounty, amount == 0 and "pledge-withdrawn" or "pledged")
     local sent, detail = send({ action = "pledge", id = id, amount = tostring(amount), at = tostring(now or 0), member = identity.name })
     if sent then return true end
@@ -360,49 +378,77 @@ function B.Snapshot(limit, options)
     return page, total
 end
 
-function B.RequestSync()
-    if not K.Storage.GetGuildScope() then return false, "guild unavailable" end
-    return K.Transport.Send("STATE_REQUEST", { request = "active-bounties" })
+local snapshotReplies = {}
+local pendingRecovery
+
+local function requestPage(cursor)
+    return K.Transport.Send("STATE_REQUEST",
+        { request = cursor == "0" and "active-bounties" or ("active-bounties:" .. cursor) })
 end
 
-local snapshotReplies = {}
-local function sendActiveSnapshots(requester)
+function B.RequestSync()
+    local scope = K.Storage.GetGuildScope()
+    if not scope then return false, "guild unavailable" end
+    pendingRecovery = { scope = scope, cursor = "0", at = K.Native.MonotonicTime(), pages = 0 }
+    local ok, reason = requestPage("0")
+    if not ok then pendingRecovery = nil end
+    return ok, reason
+end
+
+local function sendBountySnapshot(bounty)
+    if not send({ action = "syncopen", id = bounty.id, target = bounty.target, realm = bounty.realm or "", owner = bounty.owner,
+        reward = tostring(bounty.rewardCopper), created = tostring(bounty.createdAt), expires = tostring(bounty.expiresAt) }) then return false end
+    local pledges = {}
+    for key, pledge in pairs(bounty.pledges or {}) do pledges[#pledges + 1] = { key = key, pledge = pledge } end
+    table.sort(pledges, function(a, b) return a.key < b.key end)
+    for i = 1, math.min(#pledges, 3) do
+        local pledge = pledges[i].pledge
+        if not send({ action = "syncpledge", id = bounty.id, amount = tostring(pledge.copper),
+            at = tostring(pledge.updatedAt or bounty.createdAt), member = pledge.name }) then return false end
+    end
+    return true
+end
+
+local function sendActiveSnapshots(requester, cursor)
     local key, clock = memberKey(requester), K.Native.MonotonicTime()
-    if not key or snapshotReplies[key] and clock - snapshotReplies[key] < 20 then return end
-    snapshotReplies[key] = clock
-    local sentCount = 0
     local identity = K.Native.PlayerIdentity()
+    local officer = K.Native.IsOfficer(identity.name)
+    if not key or (cursor ~= "0" and not officer) then return end
+    local previous = snapshotReplies[key]
+    if previous and previous.cursor == cursor and clock - previous.at < 20 then return end
+    local rows = {}
     for _, bounty in ipairs(B.List("ACTIVE")) do
-        if canManage(identity.name, bounty) then
-        if sentCount >= 4 then break end
-        send({ action = "syncopen", id = bounty.id, target = bounty.target, realm = bounty.realm or "", owner = bounty.owner,
-            reward = tostring(bounty.rewardCopper), created = tostring(bounty.createdAt), expires = tostring(bounty.expiresAt) })
-        sentCount = sentCount + 1
-        local pledges = {}
-        for key, pledge in pairs(bounty.pledges or {}) do pledges[#pledges + 1] = { key = key, pledge = pledge } end
-        table.sort(pledges, function(a, b) return a.key < b.key end)
-        for index = 1, math.min(#pledges, 3) do
-            local item = pledges[index]
-            send({ action = "syncpledge", id = bounty.id, amount = tostring(item.pledge.copper),
-                at = tostring(item.pledge.updatedAt or bounty.createdAt), member = item.pledge.name })
-        end
-        if bounty.claimId and bounty.claims and bounty.claims[bounty.claimId] then
-            local claim = bounty.claims[bounty.claimId]
-            send({ action = "syncclaim", id = bounty.id, claim = claim.id, kill = claim.killId,
-                at = tostring(claim.claimedAt or bounty.createdAt), member = claim.claimant })
-            local payout = bounty.payouts and bounty.payouts[claim.id]
-            if payout then
-                send({ action = "syncpayout", id = bounty.id, claim = claim.id, amount = tostring(payout.copper),
-                    at = tostring(payout.reportedAt or bounty.createdAt) })
-            end
-        end
+        if (cursor == "0" or bounty.id > cursor) and canManage(identity.name, bounty) then
+            rows[#rows + 1] = bounty
         end
     end
+    table.sort(rows, function(a, b) return a.id < b.id end)
+    local limit = math.min(#rows, 4)
+    for i = 1, limit do
+        if not sendBountySnapshot(rows[i]) then return end
+    end
+    if officer then
+        if not send({ action = "syncdone", id = limit > 0 and rows[limit].id or "none",
+            member = cursor, state = #rows > limit and "MORE" or "DONE" }) then return end
+    end
+    snapshotReplies[key] = { at = clock, cursor = cursor }
+end
+
+local function receiveMarker(sender, fields, id)
+    local pending, clock = pendingRecovery, K.Native.MonotonicTime()
+    if not pending or pending.scope ~= K.Storage.GetGuildScope() or pending.cursor ~= fields.member
+        or clock - pending.at > 120 or not K.Native.IsOfficer(sender) then return end
+    if fields.state == "DONE" then pendingRecovery = nil; return end
+    if fields.state ~= "MORE" or not id:match("^[%w%-_%.]+$") or id == "none"
+        or id <= pending.cursor or pending.pages >= 49 then return end
+    pending.cursor, pending.at, pending.pages = id, clock, pending.pages + 1
+    if not requestPage(id) then pendingRecovery = nil end
 end
 
 local function receive(sender, fields)
     local action, id = fields.action, clean(fields.id, 96)
     if not action or not id then return end
+    if action == "syncdone" then receiveMarker(sender, fields, id); return end
     local bounty = K.Storage.FindBounty(id)
     local senderKey = memberKey(sender)
     local now = currentTime()
@@ -423,25 +469,21 @@ local function receive(sender, fields)
     elseif action == "pledge" then
         local amount = validCopper(fields.amount, true)
         local member = clean(fields.member, 64) or sender
-        local at = tonumber(fields.at) or now
+        local at = tonumber(fields.at)
         if not active(bounty, now) or not amount or memberKey(member) ~= senderKey
             or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt) then return end
-        bounty.pledges = bounty.pledges or {}
-        if amount > 0 and bounty.pledges[senderKey] == nil and pledgeCount(bounty) >= MAX_PLEDGERS then return end
-        if amount == 0 then bounty.pledges[senderKey] = nil
-        else bounty.pledges[senderKey] = { name = sender, copper = amount, updatedAt = at, evidence = "guild-reported" } end
-        changed(bounty, "remote-pledge")
+        if storePledge(bounty, senderKey, sender, amount, at, "guild-reported") then
+            changed(bounty, "remote-pledge")
+        end
     elseif action == "syncpledge" then
         local amount, member = validCopper(fields.amount, true), clean(fields.member, 64)
         local key = member and memberKey(member)
-        local at = tonumber(fields.at) or now
+        local at = tonumber(fields.at)
         if not amount or not key or not canManage(sender, bounty) or not K.Native.IsGuildMember(member)
             or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt) then return end
-        bounty.pledges = bounty.pledges or {}
-        if amount > 0 and bounty.pledges[key] == nil and pledgeCount(bounty) >= MAX_PLEDGERS then return end
-        if amount == 0 then bounty.pledges[key] = nil
-        else bounty.pledges[key] = { name = member, copper = amount, updatedAt = at, evidence = "guild-snapshot" } end
-        changed(bounty, "snapshot-pledge")
+        if storePledge(bounty, key, member, amount, at, "guild-snapshot") then
+            changed(bounty, "snapshot-pledge")
+        end
     elseif action == "claim" then
         local claimId, killId, at = clean(fields.claim, 96), clean(fields.kill, 96), tonumber(fields.at)
         if not active(bounty, now) or not claimId or not killId or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt)
@@ -453,7 +495,7 @@ local function receive(sender, fields)
         changed(bounty, "remote-claim")
     elseif action == "syncclaim" then
         local claimId, killId, at, member = clean(fields.claim, 96), clean(fields.kill, 96), tonumber(fields.at), clean(fields.member, 64)
-        if not canManage(sender, bounty) or not claimId or not killId or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt) or not member
+        if not active(bounty, now) or not canManage(sender, bounty) or not claimId or not killId or not validEventTime(at, now, bounty.createdAt, bounty.expiresAt) or not member
             or not K.Native.IsGuildMember(member) or bounty.claimId or killAlreadyClaimed(killId, id) then return end
         bounty.claims = bounty.claims or {}
         bounty.claims[claimId] = { id = claimId, claimant = member, killId = killId, claimedAt = at,
@@ -512,9 +554,15 @@ end
 
 K.On("PACKET", function(kind, sender, fields)
     if kind == "BOUNTY_UPDATE" then receive(sender, fields)
-    elseif kind == "STATE_REQUEST" and fields.request == "active-bounties" then sendActiveSnapshots(sender) end
+    elseif kind == "STATE_REQUEST" and type(fields.request) == "string" then
+        local cursor = fields.request == "active-bounties" and "0"
+            or fields.request:match("^active%-bounties:([%w%-_%.]+)$")
+        if cursor and #cursor <= 96 then sendActiveSnapshots(sender, cursor) end
+    end
 end)
 K.On("TRANSPORT_READY", function() B.RequestSync() end)
-K.On("GUILD_CONTEXT_CHANGED", function(_, newScope) if newScope then B.RequestSync() end end)
-K.On("GUILD_CONTEXT_CHANGED", function() snapshotReplies = {} end)
+K.On("GUILD_CONTEXT_CHANGED", function(_, newScope)
+    snapshotReplies, pendingRecovery = {}, nil
+    if newScope then B.RequestSync() end
+end)
 return B

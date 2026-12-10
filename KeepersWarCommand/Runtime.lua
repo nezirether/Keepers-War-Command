@@ -8,17 +8,32 @@ K.Native = N
 local roster = {}
 local player = {}
 
+function N.IsReadable(value)
+    local secret = _G.issecretvalue
+    if type(secret) ~= "function" then return true end
+    local ok, protected = pcall(secret, value)
+    return ok and protected == false
+end
+
+local function checked(ok, ...)
+    if not ok then return nil end
+    local values = {}
+    local count = select("#", ...)
+    for i = 1, count do
+        local value = select(i, ...)
+        if N.IsReadable(value) then values[i] = value end
+    end
+    return unpack(values, 1, count)
+end
+
 local function call(name, ...)
     local fn = _G and _G[name]
     if type(fn) ~= "function" then return nil end
-    local values = { pcall(fn, ...) }
-    if not values[1] then return nil end
-    table.remove(values, 1)
-    return unpack(values)
+    return checked(pcall(fn, ...))
 end
 
 local function safeText(value, max)
-    if type(value) ~= "string" then return nil end
+    if not N.IsReadable(value) or type(value) ~= "string" then return nil end
     value = value:gsub("[%c|]", " "):gsub("%s+", " ")
     value = value:match("^%s*(.-)%s*$")
     if value == "" then return nil end
@@ -239,9 +254,9 @@ function N.IsOfficer(name)
 end
 
 function N.ParseHonorKill(message)
-    if type(message) ~= "string" then return nil end
+    if not N.IsReadable(message) or type(message) ~= "string" then return nil end
     local template = _G and _G.YOU_HAVE_SLAIN
-    if type(template) ~= "string" or not template:find("%%s") then return nil end
+    if not N.IsReadable(template) or type(template) ~= "string" or not template:find("%%s") then return nil end
     local out, i, captures = {}, 1, 0
     while i <= string.len(template) do
         local char = string.sub(template, i, i)

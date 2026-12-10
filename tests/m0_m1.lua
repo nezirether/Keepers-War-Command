@@ -71,6 +71,7 @@ loadEngine("Bounties")
 loadEngine("Rankings")
 loadEngine("DeathBoard")
 loadEngine("Operations")
+loadEngine("Allied")
 loadEngine("Recruitment")
 loadEngine("TacticalMap")
 local KWCNext = uiNamespace.Engine
@@ -470,6 +471,7 @@ local bridgePledge = presented.Act("pledge-bounty", bounty.id .. "|1000")
 local bridgeWithdrawal = presented.Act("pledge-bounty", bounty.id .. "|0")
 check("bounty pledge and withdrawal actions use the validated engine ledger", bridgePledge and bridgeWithdrawal
     and (bounty.pledges["ash ember"] or 0) == 0)
+now = now + 1
 KWCNext.Bounties.Pledge(bounty.id, 5000)
 now = now + 2
 local bountyKill = KWCNext.Combat.OnHonorMessage("You have slain Warden!")
@@ -735,6 +737,94 @@ local leaderRemovedDNC = KWCNext.Recruitment.RemoveDNC("Restricted Candidate")
 local afterDNCRemoval = KWCNext.Recruitment.CanContact("Restricted Candidate")
 check("guild leader can remove a permanent DNC using a retained tombstone", leaderRemovedDNC and afterDNCRemoval
     and #KWCNext.Recruitment.ListDNC(false) == 6)
+
+local function integrationRegressions()
+    local token = {}
+    issecretvalue = function(value) return value == token end
+    local originalUnitClass = UnitClass
+    UnitClass = function() return token, "WARRIOR" end
+    local protectedIdentity = KWCNext.Native.Identity()
+    check("protected native return does not shift later result positions", protectedIdentity.class == "WARRIOR")
+    check("restricted honor and addon arguments are rejected", KWCNext.Combat.OnHonorMessage(token) == nil
+        and not KWCNext.Transport.Receive(token, "none", "GUILD", "Grom Warcry")
+        and not KWCNext.Transport.Receive("KWCNEXT", token, "GUILD", "Grom Warcry"))
+    UnitClass, issecretvalue = originalUnitClass, nil
+
+    local operation = KWCNext.Operations.Find("recovery-ops-01")
+    local responseAt = KWCNext.Native.EpochTime()
+    local response = { action = "syncresponse", id = operation.id, member = "Grom Warcry",
+        response = "JOINED", at = tostring(responseAt) }
+    KWCNext.Emit("PACKET", "CTA_UPDATE", "Grom Warcry", response)
+    check("unsolicited CTA response recovery is ignored", operation.responses["grom warcry"] == nil)
+    local recoverySent = presented.Act("recover-operation-responses", operation.id)
+    KWCNext.Emit("PACKET", "CTA_UPDATE", "Ash Ember", response)
+    check("CTA recovery requires the actual member sender", recoverySent and operation.responses["grom warcry"] == nil)
+    KWCNext.Emit("PACKET", "CTA_UPDATE", "Grom Warcry", response)
+    KWCNext.Emit("PACKET", "CTA_UPDATE", "Grom Warcry", { action = "response", id = operation.id, member = "Grom Warcry",
+        response = "DECLINED", at = tostring(responseAt - 1) })
+    check("recovered CTA response resists an older ordinary response",
+        operation.responses["grom warcry"] and operation.responses["grom warcry"].status == "JOINED")
+    now = now + 1
+    local ownResponse = KWCNext.Operations.Respond(operation.id, "MAYBE")
+    local beforeReply = #sent
+    KWCNext.Emit("PACKET", "STATE_REQUEST", "Grom Warcry", { request = "operation-response:" .. operation.id })
+    for i = 1, 5 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+    local ownSeen, foreignSeen = false, false
+    for i = beforeReply + 1, #sent do
+        local message = sent[i].message
+        if message:find("action=syncresponse", 1, true) then
+            ownSeen = ownSeen or message:find("member=Ash%20Ember", 1, true)
+            foreignSeen = foreignSeen or message:find("member=Grom%20Warcry", 1, true)
+        end
+    end
+    check("CTA recovery sends only the replying character's own report", ownResponse and ownSeen and not foreignSeen)
+
+    local withdrawn = KWCNext.Bounties.Create("Replay Rival", 1000, 3600)
+    local pledgeAt = KWCNext.Native.EpochTime()
+    KWCNext.Emit("PACKET", "BOUNTY_UPDATE", "Grom Warcry", { action = "pledge", id = withdrawn.id,
+        member = "Grom Warcry", at = tostring(pledgeAt), amount = "500" })
+    now = now + 1
+    KWCNext.Emit("PACKET", "BOUNTY_UPDATE", "Grom Warcry", { action = "pledge", id = withdrawn.id,
+        member = "Grom Warcry", at = tostring(pledgeAt + 1), amount = "0" })
+    KWCNext.Emit("PACKET", "BOUNTY_UPDATE", "Ash Ember", { action = "syncpledge", id = withdrawn.id,
+        member = "Grom Warcry", at = tostring(pledgeAt), amount = "500" })
+    check("persisted withdrawal wins over old officer pledge recovery",
+        not withdrawn.pledges["grom warcry"] and withdrawn.pledgeRevisions["grom warcry"] == pledgeAt + 1)
+
+    for i = 1, 6 do
+        assert(KWCNext.Storage.PutBounty({ id = "zz-paged-" .. i, target = "Paging Rival",
+            owner = "Ash Ember", status = "ACTIVE", rewardCopper = 100,
+            createdAt = pledgeAt, expiresAt = pledgeAt + 3600, pledges = {} }))
+    end
+    local beforeBounty = #sent
+    KWCNext.Emit("PACKET", "STATE_REQUEST", "Grom Warcry",
+        { request = "active-bounties:zz-paged-4" })
+    for i = 1, 6 do now = now + 1; frames[2].scripts.OnUpdate(frames[2], 1) end
+    local laterRows, done = 0, false
+    for i = beforeBounty + 1, #sent do
+        local message = sent[i].message
+        if message:find("action=syncopen", 1, true) and message:find("id=zz-paged-", 1, true) then
+            laterRows = laterRows + 1
+        end
+        if message:find("action=syncdone", 1, true) and message:find("state=DONE", 1, true) then
+            done = true
+        end
+    end
+    check("authorized bounty recovery can request later bounded pages", laterRows == 2 and done)
+
+    local beforeAllied = #sent
+    local approved = presented.Act("allied-approve-intent", "River Guard|calls|3600")
+    local allied = presented.Snapshot().allied
+    check("allied officer intent is isolated and leaves cross-guild transport disabled",
+        approved and allied.status == "transport-unavailable" and allied.intents[1].status == "pending-remote-approval"
+        and not KWCNext.Transport.Send("ALLIED", {}) and #sent == beforeAllied)
+    local revoked = presented.Act("allied-revoke-intent", "River Guard|calls")
+    check("allied intent revocation persists in the existing guild partition", revoked
+        and presented.Snapshot().allied.intents[1].status == "revoked"
+        and KWCNext.Storage.GetGuildData(false).alliedIntents["river guard|calls"].revokedAt)
+
+end
+integrationRegressions()
 
 local legacyHKAt = KWCNext.Native.EpochTime() - 10
 local migrated = { schema = 1, profiles = {

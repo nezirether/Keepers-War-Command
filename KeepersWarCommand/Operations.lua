@@ -9,6 +9,9 @@ local MAX_DURATION = 24 * 60 * 60
 local MAX_FUTURE = 30 * 24 * 60 * 60
 local VALID_KIND = { CTA = true, PATROL = true, ESCORT = true }
 local recoveryReplies = {}
+local responseRequested, responseSent = {}, {}
+local RESPONSE_LIMIT = 500
+local RESPONSE_WINDOW = 45
 local pendingRecovery
 
 local function clean(value, limit)
@@ -83,6 +86,40 @@ end
 
 function O.Find(id) return K.Storage.FindOperation(id) end
 
+local function recentRecovery(cache, id, clock)
+    for key, at in pairs(cache) do
+        if clock - at >= RESPONSE_WINDOW then cache[key] = nil end
+    end
+    return cache[id] ~= nil
+end
+
+local function storeResponse(operation, member, response, at)
+    local key = memberKey(member)
+    local previous = operation.responses[key]
+    if previous and at <= previous.at then return false, "response is unchanged or older" end
+    if not previous then
+        local count = 0
+        for _ in pairs(operation.responses) do count = count + 1 end
+        if count >= RESPONSE_LIMIT then return false, "participant response limit reached" end
+    end
+    operation.responses[key] = { member = member, status = response, at = at, evidence = "member-reported" }
+    return true
+end
+
+function O.RequestResponses(id)
+    local operation = O.Find(id)
+    if not operation or (operation.status ~= "SCHEDULED" and operation.status ~= "ACTIVE") then
+        return false, "open guild operation required"
+    end
+    local clock = K.Native.MonotonicTime()
+    if recentRecovery(responseRequested, id, clock) then
+        return false, "response recovery already in progress"
+    end
+    local sent, reason = K.Transport.Send("STATE_REQUEST", { request = "operation-response:" .. id })
+    if sent then responseRequested[id] = clock end
+    return sent, reason
+end
+
 function O.Respond(id, response)
     local operation, identity, current = O.Find(id), K.Native.PlayerIdentity(), now()
     response = type(response) == "string" and string.upper(response) or nil
@@ -90,8 +127,8 @@ function O.Respond(id, response)
     if not current or current > operation.endsAt then return false, "operation response window has ended" end
     if response ~= "JOINED" and response ~= "MAYBE" and response ~= "DECLINED" then return false, "response must be JOINED, MAYBE, or DECLINED" end
     if not identity.name or not K.Native.IsGuildMember(identity.name) then return false, "current guild membership is required" end
-    local key = memberKey(identity.name)
-    operation.responses[key] = { member = identity.name, status = response, at = current, evidence = "member-reported" }
+    local stored, reason = storeResponse(operation, identity.name, response, current)
+    if not stored then return false, reason end
     changed(operation, "response")
     local sentOk, detail = send({ action = "response", id = id, member = identity.name,
         response = response, at = tostring(current) })
@@ -220,15 +257,15 @@ local function receive(sender, fields)
             evidence = action == "open" and "guild-officer-scheduled" or "guild-snapshot" }
         if K.Storage.PutOperation(operation) then K.Emit("OPERATION_CHANGED", operation, "received") end
     elseif not operation then return
-    elseif action == "response" then
+    elseif action == "response" or action == "syncresponse" then
+        if action == "syncresponse" and not recentRecovery(responseRequested, id, K.Native.MonotonicTime()) then return end
         local member, response, at = clean(fields.member, 64), fields.response, tonumber(fields.at)
         if not member or memberKey(member) ~= memberKey(sender) or not K.Native.IsGuildMember(member)
-            or not current or not at or at < operation.createdAt or at > current + 300 or at > operation.endsAt
+            or not current or not at or at ~= math.floor(at) or at < operation.createdAt or at > current + 300 or at > operation.endsAt
             or current > operation.endsAt
             or response ~= "JOINED" and response ~= "MAYBE" and response ~= "DECLINED"
             or operation.status ~= "SCHEDULED" and operation.status ~= "ACTIVE" then return end
-        operation.responses[memberKey(member)] = { member = member, status = response, at = at, evidence = "member-reported" }
-        changed(operation, "remote-response")
+        if storeResponse(operation, member, response, at) then changed(operation, "remote-response") end
     elseif action == "start" then
         local at = tonumber(fields.at)
         if not canManage(sender, operation) or operation.status ~= "SCHEDULED" or not current
@@ -252,6 +289,20 @@ end
 K.On("PACKET", function(kind, sender, fields)
     if kind == "CTA_UPDATE" then receive(sender, fields)
     elseif kind == "STATE_REQUEST" and type(fields.request) == "string" then
+        local responseID = fields.request:match("^operation%-response:([%w%-_%.]+)$")
+        if responseID then
+            local operation, clock = O.Find(responseID), K.Native.MonotonicTime()
+            local identity, current = K.Native.PlayerIdentity(), now()
+            local own = operation and operation.responses[memberKey(identity.name)]
+            if own and current and current <= operation.endsAt
+                and (operation.status == "ACTIVE" or operation.status == "SCHEDULED")
+                and not recentRecovery(responseSent, responseID, clock)
+                and send({ action = "syncresponse", id = responseID, member = identity.name,
+                    response = own.status, at = tostring(own.at) }) then
+                responseSent[responseID] = clock
+            end
+            return
+        end
         local cursorAt, cursorId
         if fields.request == "active-operations" then
             cursorAt, cursorId = 0, ""
@@ -297,6 +348,7 @@ end)
 K.On("TRANSPORT_READY", function() O.RequestSync() end)
 K.On("GUILD_CONTEXT_CHANGED", function(_, newScope)
     recoveryReplies, pendingRecovery = {}, nil
+    responseRequested, responseSent = {}, {}
     if newScope then O.RequestSync() end
 end)
 

@@ -161,7 +161,7 @@ end
 
 local function sendNow(packet)
     local ok, err = pcall(_G.SendAddonMessage, T.PREFIX, packet, "GUILD")
-    if not ok then return false, tostring(err) end
+    if not ok or not K.Native.IsReadable(err) or err == false then return false, "guild transport rejected the send" end
     lastSendAt = K.Native.MonotonicTime()
     return true
 end
@@ -234,6 +234,8 @@ local function remember(key, now)
 end
 
 function T.Receive(prefix, packet, distribution, sender)
+    if not K.Native.IsReadable(prefix) or not K.Native.IsReadable(packet)
+        or not K.Native.IsReadable(distribution) or not K.Native.IsReadable(sender) then return false end
     if prefix ~= T.PREFIX or type(packet) ~= "string" or string.len(packet) > T.MAX_PACKET then return false end
     if distribution ~= "GUILD" or not K.Storage.GetGuildScope() or not K.Native.IsGuildMember(sender) then return false end
     local version, kind, scope, id, timestamp, payload = packet:match("^N(%d+)|([^|]+)|([^|]+)|([^|]+)|(%d+)|(.*)$")
@@ -251,7 +253,7 @@ function T.Receive(prefix, packet, distribution, sender)
     fields.transportId = id
     local monotonic = K.Native.MonotonicTime()
     if not allowSender(sender, monotonic) then return false end
-    local key = string.lower(sender) .. "|" .. tostring(version) .. "|" .. id
+    local key = K.Native.NormalizeName(sender) .. "|" .. tostring(version) .. "|" .. id
     if not remember(key, monotonic) then return false end
     if kind == "HELLO" then
         local senderKey = K.Native.NormalizeName(sender)

@@ -40,7 +40,7 @@ def read_manifest():
         raise ValueError(f"Unexpected development version: {meta.get('Version')}")
     if not files:
         raise ValueError("TOC has no addon files")
-    return meta, files
+    return meta, [(TOC.name, TOC.read_bytes()), *files]
 
 
 def build(output):
