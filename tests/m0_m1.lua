@@ -779,6 +779,23 @@ local function integrationRegressions()
     end
     check("CTA recovery sends only the replying character's own report", ownResponse and ownSeen and not foreignSeen)
 
+    local endedAt = KWCNext.Native.EpochTime() - 1
+    local expiredOperation = { id = "expired-active-operation", title = "Ended rally", zone = "Ashenvale",
+        owner = "Ash Ember", createdAt = endedAt - 3600, startAt = endedAt - 1800, endsAt = endedAt,
+        startedAt = endedAt - 1700, status = "ACTIVE", responses = {} }
+    KWCNext.Storage.PutOperation(expiredOperation)
+    KWCNext.Emit("PACKET", "CTA_UPDATE", "Ash Ember", { action = "complete", id = expiredOperation.id,
+        at = tostring(endedAt), result = "COMPLETED", summary = "At-end delayed packet" })
+    local lateClosureRejected = expiredOperation.status == "ACTIVE" and expiredOperation.result == nil
+    local expirationFound = false
+    for _, item in ipairs(KWCNext.Operations.List()) do
+        if item.id == expiredOperation.id and item.status == "EXPIRED" then expirationFound = true end
+    end
+    local localLateClosure = KWCNext.Operations.Complete(expiredOperation.id, "COMPLETED", "Late report")
+    check("expired active CTA rejects late closure and expires without an outcome",
+        lateClosureRejected and expirationFound and not localLateClosure and expiredOperation.result == nil
+            and expiredOperation.outcomeEvidence == nil)
+
     local withdrawn = KWCNext.Bounties.Create("Replay Rival", 1000, 3600)
     local pledgeAt = KWCNext.Native.EpochTime()
     KWCNext.Emit("PACKET", "BOUNTY_UPDATE", "Grom Warcry", { action = "pledge", id = withdrawn.id,

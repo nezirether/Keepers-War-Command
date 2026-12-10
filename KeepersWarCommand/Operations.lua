@@ -76,7 +76,8 @@ function O.List()
     local current = now()
     local result = K.Storage.GetOperations()
     for _, operation in ipairs(result) do
-        if operation.status == "SCHEDULED" and current and current > (operation.endsAt or 0) then
+        if (operation.status == "SCHEDULED" or operation.status == "ACTIVE")
+            and current and current > (operation.endsAt or 0) then
             operation.status = "EXPIRED"
             changed(operation, "expired")
         end
@@ -157,6 +158,7 @@ function O.Complete(id, result, summary)
     end
     if operation.status == "SCHEDULED" and result ~= "CANCELLED" then return false, "a scheduled operation can only be cancelled before it starts" end
     if not current then return false, "server time is unavailable" end
+    if current > operation.endsAt then return false, "operation response window has ended" end
     operation.status = result == "CANCELLED" and "CANCELLED" or "CLOSED"
     operation.result, operation.summary, operation.closedAt = result, summary, current
     operation.outcomeEvidence = "guild-player-confirmed"
@@ -278,6 +280,7 @@ local function receive(sender, fields)
         local scheduledCancel = operation.status == "SCHEDULED" and result == "CANCELLED"
         if not canManage(sender, operation) or operation.status ~= "ACTIVE" and not scheduledCancel or not current
             or not at or at < (scheduledCancel and operation.createdAt or operation.startAt) or at > current + 300
+            or current > operation.endsAt or at > operation.endsAt
             or result ~= "COMPLETED" and result ~= "NO_CONTACT" and result ~= "CANCELLED" then return end
         operation.status = result == "CANCELLED" and "CANCELLED" or "CLOSED"
         operation.result, operation.summary, operation.closedAt = result, summary, at
