@@ -410,14 +410,14 @@ check("Enemies snapshot is searchable, paginated, and omits private GUIDs", #ene
     and enemyPage.enemies[1].nativeIdentity.evidence == "native-unit-api"
     and #enemyOverflow.enemies == 0 and enemyOverflow.total == 1
     and #enemyFraction.enemies == 1 and enemyFraction.offset == 0 and enemyFraction.limit == 1)
-local presented = uiNamespace.Presenter.Snapshot({ enemyQuery = "silverleaf", limit = 1, offset = 0 })
+local presentedSnapshot = uiNamespace.Presenter.Snapshot({ enemyQuery = "silverleaf", limit = 1, offset = 0 })
 check("Presenter forwards the real engine pages for all six tabs and never exposes a GUID",
-    #presented.enemies.rows == 1 and presented.enemies.rows[1].guid == nil and presented.enemies.rows[1].privateNote == "Met near the road"
-    and presented.enemies.total == 1 and presented.settingsKnown == true and type(presented.settings.streamerMode) == "boolean"
-    and type(presented.bountyPage.total) == "number" and type(presented.rankings.total) == "number"
-    and type(presented.guild.members) == "table" and type(presented.operations) == "table"
-    and type(presented.recruitment.contacts) == "table" and type(presented.personalCombat) == "table"
-    and presented.combatStats ~= nil and presented.allied.status ~= nil)
+    #presentedSnapshot.enemies.rows == 1 and presentedSnapshot.enemies.rows[1].guid == nil and presentedSnapshot.enemies.rows[1].privateNote == "Met near the road"
+    and presentedSnapshot.enemies.total == 1 and presentedSnapshot.settingsKnown == true and type(presentedSnapshot.settings.streamerMode) == "boolean"
+    and type(presentedSnapshot.bountyPage.total) == "number" and type(presentedSnapshot.rankings.total) == "number"
+    and type(presentedSnapshot.guild.members) == "table" and type(presentedSnapshot.operations) == "table"
+    and type(presentedSnapshot.recruitment.contacts) == "table" and type(presentedSnapshot.personalCombat) == "table"
+    and presentedSnapshot.combatStats ~= nil and presentedSnapshot.allied.status ~= nil)
 local updatedNote = presented.Act("set-enemy-note", "Silverleaf|Private follow-up")
 local clearedNote = presented.Act("clear-enemy-note", "Silverleaf")
 check("Enemy tab actions update and clear local notes without changing shared sighting policy",
